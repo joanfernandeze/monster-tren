@@ -4,6 +4,8 @@
 //            { kind: 'barrels', x, count, coins }   grupo de barriles rojos (fila de 2 o pirámide de 3)
 //            { kind: 'rollbarrel', x, coins }       barril que rueda hacia el tren (moneda si lo salta)
 //            { kind: 'animal', x, variant, coins }  animal que viene por la vía (moneda si lo salta)
+//            { kind: 'cars', x, count, coins }      fila de coches tras una rampa (moneda por coche aplastado)
+//            { kind: 'turbo', x, alt }              rayo: unos segundos de supervelocidad
 import { TRACK, SIZES } from './config.js';
 import { randInt, shuffle } from './rng.js';
 
@@ -11,10 +13,11 @@ import { randInt, shuffle } from './rng.js';
 // trae de todo (varios animales, barriles, rocas...) sin rachas raras.
 const BAG = [
   'coins', 'coins', 'aircoins', 'ramp', 'box', 'box', 'barrels', 'rollbarrel',
-  'animal', 'animal', 'rock', 'rock', 'mud',
+  'animal', 'animal', 'rock', 'rock', 'mud', 'turbo',
 ];
 const COIN_PATTERNS = new Set(['coins', 'aircoins']);
 const ANIMAL_W = 150; // el animal más ancho
+export const CAR_STEP = SIZES.car.w + 4; // de un coche al siguiente en una fila
 
 export function barrelGroupSize(count) {
   const { w, h } = SIZES.barrel;
@@ -28,6 +31,8 @@ export function itemWidth(it) {
     case 'barrels': return barrelGroupSize(it.count).w;
     case 'rollbarrel': return SIZES.rollbarrel.w;
     case 'animal': return ANIMAL_W;
+    case 'cars': return it.count * CAR_STEP - 4;
+    case 'turbo': return SIZES.turbo.r * 2;
     case 'rock': return SIZES.rock.w;
     case 'ramp': return SIZES.ramp.w;
     case 'mud': return SIZES.mud.w;
@@ -39,8 +44,9 @@ export function potentialCoins(items) {
   return items.reduce((sum, it) => sum + (it.kind === 'coin' ? 1 : it.coins || 0), 0);
 }
 
-function allowed(kind, last, full) {
+function allowed(kind, last, full, turbos, cfg) {
   if (full && COIN_PATTERNS.has(kind)) return false;
+  if (kind === 'turbo' && turbos >= cfg.maxTurbos) return false;
   if (kind === 'rock' && (last === 'rock' || last === 'ramp')) return false;
   if (kind === 'animal' && last === 'ramp') return false; // ahí aterriza el tren
   return true;
@@ -52,11 +58,13 @@ export function generateTrack(rng, cfg = TRACK) {
   let x = cfg.start;
   let last = null;
   let coins = 0;
+  let turbos = 0;
   let bag = [];
 
   function next(full) {
-    if (!bag.some((k) => allowed(k, last, full))) bag = shuffle(rng, BAG);
-    const i = bag.findIndex((k) => allowed(k, last, full));
+    const ok = (k) => allowed(k, last, full, turbos, cfg);
+    if (!bag.some(ok)) bag = shuffle(rng, BAG);
+    const i = bag.findIndex(ok);
     return i >= 0 ? bag.splice(i, 1)[0] : 'mud';
   }
 
@@ -103,7 +111,20 @@ export function generateTrack(rng, cfg = TRACK) {
         items.push({ kind: 'coin', x: rampEnd + 340, alt: cfg.rampCoinAlt });
         coins += 2;
       }
-      width = SIZES.ramp.w + 340;
+      let tail = 340;
+      if (rng() < cfg.carChance) {
+        // Coches donde aterriza el tren: ¡a aplastarlos!
+        const count = randInt(rng, 2, 3);
+        const c = coins < cfg.coinBudget ? count : 0;
+        items.push({ kind: 'cars', x: rampEnd + cfg.carGap, count, coins: c });
+        coins += c;
+        tail = Math.max(tail, cfg.carGap + count * CAR_STEP);
+      }
+      width = SIZES.ramp.w + tail;
+    } else if (kind === 'turbo') {
+      items.push({ kind: 'turbo', x, alt: cfg.turboAlt });
+      turbos += 1;
+      width = SIZES.turbo.r * 2;
     } else {
       items.push({ kind: 'mud', x });
       width = SIZES.mud.w;

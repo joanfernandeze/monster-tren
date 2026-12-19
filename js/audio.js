@@ -146,6 +146,23 @@ const SOUNDS = {
     noise(0.8, { vol: 0.35, freq: 700, type: 'bandpass' });
     tone(110, 0.8, { type: 'sawtooth', to: 70, vol: 0.3, attack: 0.08, lp: 500, vib: { rate: 18, depth: 12 } });
   },
+  crunch: () => {
+    noise(0.28, { vol: 0.55, freq: 900, type: 'bandpass' });
+    tone(220, 0.2, { type: 'square', to: 60, vol: 0.2, lp: 900 });
+    noise(0.12, { vol: 0.25, freq: 4000, type: 'highpass', delay: 0.05 });
+  },
+  turbo: () => {
+    tone(150, 0.6, { type: 'sawtooth', to: 900, vol: 0.18, lp: 2200 });
+    noise(0.6, { vol: 0.25, freq: 1200, type: 'bandpass' });
+  },
+  balloon: () => {
+    noise(0.09, { vol: 0.45, freq: 2500, type: 'highpass' });
+    tone(700, 0.08, { type: 'triangle', to: 250, vol: 0.15 });
+  },
+  firework: () => {
+    tone(500, 0.3, { type: 'sine', to: 1500, vol: 0.05 });
+    noise(0.5, { vol: 0.18, freq: 3000, type: 'bandpass', delay: 0.28 });
+  },
   beep: () => [880, 660, 990].forEach((f, i) => tone(f, 0.1, { type: 'sine', vol: 0.2, delay: i * 0.12, vib: { rate: 30, depth: 40 } })),
 };
 

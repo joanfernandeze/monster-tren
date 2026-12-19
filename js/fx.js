@@ -130,6 +130,13 @@ export function createFx() {
       if (word) this.text(x + 30, y - 130 * scale, BOOM_WORDS[Math.floor(Math.random() * BOOM_WORDS.length)], { style: 'boom', size: 46 });
     },
     // Texto que salta y se va: style 'boom' (globo amarillo de cómic) o 'say' (bocadillo blanco).
+    // Una llama suelta (el fuego del turbo detrás del tren).
+    flame(x, y, vx = 0) {
+      add({
+        x, y: y + (Math.random() - 0.5) * 24, vx: vx - 80 - Math.random() * 120, vy: -30 - Math.random() * 40,
+        g: -200, drag: 2, life: 0.3 + Math.random() * 0.15, size: 34 + Math.random() * 18, grow: 0.6, shape: 'fire',
+      });
+    },
     // vx: para que viaje con algo que se mueve (el tren).
     text(x, y, text, { style = 'say', size = 40, color = '#37474f', life = 1.1, vx = 0 } = {}) {
       add({ x, y, vx, vy: -50, life, size, shape: 'text', text, style, color });

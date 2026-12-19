@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateTrack, potentialCoins, itemWidth } from '../js/track.js';
 import { createRng } from '../js/rng.js';
-import { TRACK, RUN } from '../js/config.js';
+import { TRACK, RUN, SIZES } from '../js/config.js';
 
 const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 const MOVERS = { animal: RUN.animalWalkMax, rollbarrel: RUN.rollMax };
@@ -97,5 +97,35 @@ test('cada partida trae varios animales y barriles', () => {
     const barrels = items.filter((it) => it.kind === 'barrels' || it.kind === 'rollbarrel').length;
     assert.ok(animals >= 2, `semilla ${seed}: ${animals} animales`);
     assert.ok(barrels >= 2, `semilla ${seed}: ${barrels} barriles`);
+  }
+});
+
+test('muchas rampas llevan detrás una fila de 2 o 3 coches para aplastar, donde aterriza el tren', () => {
+  let ramps = 0;
+  let withCars = 0;
+  for (const seed of SEEDS) {
+    const { items } = generateTrack(createRng(seed));
+    for (const ramp of items.filter((it) => it.kind === 'ramp')) {
+      ramps += 1;
+      const cars = items.find((it) => it.kind === 'cars' && it.x > ramp.x && it.x - ramp.x < 1000);
+      if (!cars) continue;
+      withCars += 1;
+      const gap = cars.x - (ramp.x + SIZES.ramp.w);
+      assert.ok(gap >= 200 && gap <= 320, `semilla ${seed}: hueco ${gap}`);
+      assert.ok(cars.count === 2 || cars.count === 3);
+      assert.ok(cars.coins === 0 || cars.coins === cars.count);
+    }
+    for (const cars of items.filter((it) => it.kind === 'cars')) {
+      assert.ok(items.some((it) => it.kind === 'ramp' && it.x < cars.x && cars.x - it.x < 1000), `semilla ${seed}: coches sin rampa`);
+    }
+  }
+  assert.ok(withCars / ramps > 0.5, `${withCars} de ${ramps}`);
+});
+
+test('cada partida trae 1 o 2 turbos, nunca en el aire', () => {
+  for (const seed of SEEDS) {
+    const turbos = generateTrack(createRng(seed)).items.filter((it) => it.kind === 'turbo');
+    assert.ok(turbos.length >= 1 && turbos.length <= 2, `semilla ${seed}: ${turbos.length}`);
+    for (const tb of turbos) assert.ok(tb.alt > 0 && tb.alt < 150);
   }
 });

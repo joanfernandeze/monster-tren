@@ -34,6 +34,11 @@ export const RUN = {
   // Bocina
   hornRange: 900, // los animales que estén hasta aquí delante se apartan
   hornCooldown: 0.9,
+  // Coches para aplastar y turbo
+  carBounce: 380, // bote al aplastar un coche
+  turboTime: 4, // segundos de turbo
+  turboSpeed: 680,
+  turboClear: 500, // durante el turbo, los animales que estén hasta aquí delante se apartan solos
 };
 
 export const TRACK = {
@@ -47,6 +52,10 @@ export const TRACK = {
   airCoinAlt: 250,
   rampCoinAlt: 420,
   coinSpacing: 80,
+  carChance: 0.7, // probabilidad de que una rampa lleve coches detrás
+  carGap: 260, // distancia desde el final de la rampa hasta los coches (donde aterriza el tren)
+  turboAlt: 90,
+  maxTurbos: 2,
 };
 
 export const SIZES = {
@@ -58,6 +67,8 @@ export const SIZES = {
   ],
   barrel: { w: 64, h: 80 }, // cada barril de un grupo (fila de 2 o pirámide de 3)
   rollbarrel: { w: 96, h: 96 }, // barril tumbado que rueda
+  car: { w: 120, h: 66 }, // cada coche de una fila para aplastar
+  turbo: { r: 34 },
   rock: { w: 110, h: 75 },
   ramp: { w: 220, h: 75 },
   mud: { w: 170 },

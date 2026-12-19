@@ -1,20 +1,23 @@
 // Fase B: el tren recorre la vía. Avanzar (mantener pulsado), Saltar (tocar) y Bocina (tocar).
 import { RUN, SIZES, DIRT } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
-import { generateTrack, barrelGroupSize } from '../track.js';
+import { generateTrack, barrelGroupSize, CAR_STEP } from '../track.js';
 import { addSpots } from '../dirt.js';
 import { createRng } from '../rng.js';
 import {
   drawScenery, drawButton, hitButton, drawCoin, drawCoinCounter, coinCounterTarget,
   drawStation, drawBox, drawRock, drawRamp, drawMud, drawProgress, drawBarrels, drawRollBarrel, BOX_COLORS,
+  drawCar, CAR_COLORS, drawTurbo, drawBalloon,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
 import { SPECIES, drawAnimal } from '../animals.js';
+import { createParty } from '../party.js';
 
 const ROCK_COLORS = ['#90a4ae', '#607d8b', '#cfd8dc'];
 const BARREL_COLORS = ['#e53935', '#eeeeee', '#b71c1c'];
 const FIELD_ANIMALS = ['vaca', 'oveja', 'cerdo'];
+const FIREWORK_COLORS = [['#ff1744', '#ffeb3b'], ['#00e5ff', '#ffffff'], ['#76ff03', '#ffeb3b'], ['#d500f9', '#ff80ab'], ['#ff9100', '#ffffff']];
 
 export function createRun(game) {
   const { view } = game;
@@ -27,7 +30,8 @@ export function createRun(game) {
   let keyGo = false;
 
   let train, bb, s, th, wheelR, track, items, rng, fx, uiFx;
-  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT;
+  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT;
+  let party, partyEndT, fireworkT, crunchTextAt;
   let coins, spots, camY, shake, arrived, arriveT, t, flying;
 
   const groundY = () => view.H - 120;
@@ -117,7 +121,7 @@ export function createRun(game) {
   }
 
   function hitRock(it, f) {
-    it.hits += 1;
+    it.hits = turboT > 0 ? RUN.rockHitsToBreak : it.hits + 1; // con turbo, a la primera
     addDirt(DIRT.perCrash);
     shake = 0.3;
     if (it.hits >= RUN.rockHitsToBreak) {
@@ -131,6 +135,47 @@ export function createRun(game) {
     stun = RUN.stunTime;
     fx.burst(it.x, -(alt + th * 0.7), { count: 8, colors: ['#ffeb3b', '#ffffff'], speed: 220, gravity: 200, life: 0.9, size: 26, shape: 'star' });
     game.sound('bonk');
+  }
+
+  function carColor(it, i) {
+    return CAR_COLORS[(i + Math.round(it.x / 7)) % CAR_COLORS.length];
+  }
+
+  // El tren cae encima de un coche: ¡CRUNCH! Se queda chafado y el tren bota.
+  function crushCar(it, i) {
+    const { w, h } = SIZES.car;
+    const cx = it.x + i * CAR_STEP + w / 2;
+    it.cars[i] = 'flat';
+    if (it.coins > 0) giveCoins(1, cx, h);
+    game.sound('crunch');
+    if (t - crunchTextAt > 0.6) {
+      crunchTextAt = t; // un solo ¡CRUNCH! por aterrizaje, para no tapar el tren
+      fx.text(x + 40, -(alt + th + 120), '¡CRUNCH!', { style: 'boom', size: 36, vx: speed });
+    }
+    fx.burst(cx, -h * 0.6, { count: 12, colors: ['#e3f2fd', '#ffffff', carColor(it, i)], speed: 380, gravity: 1300, life: 0.9, size: 16, shape: 'rect', up: 250 });
+    shake = 0.3;
+    airborne = true;
+    vy = RUN.carBounce;
+    alt = Math.max(alt, h * 0.3);
+  }
+
+  // Choque de frente con un coche: explota.
+  function explodeCar(it, i) {
+    const { w, h } = SIZES.car;
+    const cx = it.x + i * CAR_STEP + w / 2;
+    it.cars[i] = 'gone';
+    explode(cx, h / 2, 0.9, [carColor(it, i), '#e3f2fd', '#212121']);
+    if (it.coins > 0) giveCoins(1, cx, h);
+  }
+
+  function startTurbo(it) {
+    it.done = true;
+    it.taken = true;
+    turboT = RUN.turboTime;
+    stun = 0;
+    game.sound('turbo');
+    fx.text(x + 60, -(alt + th + 80), '¡TURBO!', { style: 'boom', size: 44, vx: RUN.turboSpeed * 0.9 });
+    fx.burst(it.x, -it.alt, { count: 16, colors: ['#ffeb3b', '#ffffff', '#ff9800'], speed: 360, gravity: 200, life: 0.8, size: 22, shape: 'star' });
   }
 
   function splashMud(it) {
@@ -205,6 +250,8 @@ export function createRun(game) {
     for (const it of items) {
       if (it.kind === 'animal') {
         it.animT += dt;
+        const free = it.state === 'idle' || it.state === 'walk' || it.state === 'wait';
+        if (turboT > 0 && free && it.x - f < RUN.turboClear && it.x - f > -40) fleeAnimal(it);
         if (it.state === 'idle' && it.x - f < RUN.animalWake) it.state = 'walk';
         if (it.state === 'walk') {
           const step = RUN.animalSpeed * dt;
@@ -271,6 +318,20 @@ export function createRun(game) {
         } else if (b > it.x + w) {
           it.done = true;
         }
+      } else if (it.kind === 'cars') {
+        const { w, h } = SIZES.car;
+        for (let i = 0; i < it.count; i++) {
+          const cx0 = it.x + i * CAR_STEP;
+          if (it.cars[i] !== 'ok' || !(f >= cx0 + 6 && b <= cx0 + w - 6)) continue;
+          if (alt > h + 20) continue; // pasa por encima
+          if (alt >= h * 0.3) crushCar(it, i);
+          else explodeCar(it, i);
+        }
+        if (b > it.x + it.count * CAR_STEP) it.done = true;
+      } else if (it.kind === 'turbo') {
+        const tr = SIZES.turbo.r;
+        if (it.x + tr > cl && it.x - tr < cr && it.alt + tr > alt && it.alt - tr < alt + th) startTurbo(it);
+        else if (b > it.x + tr) it.done = true;
       } else if (it.kind === 'rock') {
         if (!it.passing && f >= it.x && f <= it.x + 40) {
           if (alt < 40) hitRock(it, f);
@@ -307,11 +368,14 @@ export function createRun(game) {
     if (arrived) {
       const remaining = track.length + 200 - x;
       speed = Math.max(0, Math.min(RUN.maxSpeed, remaining * 2));
+    } else if (turboT > 0) {
+      speed += (RUN.turboSpeed - speed) * Math.min(1, dt * 4);
     } else if (stun > 0) {
       stun -= dt;
       speed += (0 - speed) * Math.min(1, dt * 5);
     } else if (holding) {
-      speed = Math.min(RUN.maxSpeed, speed + RUN.accel * dt);
+      // Al acabar el turbo baja poco a poco a la velocidad normal.
+      speed = speed > RUN.maxSpeed ? Math.max(RUN.maxSpeed, speed - RUN.decel * dt) : Math.min(RUN.maxSpeed, speed + RUN.accel * dt);
     } else {
       speed = Math.max(0, speed - RUN.decel * dt);
     }
@@ -332,7 +396,7 @@ export function createRun(game) {
       const g = groundAt(x);
       if (onRamp && !g.ramp && speed > 60) {
         airborne = true;
-        vy = RUN.rampVel * Math.max(0.6, speed / RUN.maxSpeed);
+        vy = RUN.rampVel * Math.max(0.6, Math.min(1, speed / RUN.maxSpeed));
         game.sound('jump');
       } else if (alt > g.h + 4) {
         airborne = true;
@@ -404,6 +468,7 @@ export function createRun(game) {
         k: 0,
         rot: 0,
         species: it.kind === 'animal' ? FIELD_ANIMALS[it.variant % FIELD_ANIMALS.length] : null,
+        cars: it.kind === 'cars' ? Array(it.count).fill('ok') : null,
       }));
       x = 0;
       speed = 0;
@@ -414,6 +479,11 @@ export function createRun(game) {
       stun = 0;
       wheelRot = 0;
       hornT = 0;
+      turboT = 0;
+      crunchTextAt = -1;
+      party = null;
+      partyEndT = 0;
+      fireworkT = 0;
       coins = startCoins;
       spots = [];
       camY = 0;
@@ -438,14 +508,22 @@ export function createRun(game) {
     },
     resize: layout,
     // Para las pruebas en el ordenador (ver main.js).
-    debug: () => ({ x, alt, speed, airborne, coins, front: front(), back: back(), items }),
+    debug: () => ({ x, alt, speed, airborne, coins, turboT, party, front: front(), back: back(), items }),
+    warp: (nx) => {
+      x = nx;
+      for (const it of items) if (it.x < nx) it.done = true;
+    },
     update(dt) {
       t += dt;
       fx.update(dt);
       uiFx.update(dt);
       shake = Math.max(0, shake - dt);
       hornT = Math.max(0, hornT - dt);
+      turboT = Math.max(0, turboT - dt);
       updatePhysics(dt);
+      if (turboT > 0) {
+        for (let i = 0; i < 2; i++) fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
+      }
       updateMovers(dt);
       if (!arrived) collide();
       if (!arrived && x >= track.length) arrived = true;
@@ -454,10 +532,24 @@ export function createRun(game) {
         addDirt(DIRT.base);
         game.sound('fanfare');
         uiFx.confetti(view.W, 90);
+        party = createParty(view.W, view.H, rng);
+        fireworkT = 0.5;
       }
       if (arriveT > 0) {
+        // Fiesta en la estación: globos para explotar y fuegos artificiales.
         arriveT += dt;
-        if (arriveT > 2.3) {
+        party.update(dt);
+        fireworkT -= dt;
+        if (fireworkT <= 0) {
+          fireworkT = 0.55 + Math.random() * 0.35;
+          const colors = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
+          uiFx.burst(view.W * (0.15 + Math.random() * 0.7), 90 + Math.random() * view.H * 0.3, {
+            count: 30, colors, speed: 360, gravity: 220, life: 1.3, size: 16, shape: 'star',
+          });
+          game.sound('firework');
+        }
+        if (party.done) partyEndT += dt;
+        if (partyEndT > 1.2 || arriveT > 25) {
           game.go('wash', { trainId: train.id, coins, spots });
           return;
         }
@@ -499,6 +591,12 @@ export function createRun(game) {
           if (!it.broken) drawRollBarrel(ctx, ix + SIZES.rollbarrel.w / 2, base - rr, rr, it.rot);
         } else if (it.kind === 'animal') {
           if (!it.gone) drawAnimalItem(ctx, it, ix, base);
+        } else if (it.kind === 'cars') {
+          for (let i = 0; i < it.count; i++) {
+            if (it.cars[i] !== 'gone') drawCar(ctx, ix + i * CAR_STEP, base, SIZES.car.w, SIZES.car.h, carColor(it, i), it.cars[i] === 'flat');
+          }
+        } else if (it.kind === 'turbo') {
+          if (!it.taken) drawTurbo(ctx, ix, base - it.alt - Math.sin(t * 3 + it.x) * 8, SIZES.turbo.r, t);
         } else if (it.kind === 'rock') {
           if (!it.broken) drawRock(ctx, ix, base, SIZES.rock.w, SIZES.rock.h);
         } else if (it.kind === 'ramp') {
@@ -523,6 +621,9 @@ export function createRun(game) {
         const fyp = f.y + (target.y - f.y) * e - Math.sin(k * Math.PI) * 80;
         drawCoin(ctx, fxp, fyp, 22, t * 8);
       }
+      if (party) {
+        for (const b of party.balloons) if (!b.popped && !b.gone) drawBalloon(ctx, b.x + b.sx, b.y, b.r, b.color, t + b.phase);
+      }
       drawProgress(ctx, view.W / 2, 50, view.W * 0.36, Math.min(1, x / track.length), train.colors.main);
       drawCoinCounter(ctx, counterX(), 24, total);
       if (!arrived) {
@@ -537,6 +638,16 @@ export function createRun(game) {
       uiFx.draw(ctx);
     },
     down(p) {
+      if (party && arriveT > 0) {
+        const b = party.pop(p.x, p.y);
+        if (b) {
+          uiFx.burst(b.x + b.sx, b.y, { count: 22, colors: [b.color, '#ffffff', '#ffeb3b'], speed: 380, gravity: 500, life: 0.9, size: 16, shape: 'rect' });
+          game.sound('balloon');
+          coins += 1;
+          flying.push({ x: b.x + b.sx, y: b.y, t: 0, sound: true, arrived: false });
+        }
+        return;
+      }
       if (hitButton(goBtn, p)) {
         goIds.add(p.id);
       } else if (hitButton(jumpBtn, p)) {

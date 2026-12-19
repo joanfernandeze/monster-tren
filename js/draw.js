@@ -380,6 +380,86 @@ export function drawRollBarrel(ctx, cx, cy, r, rot) {
   ctx.stroke();
 }
 
+// Coche para aplastar, de lado y mirando al tren. flat: aplastado (queda como una tortita).
+export const CAR_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa'];
+export function drawCar(ctx, x, base, w, h, color, flat = false) {
+  ctx.save();
+  ctx.translate(x, base);
+  if (flat) ctx.scale(1.08, 0.3);
+  fillRoundRect(ctx, 0, -h * 0.62, w, h * 0.4, 10, color);
+  fillRoundRect(ctx, w * 0.2, -h, w * 0.56, h * 0.44, 12, color);
+  fillRoundRect(ctx, w * 0.27, -h * 0.92, w * 0.19, h * 0.3, 5, '#e3f2fd');
+  fillRoundRect(ctx, w * 0.51, -h * 0.92, w * 0.19, h * 0.3, 5, '#e3f2fd');
+  circle(ctx, w * 0.06, -h * 0.45, 6, '#fff59d');
+  circle(ctx, w * 0.22, -h * 0.2, h * 0.2, '#212121');
+  circle(ctx, w * 0.78, -h * 0.2, h * 0.2, '#212121');
+  circle(ctx, w * 0.22, -h * 0.2, h * 0.08, '#b0bec5');
+  circle(ctx, w * 0.78, -h * 0.2, h * 0.08, '#b0bec5');
+  if (flat) {
+    // Ojos en cruz: ¡chafado!
+    ctx.strokeStyle = '#212121';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    for (const ex of [w * 0.36, w * 0.6]) {
+      ctx.moveTo(ex - 8, -h * 0.85);
+      ctx.lineTo(ex + 8, -h * 0.65);
+      ctx.moveTo(ex + 8, -h * 0.85);
+      ctx.lineTo(ex - 8, -h * 0.65);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Rayo del turbo: una bola brillante con un rayo dentro. (x, y): centro.
+export function drawTurbo(ctx, x, y, r, t = 0) {
+  const s = 1 + Math.sin(t * 8) * 0.08;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  circle(ctx, 0, 0, r * 1.35, 'rgba(255, 235, 59, 0.35)');
+  circle(ctx, 0, 0, r, '#ff9800');
+  circle(ctx, 0, 0, r * 0.82, '#ffeb3b');
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(r * 0.15, -r * 0.7);
+  ctx.lineTo(-r * 0.4, r * 0.1);
+  ctx.lineTo(-r * 0.02, r * 0.1);
+  ctx.lineTo(-r * 0.2, r * 0.7);
+  ctx.lineTo(r * 0.42, -r * 0.12);
+  ctx.lineTo(r * 0.04, -r * 0.12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#f57c00';
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Globo de la fiesta: (x, y) es el centro del globo; la cuerda cuelga hacia abajo.
+export function drawBalloon(ctx, x, y, r, color, t = 0) {
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, y + r * 1.15);
+  ctx.quadraticCurveTo(x + Math.sin(t * 3) * 14, y + r * 1.8, x, y + r * 2.5);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y + r * 1.05);
+  ctx.lineTo(x - 9, y + r * 1.25);
+  ctx.lineTo(x + 9, y + r * 1.25);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x, y, r * 0.88, r * 1.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(x - r * 0.32, y - r * 0.42, r * 0.18, r * 0.3, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function drawRock(ctx, x, base, w, h) {
   ctx.fillStyle = '#90a4ae';
   ctx.beginPath();
