@@ -1,6 +1,7 @@
 // Fase B: el tren recorre la vía. Avanza solo; el niño salta y toca la bocina.
 import { RUN, SIZES, DIRT, BOSS, EXTRAS, TRACK, GADGETS } from '../config.js';
-import { getTrain, trainBounds } from '../trains.js';
+import { getTrain, trainBounds, TRAIN_IDS } from '../trains.js';
+import { RACE, createRace, updateRace } from '../race.js';
 import { generateTrack, barrelGroupSize, CAR_STEP, itemReach, itemWidth } from '../track.js';
 import { POWER, powerOf, placeStars, drawPowerStar, drawPowerButton } from '../powers.js';
 import { addSpots } from '../dirt.js';
@@ -32,6 +33,7 @@ import {
 } from '../drawExtras.js';
 
 const EGG_R = 30;
+const RIVAL_LANE = 88; // la vía del rival, un poco más al fondo
 
 const BARREL_COLORS = ['#e53935', '#eeeeee', '#b71c1c'];
 const FIREWORK_COLORS = [['#ff1744', '#ffeb3b'], ['#00e5ff', '#ffffff'], ['#76ff03', '#ffeb3b'], ['#d500f9', '#ff80ab'], ['#ff9100', '#ffffff']];
@@ -55,6 +57,7 @@ export function createRun(game) {
   let station, board;
   let mission, cardT, surprises, chaseT, dino, camShift, fork;
   let level, eggFound, eggAlt;
+  let race, rival, rivalBB, rivalS; // carrera contra el tren rival (solo en algunas vías)
   let zaps, rings; // rayos y ondas del superpoder (solo dibujo)
   let charge, power, superPower; // estrellas cogidas; poder en marcha { t, left }; el poder de este tren
   let cannon, trampT, superUsed; // cañón con el tren dentro; tiempo desde el último bote de trampolín
@@ -412,6 +415,68 @@ export function createRun(game) {
     game.sound('turbo');
     fx.text(x + 60, -(alt + th + 80), '¡TURBO!', { style: 'boom', size: 44, vx: RUN.turboSpeed * 0.9 });
     fx.burst(it.x, -it.alt, { count: 16, colors: ['#ffeb3b', '#ffffff', '#ff9800'], speed: 360, gravity: 200, life: 0.8, size: 22, shape: 'star' });
+  }
+
+  // ---------- Carrera contra el tren rival ----------
+  function updateRival(dt) {
+    if (!race.intro && cardT > EXTRAS.missionCard + 0.4) {
+      race.intro = true;
+      game.speak('¡Carrera! Llega a la meta antes que el otro tren.');
+      uiFx.text(view.W / 2, 220, '¡CARRERA!', { style: 'boom', size: 52, life: 1.6 });
+    }
+    const paused = startT > 0 || station.state === 'braking' || station.state === 'boarding';
+    const ev = updateRace(race, dt, { playerX: front(), paused });
+    if (ev === 'overtake') {
+      uiFx.text(view.W / 2, 220, '¡ADELANTADO!', { style: 'boom', size: 44, life: 1.2 });
+      game.sound('yay');
+    } else if (ev === 'overtaken') {
+      uiFx.text(view.W / 2, 220, '¡CORRE, QUE TE GANA!', { color: '#c62828', size: 42, life: 1.4 });
+      game.sound('horn');
+    } else if (ev === 'won') {
+      uiFx.text(view.W / 2, 220, '¡HAS GANADO LA CARRERA!', { style: 'boom', size: 50, life: 2.2 });
+      uiFx.confetti(view.W, 80);
+      game.sound('fanfare');
+      game.speak('¡Has ganado la carrera!');
+      giveCoins(RACE.prize, front(), th);
+    } else if (ev === 'lost') {
+      uiFx.text(view.W / 2, 220, '¡EL OTRO TREN HA GANADO!', { color: '#c62828', size: 42, life: 2 });
+      game.sound('laugh');
+      game.speak('¡Casi! El otro tren ha llegado antes. ¡La próxima vez!');
+    }
+  }
+
+  // Vía del rival (al fondo), la meta y el tren rival.
+  function drawRivalLane(ctx, camX, base) {
+    const y = base - RIVAL_LANE;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+    ctx.fillRect(0, y - 2, view.W, 18);
+    const off = ((camX % 44) + 44) % 44;
+    ctx.fillStyle = world.sleepers || '#5d4037';
+    for (let sx = -off; sx < view.W; sx += 44) ctx.fillRect(sx, y - 2, 22, 12);
+    ctx.fillStyle = '#90a4ae';
+    ctx.fillRect(0, y - 6, view.W, 6);
+    // Meta: poste y pancarta de cuadros sobre las dos vías.
+    const fx = race.finishX - camX;
+    if (fx > -200 && fx < view.W + 200) {
+      ctx.fillStyle = '#eceff1';
+      ctx.fillRect(fx - 6, base - 360, 12, 360);
+      const cw = 22;
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 8; c++) {
+          ctx.fillStyle = (r + c) % 2 ? '#212121' : '#ffffff';
+          ctx.fillRect(fx - 88 + c * cw, base - 380 + r * cw, cw, cw);
+        }
+      }
+      ctx.strokeStyle = '#212121';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(fx - 88, base - 380, cw * 8, cw * 3);
+    }
+    // El rival
+    const rx = race.x - camX;
+    if (rx > -100 && rx - rivalBB.w * rivalS < view.W + 100) {
+      const hop = race.state === 'lost' && race.speed < 50 ? Math.abs(Math.sin(t * 6)) * 30 : race.speed > 20 ? Math.abs(Math.sin(t * 14)) * 3 : 0;
+      drawTrain(ctx, rival, rx - rivalBB.maxX * rivalS, y - hop, rivalS, { wheelRot: race.x / (40 * rivalS) });
+    }
   }
 
   // ---------- Superpoder ----------
@@ -1530,6 +1595,15 @@ export function createRun(game) {
       dino = null;
       fork = { x: track.forkX, len: track.forkLen, state: 'ahead', route: null };
       // Huevo dorado: solo se alcanza saltando (más alto que el tren, por debajo de lo que salta).
+      race = null;
+      if (level.race) {
+        const pool = TRAIN_IDS.filter((id) => id !== train.id);
+        race = createRace(track, pool[(level.index * 7 + 3) % pool.length]);
+        race.intro = false;
+        rival = getTrain(race.rivalId);
+        rivalBB = trainBounds(rival);
+        rivalS = s * 0.72;
+      }
       superPower = powerOf(train.id);
       charge = 0;
       power = null;
@@ -1560,7 +1634,7 @@ export function createRun(game) {
     debug: () => ({
       x, alt, speed, airborne, coins, turboT, party, boss, world: world.id, front: front(), back: back(), items,
       station, passengers: board.list, wagons: wagonRects(), cam: cam(), base: groundY() + camY,
-      mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound, charge, power, superPower,
+      mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound, charge, power, superPower, race,
     }),
     chooseRoute,
     fillPower: () => {
@@ -1595,6 +1669,7 @@ export function createRun(game) {
       updateFork();
       updateGadgets(dt);
       updatePower(dt);
+      if (race) updateRival(dt);
       if (turboT > 0 && !cannon) {
         for (let i = 0; i < 2; i++) fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
       }
@@ -1631,7 +1706,7 @@ export function createRun(game) {
         // Estrellas de la vía: llegar, misión cumplida y huevo dorado.
         const before = game.store.state.stars[level.index] || 0;
         game.store.completeLevel(level.index, STAR.arrive | (mission.complete ? STAR.mission : 0) | (eggFound ? STAR.egg : 0));
-        game.lastResult = { level: level.index, before, after: game.store.state.stars[level.index] || 0 };
+        game.lastResult = { level: level.index, before, after: game.store.state.stars[level.index] || 0, race: race ? race.state : null, boss: boss.kind };
         addDirt(DIRT.base);
         game.sound('fanfare');
         uiFx.confetti(view.W, 90);
@@ -1680,6 +1755,7 @@ export function createRun(game) {
       ctx.save();
       ctx.translate(sx, sy);
       drawScenery(ctx, view.W, view.H, base, camX, world, t);
+      if (race) drawRivalLane(ctx, camX, base);
       drawStation(ctx, track.length + 200 - camX, base, t);
       const fx0 = fork.x - camX;
       const fx1 = fork.x + fork.len - camX;
@@ -1803,6 +1879,17 @@ export function createRun(game) {
         for (const b of party.balloons) if (!b.popped && !b.gone) drawBalloon(ctx, b.x + b.sx, b.y, b.r, b.color, t + b.phase);
       }
       drawProgress(ctx, view.W / 2, 50, view.W * 0.36, Math.min(1, x / track.length), train.colors.main, station.stopX / track.length);
+      if (race) {
+        // El rival en la barra (y la meta).
+        const pw = view.W * 0.36;
+        const p0 = view.W / 2 - pw / 2;
+        const mx = p0 + pw * (race.finishX / track.length);
+        ctx.fillStyle = '#212121';
+        ctx.fillRect(mx - 3, 32, 6, 36);
+        const rx = p0 + pw * Math.min(1, race.x / track.length);
+        circle(ctx, rx, 50, 15, rival.colors.main);
+        circle(ctx, rx, 50, 6, '#212121');
+      }
       drawCoinCounter(ctx, counterX(), 24, total);
       // Misión: primero en grande; luego, en el marcador de arriba a la izquierda.
       const cardIn = Math.min(1, cardT / 0.25);
