@@ -107,6 +107,7 @@ const SOUNDS = {
   bonk: () => tone(320, 0.25, { type: 'triangle', to: 110, vol: 0.4 }),
   splash: () => noise(0.3, { vol: 0.35, freq: 1800, type: 'bandpass' }),
   water: () => noise(0.14, { vol: 0.12, freq: 3000, type: 'highpass' }),
+  scrub: () => noise(0.2, { vol: 0.16, freq: 700, type: 'bandpass' }),
   whistle: () => {
     tone(587, 0.7, { type: 'triangle', vol: 0.2 });
     tone(740, 0.7, { type: 'triangle', vol: 0.2 });

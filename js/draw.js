@@ -327,9 +327,10 @@ export function drawIcon(ctx, icon, r) {
     ctx.lineTo(-r * 0.28, r * 0.42);
     ctx.closePath();
     ctx.fill();
-  } else if (icon === 'right' || icon === 'up') {
+  } else if (icon === 'right' || icon === 'up' || icon === 'left') {
     ctx.save();
     if (icon === 'up') ctx.rotate(-Math.PI / 2);
+    if (icon === 'left') ctx.rotate(Math.PI);
     ctx.rect(-r * 0.45, -r * 0.14, r * 0.5, r * 0.28);
     ctx.moveTo(r * 0.02, -r * 0.42);
     ctx.lineTo(r * 0.5, 0);
@@ -735,20 +736,40 @@ export function drawProgress(ctx, cx, y, w, frac, color, mid = null) {
   circle(ctx, x0 + w * frac, y, 8, '#ffffff');
 }
 
-// ---------- Pistola de agua ----------
-export function drawWaterGun(ctx, x, y, angle) {
+// ---------- Túnel de lavado ----------
+// Cepillo giratorio colgado de su carro en el raíl: (x) centro, de top a bottom.
+// spin hace correr las tiras de cerdas para que parezca que gira.
+export function drawBrush(ctx, x, top, bottom, w, spin) {
+  const colors = ['#1e88e5', '#42a5f5', '#90caf9'];
+  ctx.fillStyle = '#546e7a';
+  ctx.fillRect(x - 7, top - 10, 14, bottom - top);
+  fillRoundRect(ctx, x - 50, top - 44, 100, 34, 10, '#78909c');
+  circle(ctx, x - 28, top - 46, 10, '#37474f');
+  circle(ctx, x + 28, top - 46, 10, '#37474f');
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  fillRoundRect(ctx, 0, -22, 120, 44, 18, '#ff7043');
-  fillRoundRect(ctx, 100, -14, 34, 28, 8, '#ffca28');
-  fillRoundRect(ctx, -10, -50, 70, 34, 14, '#29b6f6');
-  circle(ctx, 0, 0, 34, '#f4511e');
+  roundRectPath(ctx, x - w / 2, top, w, bottom - top, w * 0.3);
+  ctx.clip();
+  const stripe = 20;
+  const off = spin % stripe;
+  const shift = Math.floor(spin / stripe);
+  const n = Math.ceil(w / stripe) + 2;
+  for (let i = -1; i < n; i++) {
+    ctx.fillStyle = colors[(((i - shift) % 3) + 3) % 3];
+    ctx.fillRect(x - w / 2 + i * stripe + off - stripe, top, stripe + 1, bottom - top);
+  }
+  const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  g.addColorStop(0, 'rgba(0, 0, 0, 0.35)');
+  g.addColorStop(0.45, 'rgba(255, 255, 255, 0.2)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0.35)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - w / 2, top, w, bottom - top);
   ctx.restore();
-}
-
-export function waterGunTip(x, y, angle) {
-  return { x: x + Math.cos(angle) * 134, y: y + Math.sin(angle) * 134 };
+  // Flecos de las cerdas por los lados.
+  for (let y = top + 14; y < bottom - 8; y += 16) {
+    const j = Math.sin(y * 0.3 + spin * 0.08) * 4;
+    circle(ctx, x - w / 2 + j, y, 9, colors[(y >> 4) % 3]);
+    circle(ctx, x + w / 2 - j, y, 9, colors[((y >> 4) + 1) % 3]);
+  }
 }
 
 // ---------- Aviso de girar el móvil ----------

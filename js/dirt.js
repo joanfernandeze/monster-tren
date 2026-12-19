@@ -16,14 +16,30 @@ export function addSpots(spots, n, rng, train) {
   return out;
 }
 
+// Opacidad a partir de la cual un píxel de barro cuenta como sucio.
+export const DIRTY_ALPHA = 40;
+
 // Cuenta los píxeles con opacidad suficiente en un ImageData.data (RGBA).
-export function countDirty(data, threshold = 40) {
+export function countDirty(data, threshold = DIRTY_ALPHA) {
   let n = 0;
   for (let i = 3; i < data.length; i += 4) if (data[i] > threshold) n++;
+  return n;
+}
+
+// Cuánto barro queda: suma de opacidades (lo casi transparente ya cuenta como limpio).
+// Así el medidor sube poco a poco mientras se frota, no de golpe.
+export function dirtAmount(data, floor = 16) {
+  let n = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > floor) n += data[i];
   return n;
 }
 
 export function cleanFraction(initialDirty, nowDirty) {
   if (initialDirty <= 0) return 1;
   return Math.min(1, Math.max(0, 1 - nowDirty / initialDirty));
+}
+
+// Opacidad que le queda al barro tras frotar con el cepillo durante unos segundos.
+export function scrub(alpha, power, seconds) {
+  return alpha * Math.exp(-power * seconds);
 }

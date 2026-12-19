@@ -11,9 +11,9 @@ Cada partida tiene estas fases:
    - A mitad de vía, se suben viajeros al vagón.
    - Al final espera el jefe, y en la estación hay fiesta de globos.
    - Cada partida va a un mundo distinto: campo, desierto, nieve, selva y luna.
-4. **Limpiar el tren** con una pistola de agua.
+4. **Túnel de lavado:** un cepillo gigante que se mueve con las flechas (o arrastrando el dedo) y frota el barro.
 
-Con las monedas se desbloquean los 9 trenes del garaje.
+Con las monedas se desbloquean los 12 trenes del garaje (entre ellos un camión de bomberos con escalera, uno de la basura y una excavadora).
 
 Está hecho con HTML, JavaScript y Canvas, sin librerías ni compilación.
 

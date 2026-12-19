@@ -8,7 +8,8 @@ function wheels({ r, xs }) {
 }
 
 // Vagón enganchado detrás (a la izquierda), con ruedas del mismo tamaño que la locomotora.
-// Su caja llega hasta el suelo; cargo: 'coal' | 'windows' | 'logs' | 'water' | 'eggs'.
+// Su caja llega hasta el suelo; cargo: 'coal' | 'windows' | 'logs' | 'water' | 'eggs' | 'bones' | 'stars'
+// | 'cage' | 'firegear' | 'trash' | 'sand'.
 function wagon6(cargo) {
   return { id: 'vagon', type: 'wagon', shape: 'wagon', cargo, r: 72, x: -375, y: -140, w: 310, h: 280 };
 }
@@ -148,6 +149,52 @@ export const TRAINS = [
       { id: 'trompeta', type: 'trumpet', shape: 'trumpet', x: -180, y: -303, w: 96, h: 52 },
       { id: 'globos', type: 'balloons', shape: 'balloons', x: 195, y: -352, w: 100, h: 110 },
       { id: 'estrella', type: 'star', shape: 'bigstar', x: 290, y: -220, w: 76, h: 76 },
+      ...wheels(WHEELS_8),
+    ],
+  },
+  {
+    id: 'camionbomberos',
+    price: 500,
+    colors: { main: '#e53935', accent: '#ffd600', dark: '#b71c1c' },
+    pieces: [
+      wagon8('firegear'),
+      CHASSIS_8,
+      { id: 'cuerpo', type: 'body', shape: 'firetruck', x: -80, y: -212, w: 330, h: 130 },
+      { id: 'cabina', type: 'cabin', shape: 'cabin', x: 170, y: -222, w: 160, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'aerial', x: -70, y: -325, w: 300, h: 96 },
+      { id: 'luces', type: 'light', shape: 'siren', x: 170, y: -315, w: 110, h: 36 },
+      { id: 'manguera', type: 'reel', shape: 'hosereel', x: -150, y: -205, w: 92, h: 92 },
+      ...wheels(WHEELS_8),
+    ],
+  },
+  {
+    id: 'basura',
+    price: 600,
+    colors: { main: '#66bb6a', accent: '#ffffff', dark: '#1b5e20' },
+    pieces: [
+      wagon8('trash'),
+      CHASSIS_8,
+      { id: 'cuerpo', type: 'body', shape: 'garbage', x: -80, y: -222, w: 330, h: 150 },
+      { id: 'cabina', type: 'cabin', shape: 'cabin', x: 170, y: -222, w: 160, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'bin', x: -175, y: -336, w: 80, h: 90 },
+      { id: 'luz', type: 'light', shape: 'beacon', x: 170, y: -322, w: 50, h: 50 },
+      { id: 'escoba', type: 'broom', shape: 'broom', x: 10, y: -215, w: 150, h: 100 },
+      ...wheels(WHEELS_8),
+    ],
+  },
+  {
+    id: 'excavadora',
+    price: 700,
+    colors: { main: '#ffb300', accent: '#212121', dark: '#e65100' },
+    pieces: [
+      ...twoWagons8('sand'),
+      CHASSIS_8,
+      { id: 'cuerpo', type: 'body', shape: 'excavbody', x: -110, y: -207, w: 270, h: 120 },
+      { id: 'tubo', type: 'pipe', shape: 'exhaust', x: -60, y: -300, w: 34, h: 66 },
+      { id: 'cabina', type: 'cabin', shape: 'cabin', x: 60, y: -222, w: 140, h: 150 },
+      { id: 'luz', type: 'light', shape: 'beacon', x: 60, y: -322, w: 50, h: 50 },
+      { id: 'accesorio', type: 'accessory', shape: 'boom', x: 200, y: -300, w: 200, h: 170 },
+      { id: 'pala', type: 'bucket', shape: 'bucket', x: 290, y: -200, w: 90, h: 80 },
       ...wheels(WHEELS_8),
     ],
   },

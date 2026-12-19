@@ -102,8 +102,12 @@ export const DIRT = {
   max: 15,
 };
 
+// Túnel de lavado: un cepillo giratorio que se mueve a izquierda y derecha.
 export const WASH = {
-  radius: 45, // radio del chorro que limpia
+  brushWidth: 150,
+  brushSpeed: 500, // px lógicos por segundo con las flechas
+  brushPower: 2.6, // lo que frota: hacen falta unas tres pasadas
   cleanTarget: 0.9, // al 90 % se da por limpio
   checkEvery: 0.3, // segundos entre mediciones
+  idleHint: 2.5, // segundos sin mover el cepillo antes de que las flechas llamen la atención
 };

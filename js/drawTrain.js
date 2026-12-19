@@ -163,7 +163,7 @@ const SHAPES = {
     ctx.beginPath();
     ctx.arc(0, h / 2 - base, w * 0.45, Math.PI, 0);
     ctx.closePath();
-    ctx.fillStyle = c.detail ? '#ff6d00' : c.main;
+    ctx.fillStyle = own(c, '#ff6d00');
     ctx.fill();
     if (c.detail) circle(ctx, -w * 0.12, h / 2 - base - w * 0.2, w * 0.08, 'rgba(255, 255, 255, 0.8)');
   },
@@ -183,7 +183,7 @@ const SHAPES = {
   },
   ladder(ctx, w, h, c) {
     const rail = h * 0.24;
-    ctx.fillStyle = c.detail ? '#cfd8dc' : c.main;
+    ctx.fillStyle = own(c, '#cfd8dc');
     ctx.fillRect(-w / 2, -h / 2, w, rail);
     ctx.fillRect(-w / 2, h / 2 - rail, w, rail);
     for (let x = -w / 2 + 6; x <= w / 2 - 14; x += 28) ctx.fillRect(x, -h / 2, 8, h);
@@ -522,6 +522,265 @@ const SHAPES = {
     ctx.arc(0, h * 0.04, w * 0.1, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
   },
+  // ---------- Camión de bomberos ----------
+  firetruck(ctx, w, h, c) {
+    roundRectPath(ctx, -w / 2, -h / 2, w, h, 10);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    if (!c.detail) return;
+    clipped(ctx, () => {
+      ctx.fillStyle = c.accent;
+      ctx.fillRect(-w / 2, h * 0.2, w, 14);
+    });
+    // Persianas de los armarios del material.
+    const pw = (w - 40) / 3;
+    const ph = h * 0.5;
+    for (let i = 0; i < 3; i++) {
+      const x0 = -w / 2 + 10 + i * (pw + 10);
+      roundRectPath(ctx, x0, -h / 2 + 12, pw, ph, 6);
+      ctx.fillStyle = c.dark;
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+      for (let y = -h / 2 + 20; y < -h / 2 + 8 + ph; y += 10) ctx.fillRect(x0 + 5, y, pw - 10, 3);
+    }
+  },
+  aerial(ctx, w, h, c) {
+    // Escalera extensible inclinada, con su cesta en la punta.
+    const x0 = -w / 2 + 26;
+    const y0 = h / 2 - 16;
+    const x1 = w / 2 - 54;
+    const y1 = -h / 2 + 26;
+    roundRectPath(ctx, x0 - 26, h / 2 - 18, 64, 18, 6);
+    ctx.fillStyle = c.steel;
+    ctx.fill();
+    ctx.save();
+    ctx.translate(x0, y0);
+    ctx.rotate(Math.atan2(y1 - y0, x1 - x0));
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const lh = 30;
+    ctx.fillStyle = own(c, '#cfd8dc');
+    ctx.fillRect(0, -lh / 2, len, 8);
+    ctx.fillRect(0, lh / 2 - 8, len, 8);
+    for (let x = 8; x < len - 4; x += 24) ctx.fillRect(x, -lh / 2, 6, lh);
+    ctx.restore();
+    roundRectPath(ctx, x1 - 4, y1 - 22, 58, 42, 6);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    if (c.detail) {
+      ctx.fillStyle = c.accent;
+      ctx.fillRect(x1 - 4, y1 - 22, 58, 8);
+    }
+  },
+  hosereel(ctx, w, h, c) {
+    const r = w / 2;
+    circle(ctx, 0, 0, r, c.steel);
+    circle(ctx, 0, 0, r * 0.82, own(c, '#f5f5f5'));
+    if (c.detail) {
+      ctx.strokeStyle = '#bdbdbd';
+      ctx.lineWidth = 3;
+      for (const k of [0.68, 0.54]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r * k, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    circle(ctx, 0, 0, r * 0.32, c.steel);
+    circle(ctx, 0, 0, r * 0.13, c.detail ? '#ffd600' : c.main);
+  },
+  // ---------- Camión de la basura ----------
+  garbage(ctx, w, h, c) {
+    const rr = h * 0.45; // la parte de atrás es redondeada
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 + rr, -h / 2);
+    ctx.lineTo(w / 2 - 12, -h / 2);
+    ctx.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + 12);
+    ctx.lineTo(w / 2, h / 2);
+    ctx.lineTo(-w / 2 + 10, h / 2);
+    ctx.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - 10);
+    ctx.lineTo(-w / 2, -h / 2 + rr);
+    ctx.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + rr, -h / 2);
+    ctx.closePath();
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    if (!c.detail) return;
+    clipped(ctx, () => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+      for (let x = -w / 2 + 70; x < w / 2; x += 46) ctx.fillRect(x, -h / 2, 8, h);
+      ctx.fillStyle = c.accent;
+      ctx.fillRect(-w / 2, h / 2 - 40, w, 16);
+    });
+    // Boca de atrás, donde se vacían los cubos.
+    roundRectPath(ctx, -w / 2 + 10, -h * 0.12, 28, h * 0.42, 8);
+    ctx.fillStyle = c.dark;
+    ctx.fill();
+    // Símbolo de reciclar.
+    const rx = w * 0.12;
+    const ry = -h * 0.12;
+    const r = h * 0.2;
+    circle(ctx, rx, ry, r + 8, '#ffffff');
+    ctx.strokeStyle = c.dark;
+    ctx.lineWidth = 7;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(rx, ry - r * 0.75);
+    ctx.lineTo(rx + r * 0.7, ry + r * 0.5);
+    ctx.lineTo(rx - r * 0.7, ry + r * 0.5);
+    ctx.closePath();
+    ctx.stroke();
+  },
+  bin(ctx, w, h, c) {
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.42, -h * 0.3);
+    ctx.lineTo(w * 0.42, -h * 0.3);
+    ctx.lineTo(w * 0.34, h * 0.4);
+    ctx.lineTo(-w * 0.34, h * 0.4);
+    ctx.closePath();
+    ctx.fillStyle = c.dark;
+    ctx.fill();
+    if (c.detail) {
+      // Un plátano que asoma.
+      ctx.strokeStyle = '#fdd835';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(w * 0.05, -h * 0.28, w * 0.28, Math.PI * 1.15, Math.PI * 1.75);
+      ctx.stroke();
+    }
+    roundRectPath(ctx, -w / 2, -h / 2 + 10, w, h * 0.16, 6);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    circle(ctx, -w * 0.26, h * 0.4, h * 0.1, c.detail ? '#212121' : c.main);
+    circle(ctx, w * 0.26, h * 0.4, h * 0.1, c.detail ? '#212121' : c.main);
+  },
+  broom(ctx, w, h, c) {
+    // Escoba apoyada en diagonal.
+    const len = Math.hypot(w, h) - 18;
+    ctx.save();
+    ctx.translate(w / 2 - 9, -h / 2 + 9);
+    ctx.rotate(Math.atan2(h - 18, -(w - 18)));
+    ctx.fillStyle = own(c, '#8d6e63');
+    roundRectPath(ctx, 0, -6, len * 0.66, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = own(c, '#ffca28');
+    ctx.beginPath();
+    ctx.moveTo(len * 0.6, -14);
+    ctx.lineTo(len, -30);
+    ctx.lineTo(len, 30);
+    ctx.lineTo(len * 0.6, 14);
+    ctx.closePath();
+    ctx.fill();
+    if (c.detail) {
+      ctx.strokeStyle = '#f9a825';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (const k of [-0.6, -0.2, 0.2, 0.6]) {
+        ctx.moveTo(len * 0.66, k * 16);
+        ctx.lineTo(len - 2, k * 30);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  },
+  // ---------- Excavadora ----------
+  excavbody(ctx, w, h, c) {
+    roundRectPath(ctx, -w / 2, -h / 2, w, h, 14);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    if (!c.detail) return;
+    clipped(ctx, () => {
+      // Franja de peligro amarilla y negra.
+      const by = h / 2 - 28;
+      ctx.fillStyle = '#212121';
+      ctx.fillRect(-w / 2, by, w, 28);
+      ctx.fillStyle = '#ffd600';
+      for (let x = -w / 2 - 30; x < w / 2 + 10; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, h / 2);
+        ctx.lineTo(x + 20, h / 2);
+        ctx.lineTo(x + 48, by);
+        ctx.lineTo(x + 28, by);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+    // Rejilla del motor.
+    roundRectPath(ctx, -w * 0.42, -h * 0.34, w * 0.34, h * 0.36, 6);
+    ctx.fillStyle = c.dark;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    for (let x = -w * 0.42 + 10; x < -w * 0.08 - 6; x += 14) ctx.fillRect(x, -h * 0.3, 6, h * 0.28);
+  },
+  exhaust(ctx, w, h, c) {
+    roundRectPath(ctx, -w * 0.3, -h / 2 + 8, w * 0.6, h - 8, 6);
+    ctx.fillStyle = own(c, '#424242');
+    ctx.fill();
+    roundRectPath(ctx, -w / 2, -h / 2, w, 14, 5);
+    ctx.fillStyle = own(c, '#212121');
+    ctx.fill();
+  },
+  boom(ctx, w, h, c) {
+    // Brazo de la excavadora: sube desde la cabina y baja hasta la pala.
+    const base = [-w / 2 + 22, h / 2 - 22];
+    const elbow = [w * 0.1, -h / 2 + 22];
+    const tip = [w / 2 - 20, h / 2 - 26];
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (c.detail) {
+      // Pistones.
+      ctx.strokeStyle = c.steel;
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(base[0] + 26, base[1] - 4);
+      ctx.lineTo(elbow[0] - 6, elbow[1] + 44);
+      ctx.moveTo(elbow[0] + 30, elbow[1] + 8);
+      ctx.lineTo(tip[0] - 14, tip[1] - 46);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = c.main;
+    ctx.lineWidth = 32;
+    ctx.beginPath();
+    ctx.moveTo(...base);
+    ctx.lineTo(...elbow);
+    ctx.lineTo(...tip);
+    ctx.stroke();
+    if (!c.detail) return;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(base[0] + 4, base[1] - 10);
+    ctx.lineTo(elbow[0], elbow[1] - 8);
+    ctx.stroke();
+    for (const [px, py] of [base, elbow, tip]) {
+      circle(ctx, px, py, 10, c.steel);
+      circle(ctx, px, py, 4, '#eceff1');
+    }
+  },
+  bucket(ctx, w, h, c) {
+    if (c.detail) {
+      // Tierra en la pala.
+      for (const [dx, r] of [[-w * 0.05, 14], [w * 0.15, 16], [w * 0.32, 11]]) circle(ctx, dx, -h / 2 + 10, r, '#8d6e63');
+    }
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.2, -h / 2 + 6);
+    ctx.lineTo(w * 0.36, -h / 2 + 6);
+    ctx.quadraticCurveTo(w / 2 + 4, h * 0.15, w * 0.12, h / 2 - 10);
+    ctx.lineTo(-w / 2 + 14, h / 2 - 10);
+    ctx.closePath();
+    ctx.fillStyle = own(c, '#607d8b');
+    ctx.fill();
+    ctx.fillStyle = c.detail ? '#eceff1' : c.main;
+    ctx.beginPath();
+    for (const ty of [h / 2 - 10]) {
+      for (let i = 0; i < 3; i++) {
+        const tx = -w / 2 + 16 + i * 18;
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(tx - 8, ty + 10);
+        ctx.lineTo(tx + 8, ty);
+      }
+    }
+    ctx.fill();
+    circle(ctx, 0, -h / 2 + 10, 8, c.steel);
+  },
   wheel(ctx, w, h, c, rot) {
     const r = w / 2;
     circle(ctx, 0, 0, r, c.tire);
@@ -614,6 +873,24 @@ const SHAPES = {
         ctx.fillStyle = c.accent;
         for (let x = -w / 2 + 34; x < w / 2 - 24; x += 30) ctx.fillRect(x, iy, 7, ih);
       }
+    } else if (cargo === 'firegear') {
+      // Vagón de material de bomberos, con persianas.
+      roundRectPath(ctx, -w / 2 + 6, -h / 2 + 10, w - 12, bodyBottom + h / 2 - 10, 14);
+      ctx.fillStyle = c.main;
+      ctx.fill();
+      if (c.detail) {
+        const top = -h / 2 + 26;
+        const ph = bodyBottom - top - 40;
+        for (const x0 of [-w / 2 + 20, 8]) {
+          roundRectPath(ctx, x0, top, w / 2 - 30, ph, 6);
+          ctx.fillStyle = c.dark;
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+          for (let y = top + 8; y < top + ph - 4; y += 11) ctx.fillRect(x0 + 5, y, w / 2 - 40, 3);
+        }
+        ctx.fillStyle = c.accent;
+        ctx.fillRect(-w / 2 + 6, bodyBottom - 28, w - 12, 12);
+      }
     } else if (cargo === 'water') {
       // Cisterna de agua.
       const th = bodyBottom - bodyTop + 10;
@@ -648,6 +925,66 @@ const SHAPES = {
             circle(ctx, -w / 2 + 25, ly + 11, 9, '#d7ccc8');
             circle(ctx, w / 2 - 25, ly + 11, 9, '#d7ccc8');
           }
+        }
+      } else if (cargo === 'trash') {
+        // Bolsas de basura atadas, con una raspa de pescado.
+        for (const [bx, r] of [[-w * 0.28, 32], [0, 36], [w * 0.27, 30]]) {
+          const by = bodyTop + 10;
+          ctx.fillStyle = c.detail ? '#455a64' : c.main;
+          ctx.beginPath();
+          ctx.ellipse(bx, by, r * 1.1, r * 0.9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(bx - 9, by - r * 0.8);
+          ctx.lineTo(bx, by - r * 0.8 - 12);
+          ctx.lineTo(bx + 9, by - r * 0.8);
+          ctx.fill();
+          if (c.detail) {
+            for (const s of [-1, 1]) {
+              ctx.beginPath();
+              ctx.ellipse(bx + s * 8, by - r * 0.8 - 14, 8, 5, s * 0.6, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            circle(ctx, bx - r * 0.4, by - r * 0.35, r * 0.2, 'rgba(255, 255, 255, 0.22)');
+          }
+        }
+        if (c.detail) {
+          ctx.strokeStyle = '#eceff1';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          const fx0 = w * 0.1;
+          const fy = bodyTop - 26;
+          ctx.beginPath();
+          ctx.moveTo(fx0, fy);
+          ctx.lineTo(fx0 + 50, fy - 6);
+          for (let i = 1; i <= 3; i++) {
+            ctx.moveTo(fx0 + i * 12, fy - 1 - i * 1.5);
+            ctx.lineTo(fx0 + i * 12 - 4, fy - 12);
+            ctx.moveTo(fx0 + i * 12, fy - 1 - i * 1.5);
+            ctx.lineTo(fx0 + i * 12 - 4, fy + 10);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#eceff1';
+          ctx.beginPath();
+          ctx.moveTo(fx0, fy);
+          ctx.lineTo(fx0 - 14, fy - 10);
+          ctx.lineTo(fx0 - 14, fy + 10);
+          ctx.fill();
+        }
+      } else if (cargo === 'sand') {
+        // Montón de arena con piedras.
+        ctx.beginPath();
+        ctx.moveTo(-w / 2 + 14, bodyTop + 18);
+        ctx.quadraticCurveTo(-w * 0.12, bodyTop - 52, w * 0.08, bodyTop - 22);
+        ctx.quadraticCurveTo(w * 0.28, bodyTop - 46, w / 2 - 14, bodyTop + 18);
+        ctx.closePath();
+        ctx.fillStyle = c.detail ? '#d7a86e' : c.main;
+        ctx.fill();
+        if (c.detail) {
+          circle(ctx, w * 0.22, bodyTop - 8, 12, '#8d6e63');
+          circle(ctx, -w * 0.24, bodyTop - 4, 9, '#a1887f');
+          ctx.fillStyle = 'rgba(141, 110, 99, 0.5)';
+          for (const [dx, dy] of [[-60, -12], [-20, -30], [10, -8], [50, -20], [-90, 2]]) circle(ctx, dx, bodyTop + dy, 3, ctx.fillStyle);
         }
       } else if (cargo === 'bones') {
         for (const [bx, a] of [[-w * 0.25, -0.5], [0, 0.35], [w * 0.24, -0.2]]) {

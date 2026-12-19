@@ -4,9 +4,9 @@ import { TRAINS, TRAIN_IDS, getTrain, trainBounds } from '../js/trains.js';
 import { BUILD } from '../js/config.js';
 import { SHAPE_NAMES } from '../js/drawTrain.js';
 
-test('hay 9 trenes con ids únicos', () => {
-  assert.equal(TRAINS.length, 9);
-  assert.equal(new Set(TRAIN_IDS).size, 9);
+test('hay 12 trenes con ids únicos', () => {
+  assert.equal(TRAINS.length, 12);
+  assert.equal(new Set(TRAIN_IDS).size, 12);
 });
 
 test('el primero es el de vapor, gratis, y los precios suben', () => {
@@ -19,6 +19,14 @@ test('los trenes nuevos: dinosaurio y policía de 10 piezas; cohete y circo de 1
   const size = (id) => getTrain(id).pieces.filter((p) => !BUILD.preplaced.includes(p.type)).length;
   assert.deepEqual(['dinosaurio', 'policia', 'cohete', 'circo'].map(size), [10, 10, 12, 12]);
   assert.deepEqual(['dinosaurio', 'policia', 'cohete', 'circo'].map((id) => getTrain(id).price), [200, 250, 350, 450]);
+});
+
+test('camión de bomberos y de la basura de 10 piezas; excavadora de 12 con dos vagones', () => {
+  const ids = ['camionbomberos', 'basura', 'excavadora'];
+  const size = (id) => getTrain(id).pieces.filter((p) => !BUILD.preplaced.includes(p.type)).length;
+  assert.deepEqual(ids.map(size), [10, 10, 12]);
+  assert.deepEqual(ids.map((id) => getTrain(id).price), [500, 600, 700]);
+  assert.equal(getTrain('excavadora').pieces.filter((p) => p.type === 'wagon').length, 2);
 });
 
 for (const train of TRAINS) {
