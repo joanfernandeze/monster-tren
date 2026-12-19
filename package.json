@@ -6,6 +6,6 @@
     "test": "node --test",
     "icons": "node tools/make-icon.mjs",
     "build": "node tools/build.mjs",
-    "serve": "python -m http.server 8080"
+    "serve": "python tools/serve.py 8081"
   }
 }

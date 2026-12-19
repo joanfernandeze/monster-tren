@@ -1,13 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateTrack, potentialCoins } from '../js/track.js';
+import { generateTrack, potentialCoins, itemWidth } from '../js/track.js';
 import { createRng } from '../js/rng.js';
-import { TRACK } from '../js/config.js';
+import { TRACK, RUN } from '../js/config.js';
 
 const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
+const MOVERS = { animal: RUN.animalWalkMax, rollbarrel: RUN.rollMax };
 
 test('la misma semilla genera la misma vía', () => {
   assert.deepEqual(generateTrack(createRng(5)), generateTrack(createRng(5)));
+});
+
+test('la vía es larga: unos 40000', () => {
+  assert.ok(TRACK.length >= 40000);
 });
 
 test('los elementos están ordenados y dentro de la vía', () => {
@@ -32,6 +37,16 @@ test('nunca hay una roca justo después de una rampa', () => {
   }
 });
 
+test('nunca hay un animal donde aterriza el tren después de una rampa', () => {
+  for (const seed of SEEDS) {
+    const { items } = generateTrack(createRng(seed));
+    for (const ramp of items.filter((it) => it.kind === 'ramp')) {
+      const close = items.some((it) => it.kind === 'animal' && it.x > ramp.x && it.x - RUN.animalWalkMax - ramp.x < 1100);
+      assert.ok(!close, `semilla ${seed}`);
+    }
+  }
+});
+
 test('dos rocas siempre tienen espacio entre ellas', () => {
   for (const seed of SEEDS) {
     const rocks = generateTrack(createRng(seed)).items.filter((it) => it.kind === 'rock');
@@ -39,15 +54,48 @@ test('dos rocas siempre tienen espacio entre ellas', () => {
   }
 });
 
-test('hay entre 18 y 35 monedas posibles por partida', () => {
+test('lo que se mueve hacia el tren tiene sitio y no se mete en lo de atrás', () => {
   for (const seed of SEEDS) {
-    const n = potentialCoins(generateTrack(createRng(seed)).items);
-    assert.ok(n >= 18 && n <= 35, `semilla ${seed}: ${n}`);
+    const solid = generateTrack(createRng(seed)).items.filter((it) => it.kind !== 'coin');
+    for (let i = 1; i < solid.length; i++) {
+      const it = solid[i];
+      if (!(it.kind in MOVERS)) continue;
+      const prev = solid[i - 1];
+      const room = it.x - MOVERS[it.kind] - (prev.x + itemWidth(prev));
+      assert.ok(room >= 150, `semilla ${seed}: ${it.kind} tras ${prev.kind}, sitio ${room}`);
+    }
   }
 });
 
-test('hay variedad: monedas, cajas, rocas, rampas y barro', () => {
+test('hay entre 40 y 56 monedas posibles por partida', () => {
+  for (const seed of SEEDS) {
+    const n = potentialCoins(generateTrack(createRng(seed)).items);
+    assert.ok(n >= 40 && n <= 56, `semilla ${seed}: ${n}`);
+  }
+});
+
+test('animales y barriles rodantes dan 0 o 1 moneda; los grupos de barriles son de 2 o 3', () => {
+  for (const seed of SEEDS.slice(0, 20)) {
+    for (const it of generateTrack(createRng(seed)).items) {
+      if (it.kind === 'animal' || it.kind === 'rollbarrel') assert.ok(it.coins === 0 || it.coins === 1);
+      if (it.kind === 'animal') assert.ok(Number.isInteger(it.variant) && it.variant >= 0);
+      if (it.kind === 'barrels') assert.ok(it.count === 2 || it.count === 3);
+    }
+  }
+});
+
+test('hay variedad: monedas, cajas, rocas, rampas, barro, animales y barriles', () => {
   const kinds = new Set();
   for (const seed of SEEDS.slice(0, 10)) generateTrack(createRng(seed)).items.forEach((it) => kinds.add(it.kind));
-  for (const k of ['coin', 'box', 'rock', 'ramp', 'mud']) assert.ok(kinds.has(k), k);
+  for (const k of ['coin', 'box', 'rock', 'ramp', 'mud', 'animal', 'barrels', 'rollbarrel']) assert.ok(kinds.has(k), k);
+});
+
+test('cada partida trae varios animales y barriles', () => {
+  for (const seed of SEEDS) {
+    const items = generateTrack(createRng(seed)).items;
+    const animals = items.filter((it) => it.kind === 'animal').length;
+    const barrels = items.filter((it) => it.kind === 'barrels' || it.kind === 'rollbarrel').length;
+    assert.ok(animals >= 2, `semilla ${seed}: ${animals} animales`);
+    assert.ok(barrels >= 2, `semilla ${seed}: ${barrels} barriles`);
+  }
 });

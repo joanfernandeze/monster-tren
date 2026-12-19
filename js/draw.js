@@ -215,6 +215,24 @@ export function drawIcon(ctx, icon, r) {
     ctx.fill();
     circle(ctx, 0, r * 0.18, r * 0.3, '#212121');
     circle(ctx, 0, r * 0.18, r * 0.13, '#ffd54f');
+  } else if (icon === 'horn') {
+    // Bocina: boquilla, tubo y campana, con ondas de sonido.
+    ctx.moveTo(-r * 0.55, -r * 0.12);
+    ctx.lineTo(-r * 0.1, -r * 0.1);
+    ctx.lineTo(r * 0.22, -r * 0.4);
+    ctx.lineTo(r * 0.22, r * 0.4);
+    ctx.lineTo(-r * 0.1, r * 0.1);
+    ctx.lineTo(-r * 0.55, r * 0.12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = r * 0.09;
+    ctx.lineCap = 'round';
+    for (const rr of [0.2, 0.38]) {
+      ctx.beginPath();
+      ctx.arc(r * 0.24, 0, r * rr, -0.7, 0.7);
+      ctx.stroke();
+    }
   }
 }
 
@@ -292,6 +310,74 @@ export function drawBox(ctx, x, base, variant, size) {
     circle(ctx, x + w * 0.22, base - h * 0.18, h * 0.18, '#212121');
     circle(ctx, x + w * 0.78, base - h * 0.18, h * 0.18, '#212121');
   }
+}
+
+// Barril rojo de pie (los que explotan). (x, base): esquina inferior izquierda.
+export function drawBarrel(ctx, x, base, w, h) {
+  fillRoundRect(ctx, x, base - h, w, h, 12, '#e53935');
+  ctx.fillStyle = '#b71c1c';
+  ctx.fillRect(x + w * 0.72, base - h + 6, w * 0.14, h - 12);
+  ctx.fillStyle = '#eeeeee';
+  ctx.fillRect(x, base - h * 0.82, w, 7);
+  ctx.fillRect(x, base - h * 0.25, w, 7);
+  // Llamita amarilla: este explota.
+  const cx = x + w * 0.42;
+  const cy = base - h * 0.52;
+  circle(ctx, cx, cy, w * 0.2, '#ffeb3b');
+  ctx.fillStyle = '#ff6d00';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - w * 0.15);
+  ctx.quadraticCurveTo(cx + w * 0.12, cy, cx, cy + w * 0.12);
+  ctx.quadraticCurveTo(cx - w * 0.12, cy, cx, cy - w * 0.15);
+  ctx.fill();
+}
+
+// Grupo de barriles: fila de 2 o pirámide de 3.
+export function drawBarrels(ctx, x, base, count, bw, bh) {
+  drawBarrel(ctx, x, base, bw, bh);
+  drawBarrel(ctx, x + bw + 8, base, bw, bh);
+  if (count === 3) drawBarrel(ctx, x + bw / 2 + 4, base - bh + 4, bw, bh);
+}
+
+// Barril tumbado que rueda hacia el tren, visto por su tapa: (cx, cy) es su centro.
+export function drawRollBarrel(ctx, cx, cy, r, rot) {
+  // Rayas de velocidad detrás (a la derecha): viene rodando.
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const [dy, len] of [[-r * 0.5, r * 0.9], [0, r * 1.3], [r * 0.5, r * 0.9]]) {
+    ctx.moveTo(cx + r + 14, cy + dy);
+    ctx.lineTo(cx + r + 14 + len, cy + dy);
+  }
+  ctx.stroke();
+  circle(ctx, cx, cy, r, '#7f0000');
+  circle(ctx, cx, cy, r * 0.84, '#e53935');
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  // Duelas de la tapa.
+  ctx.strokeStyle = '#c62828';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (const k of [-0.42, 0, 0.42]) {
+    ctx.moveTo(k * r, -r * 0.8);
+    ctx.lineTo(k * r, r * 0.8);
+  }
+  ctx.stroke();
+  circle(ctx, 0, 0, r * 0.36, '#ffeb3b');
+  ctx.fillStyle = '#ff6d00';
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.26);
+  ctx.quadraticCurveTo(r * 0.2, 0, 0, r * 0.2);
+  ctx.quadraticCurveTo(-r * 0.2, 0, 0, -r * 0.26);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = '#eeeeee';
+  ctx.lineWidth = r * 0.12;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2);
+  ctx.stroke();
 }
 
 export function drawRock(ctx, x, base, w, h) {

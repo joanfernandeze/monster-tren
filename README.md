@@ -18,7 +18,7 @@ Está hecho con HTML, JavaScript y Canvas, sin librerías ni compilación.
 npm run serve
 ```
 
-Abrir `http://localhost:8080`. Para probarlo en el móvil, abrir `http://<IP del ordenador>:8080` con el móvil en la misma red.
+Abrir `http://localhost:8081`. Para probarlo en el móvil, abrir `http://<IP del ordenador>:8081` con el móvil en la misma red.
 
 ## Pruebas
 

@@ -1,31 +1,41 @@
-// Fase B: el tren recorre la vía. Avanzar (mantener pulsado) y Saltar (tocar).
+// Fase B: el tren recorre la vía. Avanzar (mantener pulsado), Saltar (tocar) y Bocina (tocar).
 import { RUN, SIZES, DIRT } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
-import { generateTrack } from '../track.js';
+import { generateTrack, barrelGroupSize } from '../track.js';
 import { addSpots } from '../dirt.js';
 import { createRng } from '../rng.js';
 import {
   drawScenery, drawButton, hitButton, drawCoin, drawCoinCounter, coinCounterTarget,
-  drawStation, drawBox, drawRock, drawRamp, drawMud, drawProgress, BOX_COLORS,
+  drawStation, drawBox, drawRock, drawRamp, drawMud, drawProgress, drawBarrels, drawRollBarrel, BOX_COLORS,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
+import { SPECIES, drawAnimal } from '../animals.js';
+
+const ROCK_COLORS = ['#90a4ae', '#607d8b', '#cfd8dc'];
+const BARREL_COLORS = ['#e53935', '#eeeeee', '#b71c1c'];
+const FIELD_ANIMALS = ['vaca', 'oveja', 'cerdo'];
 
 export function createRun(game) {
   const { view } = game;
   const goBtn = { x: 0, y: 0, r: 100, color: '#43a047', icon: 'right', pressed: false };
   const jumpBtn = { x: 0, y: 0, r: 100, color: '#fb8c00', icon: 'up', pressed: false };
+  const hornBtn = { x: 0, y: 0, r: 76, color: '#fdd835', icon: 'horn', pressed: false };
   const goIds = new Set();
   const jumpIds = new Set();
+  const hornIds = new Set();
   let keyGo = false;
 
   let train, bb, s, th, wheelR, track, items, rng, fx, uiFx;
-  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot;
+  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT;
   let coins, spots, camY, shake, arrived, arriveT, t, flying;
 
   const groundY = () => view.H - 120;
-  const trainScreenX = () => view.safe.left + view.W * 0.26;
+  // El tren se ve entero aunque la pantalla sea estrecha (tablet) o el tren largo.
+  const trainScreenX = () => Math.max(view.safe.left + view.W * 0.26, view.safe.left + 20 - bb.minX * s);
   const counterX = () => view.W - view.safe.right - 30;
+  const front = () => x + bb.maxX * s;
+  const back = () => x + bb.minX * s;
 
   function layout() {
     const y = view.H - view.safe.bottom - 110;
@@ -33,6 +43,8 @@ export function createRun(game) {
     goBtn.y = y;
     jumpBtn.x = view.W - view.safe.right - 130;
     jumpBtn.y = y;
+    hornBtn.x = jumpBtn.x;
+    hornBtn.y = y - 230;
   }
 
   function addDirt(n) {
@@ -42,6 +54,13 @@ export function createRun(game) {
   // Moneda que vuela desde el mundo hasta el contador (en coordenadas de pantalla).
   function flyCoin(wx, walt, delay = 0, sound = false) {
     flying.push({ x: wx - (x - trainScreenX()), y: groundY() + camY - walt, t: -delay, sound, arrived: false });
+  }
+
+  function giveCoins(n, wx, walt) {
+    for (let i = 0; i < n; i++) {
+      coins += 1;
+      flyCoin(wx, walt, i * 0.12, true);
+    }
   }
 
   // Altura del suelo bajo el centro del tren: rampas y rocas ya superadas.
@@ -67,36 +86,47 @@ export function createRun(game) {
     game.sound('jump');
   }
 
+  // Explosión de dibujos animados en el mundo (cx, altura del centro).
+  function explode(cx, calt, scale, debris) {
+    fx.explode(cx, -calt, { scale, debris });
+    game.sound('boom');
+    shake = 0.5;
+    addDirt(DIRT.perCrash);
+  }
+
   function breakBox(it) {
     const size = SIZES.boxes[it.variant];
     it.done = true;
     it.broken = true;
-    fx.burst(it.x + size.w / 2, -size.h / 2, {
-      count: 16, colors: BOX_COLORS[it.variant], speed: 480, gravity: 1400, life: 1.1, size: 22, shape: 'rect', up: 320, dx: 220,
-    });
-    for (let i = 0; i < it.coins; i++) {
-      coins += 1;
-      flyCoin(it.x + size.w / 2, size.h * 0.6, i * 0.12, true);
-    }
-    game.sound('crash');
-    shake = 0.25;
-    addDirt(DIRT.perCrash);
+    explode(it.x + size.w / 2, size.h / 2, 0.9, BOX_COLORS[it.variant]);
+    giveCoins(it.coins, it.x + size.w / 2, size.h * 0.6);
   }
 
-  function hitRock(it, front) {
+  function breakBarrels(it) {
+    const size = barrelGroupSize(it.count);
+    it.done = true;
+    it.broken = true;
+    explode(it.x + size.w / 2, size.h / 2, it.count === 3 ? 1.35 : 1.1, BARREL_COLORS);
+    giveCoins(it.coins, it.x + size.w / 2, size.h * 0.7);
+  }
+
+  function breakRollBarrel(it) {
+    it.done = true;
+    it.broken = true;
+    explode(it.x + SIZES.rollbarrel.w / 2, SIZES.rollbarrel.h / 2, 1, BARREL_COLORS);
+  }
+
+  function hitRock(it, f) {
     it.hits += 1;
     addDirt(DIRT.perCrash);
     shake = 0.3;
     if (it.hits >= RUN.rockHitsToBreak) {
       it.broken = true;
       it.done = true;
-      fx.burst(it.x + SIZES.rock.w / 2, -SIZES.rock.h / 2, {
-        count: 18, colors: ['#90a4ae', '#607d8b', '#cfd8dc'], speed: 500, gravity: 1400, life: 1.1, size: 24, shape: 'rect', up: 300, dx: 200,
-      });
-      game.sound('crash');
+      explode(it.x + SIZES.rock.w / 2, SIZES.rock.h / 2, 0.9, ROCK_COLORS);
       return;
     }
-    x -= front - it.x + 4; // sacar el morro de la roca
+    x -= f - it.x + 4; // sacar el morro de la roca
     speed = RUN.bounceSpeed;
     stun = RUN.stunTime;
     fx.burst(it.x, -(alt + th * 0.7), { count: 8, colors: ['#ffeb3b', '#ffffff'], speed: 220, gravity: 200, life: 0.9, size: 26, shape: 'star' });
@@ -110,15 +140,105 @@ export function createRun(game) {
     addDirt(DIRT.perMud);
   }
 
+  // ---------- Animales ----------
+  // Estados: idle (quieto lejos) → walk (viene hacia el tren) → wait (espera delante)
+  //          duck (el tren le pasa por encima) → happy (salta de alegría)
+  //          bump (el tren le ha dado: se aparta de un brinco) | flee (se aparta por la bocina)
+  function animalSays(it) {
+    const sp = SPECIES[it.species];
+    game.sound(sp.sound);
+    fx.text(it.x + sp.w / 2, -(sp.h + 70), sp.word, { color: '#5d4037' });
+  }
+
+  function duckAnimal(it) {
+    const sp = SPECIES[it.species];
+    it.state = 'duck';
+    game.sound('yay');
+    fx.burst(it.x + sp.w / 2, -sp.h, { count: 12, colors: ['#fff59d', '#ffffff', '#ffeb3b'], speed: 300, gravity: 300, life: 0.9, size: 22, shape: 'star' });
+    giveCoins(it.coins, it.x + sp.w / 2, sp.h);
+  }
+
+  function bumpAnimal(it) {
+    const sp = SPECIES[it.species];
+    it.state = 'bump';
+    it.k = 0;
+    it.done = true;
+    animalSays(it);
+    fx.burst(it.x + sp.w / 2, -sp.h * 0.6, { count: 8, colors: ['#ffeb3b', '#ffffff'], speed: 240, gravity: 200, life: 0.8, size: 24, shape: 'star' });
+    // El tren rebota un poquito; sin manchas ni golpe fuerte.
+    speed = Math.min(speed, 0) - 120;
+    stun = 0.3;
+    if (!airborne) {
+      airborne = true;
+      vy = 320;
+    }
+    game.sound('bonk');
+    shake = 0.15;
+  }
+
+  function fleeAnimal(it) {
+    it.state = 'flee';
+    it.k = 0;
+    it.done = true;
+    animalSays(it);
+  }
+
+  function honk() {
+    if (hornT > 0 || arrived) return;
+    hornT = RUN.hornCooldown;
+    game.sound('horn');
+    const top = -(alt + th);
+    fx.burst(x + bb.maxX * s * 0.4, top, { count: 8, colors: ['#ffffff', '#eceff1'], speed: 90, gravity: -160, life: 1, size: 44, up: 140, dx: speed * 0.8 });
+    fx.text(x + bb.maxX * s * 0.4, top - 70, '¡CHU-CHUUU!', { color: '#1565c0', size: 36, vx: speed });
+    const f = front();
+    for (const it of items) {
+      if (it.kind !== 'animal' || it.done || it.state === 'duck') continue;
+      const d = it.x - f;
+      if (d > RUN.hornRange) break;
+      if (d > -60) fleeAnimal(it);
+    }
+  }
+
+  // Animales y barriles que se mueven hacia el tren.
+  function updateMovers(dt) {
+    const f = front();
+    for (const it of items) {
+      if (it.kind === 'animal') {
+        it.animT += dt;
+        if (it.state === 'idle' && it.x - f < RUN.animalWake) it.state = 'walk';
+        if (it.state === 'walk') {
+          const step = RUN.animalSpeed * dt;
+          if (it.ox - it.x + step > RUN.animalWalkMax || it.x - f < 30) it.state = 'wait';
+          else it.x -= step;
+        }
+        if (it.state === 'bump' || it.state === 'flee' || it.state === 'happy') {
+          it.k += dt / 0.9;
+          if (it.k >= 1 && it.state !== 'happy') it.gone = true;
+        }
+      } else if (it.kind === 'rollbarrel' && !it.broken) {
+        if (!it.rolling && !it.stopped && it.x - f < RUN.rollWake) it.rolling = true;
+        if (it.rolling) {
+          const step = RUN.rollSpeed * dt;
+          it.x -= step;
+          it.rot -= step / (SIZES.rollbarrel.h / 2);
+          if (it.ox - it.x >= RUN.rollMax) {
+            it.rolling = false;
+            it.stopped = true;
+          }
+        }
+      }
+    }
+  }
+
   function collide() {
-    const front = x + bb.maxX * s;
-    const back = x + bb.minX * s;
+    const f = front();
+    const b = back();
     const cl = x + bb.minX * s * 0.85;
     const cr = x + bb.maxX * s * 0.85;
     const r = SIZES.coinR;
     for (const it of items) {
       if (it.done) continue;
-      if (it.x > front + 300) break;
+      if (it.x > f + 300) break;
       if (it.kind === 'coin') {
         if (it.x + r > cl && it.x - r < cr && it.alt + r > alt && it.alt - r < alt + th) {
           it.done = true;
@@ -128,17 +248,56 @@ export function createRun(game) {
         }
       } else if (it.kind === 'box') {
         const size = SIZES.boxes[it.variant];
-        if (front >= it.x && back <= it.x + size.w && alt < size.h) breakBox(it);
-        else if (back > it.x + size.w) it.done = true;
+        if (f >= it.x && b <= it.x + size.w && alt < size.h) breakBox(it);
+        else if (b > it.x + size.w) it.done = true;
+      } else if (it.kind === 'barrels') {
+        const size = barrelGroupSize(it.count);
+        if (f >= it.x && b <= it.x + size.w && alt < size.h) breakBarrels(it);
+        else if (b > it.x + size.w) it.done = true;
+      } else if (it.kind === 'rollbarrel') {
+        const { w, h } = SIZES.rollbarrel;
+        const over = f >= it.x + 8 && b <= it.x + w - 8;
+        if (over && !it.cleared) {
+          if (airborne && alt > h * 0.5) {
+            // ¡Saltado! Moneda ya; si luego cae encima, explota igual.
+            it.cleared = true;
+            game.sound('yay');
+            giveCoins(it.coins, it.x + w / 2, h);
+          } else {
+            breakRollBarrel(it);
+          }
+        } else if (over && it.cleared && alt < h * 0.5) {
+          breakRollBarrel(it);
+        } else if (b > it.x + w) {
+          it.done = true;
+        }
       } else if (it.kind === 'rock') {
-        if (!it.passing && front >= it.x && front <= it.x + 40) {
-          if (alt < 40) hitRock(it, front);
+        if (!it.passing && f >= it.x && f <= it.x + 40) {
+          if (alt < 40) hitRock(it, f);
           else it.passing = true;
         }
-        if (back > it.x + SIZES.rock.w + 40) it.done = true;
+        if (b > it.x + SIZES.rock.w + 40) it.done = true;
       } else if (it.kind === 'mud') {
         if (x >= it.x && x <= it.x + SIZES.mud.w && alt < 5) splashMud(it);
-        else if (back > it.x + SIZES.mud.w) it.done = true;
+        else if (b > it.x + SIZES.mud.w) it.done = true;
+      } else if (it.kind === 'animal') {
+        const sp = SPECIES[it.species];
+        const ax0 = it.x + 12;
+        const ax1 = it.x + sp.w - 12;
+        const over = f >= ax0 && b <= ax1;
+        if (it.state === 'duck') {
+          if (over && !airborne && alt < sp.h * 0.5) {
+            fleeAnimal(it); // el tren baja encima: se aparta de un salto
+          } else if (b > ax1) {
+            it.state = 'happy';
+            it.k = 0;
+            it.done = true;
+            animalSays(it);
+          }
+        } else if (over) {
+          if (alt > sp.h * 0.5) duckAnimal(it);
+          else bumpAnimal(it);
+        }
       }
     }
   }
@@ -185,6 +344,45 @@ export function createRun(game) {
     }
   }
 
+  function drawAnimalItem(ctx, it, ix, base) {
+    const sp = SPECIES[it.species];
+    const cx = ix + sp.w / 2;
+    const at = it.animT;
+    const k = Math.min(1, it.k || 0);
+    const fade = k > 0.7 ? (1 - k) / 0.3 : 1;
+    switch (it.state) {
+      case 'walk':
+        drawAnimal(ctx, it.species, cx, base, { t: at, walk: true });
+        break;
+      case 'wait':
+        drawAnimal(ctx, it.species, cx, base - Math.max(0, Math.sin(at * 6)) * 12, {});
+        break;
+      case 'duck':
+        drawAnimal(ctx, it.species, cx, base, { duck: 1 });
+        break;
+      case 'happy':
+        drawAnimal(ctx, it.species, cx, base - Math.sin(Math.min(1, k / 0.45) * Math.PI) * 70, { t: at, walk: k < 0.45 });
+        break;
+      case 'bump':
+        drawAnimal(ctx, it.species, cx + 200 * k, base - (Math.sin(k * Math.PI) * 170 + 70 * k), {
+          t: at, walk: true, scale: 1 - 0.5 * k, rot: Math.sin(k * Math.PI) * 0.5, alpha: fade,
+        });
+        break;
+      case 'flee':
+        drawAnimal(ctx, it.species, cx + 140 * k, base - (Math.abs(Math.sin(k * 3 * Math.PI)) * 40 + 110 * k), {
+          t: at, walk: true, flip: true, scale: 1 - 0.5 * k, alpha: fade,
+        });
+        break;
+      default:
+        drawAnimal(ctx, it.species, cx, base, {});
+    }
+  }
+
+  function animalAhead() {
+    const f = front();
+    return items.some((it) => it.kind === 'animal' && !it.done && it.state !== 'duck' && it.x - f > -40 && it.x - f < RUN.animalWake);
+  }
+
   return {
     enter({ trainId, coins: startCoins = 0 } = {}) {
       train = getTrain(trainId);
@@ -194,7 +392,19 @@ export function createRun(game) {
       wheelR = train.pieces.find((p) => p.type === 'wheel').w / 2;
       rng = createRng(Date.now() >>> 0);
       track = generateTrack(rng);
-      items = track.items.map((it) => ({ ...it, done: false, broken: false, passing: false, hits: 0 }));
+      items = track.items.map((it) => ({
+        ...it,
+        done: false,
+        broken: false,
+        passing: false,
+        hits: 0,
+        ox: it.x,
+        state: 'idle',
+        animT: 0,
+        k: 0,
+        rot: 0,
+        species: it.kind === 'animal' ? FIELD_ANIMALS[it.variant % FIELD_ANIMALS.length] : null,
+      }));
       x = 0;
       speed = 0;
       alt = 0;
@@ -203,6 +413,7 @@ export function createRun(game) {
       onRamp = false;
       stun = 0;
       wheelRot = 0;
+      hornT = 0;
       coins = startCoins;
       spots = [];
       camY = 0;
@@ -215,21 +426,27 @@ export function createRun(game) {
       uiFx = createFx();
       goIds.clear();
       jumpIds.clear();
+      hornIds.clear();
       keyGo = false;
       layout();
     },
     exit() {
       goIds.clear();
       jumpIds.clear();
+      hornIds.clear();
       keyGo = false;
     },
     resize: layout,
+    // Para las pruebas en el ordenador (ver main.js).
+    debug: () => ({ x, alt, speed, airborne, coins, front: front(), back: back(), items }),
     update(dt) {
       t += dt;
       fx.update(dt);
       uiFx.update(dt);
       shake = Math.max(0, shake - dt);
+      hornT = Math.max(0, hornT - dt);
       updatePhysics(dt);
+      updateMovers(dt);
       if (!arrived) collide();
       if (!arrived && x >= track.length) arrived = true;
       if (arrived && arriveT === 0 && track.length + 200 - x < 4) {
@@ -259,8 +476,8 @@ export function createRun(game) {
       camY += (want - camY) * Math.min(1, dt * 6);
     },
     draw(ctx) {
-      const sx = shake > 0 ? (Math.random() - 0.5) * 24 * shake : 0;
-      const sy = shake > 0 ? (Math.random() - 0.5) * 24 * shake : 0;
+      const sx = shake > 0 ? (Math.random() - 0.5) * 40 * shake : 0;
+      const sy = shake > 0 ? (Math.random() - 0.5) * 40 * shake : 0;
       const camX = x - trainScreenX();
       const base = groundY() + camY;
 
@@ -275,6 +492,13 @@ export function createRun(game) {
           if (!it.done) drawCoin(ctx, ix, base - it.alt, SIZES.coinR, t * 4 + it.x);
         } else if (it.kind === 'box') {
           if (!it.broken) drawBox(ctx, ix, base, it.variant, SIZES.boxes[it.variant]);
+        } else if (it.kind === 'barrels') {
+          if (!it.broken) drawBarrels(ctx, ix, base, it.count, SIZES.barrel.w, SIZES.barrel.h);
+        } else if (it.kind === 'rollbarrel') {
+          const rr = SIZES.rollbarrel.h / 2;
+          if (!it.broken) drawRollBarrel(ctx, ix + SIZES.rollbarrel.w / 2, base - rr, rr, it.rot);
+        } else if (it.kind === 'animal') {
+          if (!it.gone) drawAnimalItem(ctx, it, ix, base);
         } else if (it.kind === 'rock') {
           if (!it.broken) drawRock(ctx, ix, base, SIZES.rock.w, SIZES.rock.h);
         } else if (it.kind === 'ramp') {
@@ -304,8 +528,11 @@ export function createRun(game) {
       if (!arrived) {
         goBtn.pressed = goIds.size > 0 || keyGo;
         jumpBtn.pressed = jumpIds.size > 0;
+        hornBtn.pressed = hornIds.size > 0;
+        hornBtn.pulse = animalAhead();
         drawButton(ctx, goBtn, t);
         drawButton(ctx, jumpBtn, t);
+        drawButton(ctx, hornBtn, t);
       }
       uiFx.draw(ctx);
     },
@@ -315,15 +542,20 @@ export function createRun(game) {
       } else if (hitButton(jumpBtn, p)) {
         jumpIds.add(p.id);
         doJump();
+      } else if (hitButton(hornBtn, p)) {
+        hornIds.add(p.id);
+        honk();
       }
     },
     up(p) {
       goIds.delete(p.id);
       jumpIds.delete(p.id);
+      hornIds.delete(p.id);
     },
     key(code, isDown) {
       if (code === 'ArrowRight' || code === 'KeyD') keyGo = isDown;
       if (isDown && (code === 'Space' || code === 'ArrowUp' || code === 'KeyW')) doJump();
+      if (isDown && (code === 'KeyH' || code === 'KeyB')) honk();
     },
   };
 }

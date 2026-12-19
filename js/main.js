@@ -100,6 +100,11 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 resize();
 scenes = createScenes(game);
 game.go('home');
+// Solo al probar en el ordenador: permite saltar a cualquier pantalla desde la consola.
+if (location.hostname === 'localhost') {
+  window.__game = game;
+  window.__scene = () => current;
+}
 requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

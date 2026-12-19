@@ -1,30 +1,49 @@
 // Genera la vía de una partida: una lista de elementos ordenados por x.
 // Elementos: { kind: 'coin', x, alt } | { kind: 'box', x, variant, coins } | { kind: 'rock', x }
 //            { kind: 'ramp', x } | { kind: 'mud', x }
+//            { kind: 'barrels', x, count, coins }   grupo de barriles rojos (fila de 2 o pirámide de 3)
+//            { kind: 'rollbarrel', x, coins }       barril que rueda hacia el tren (moneda si lo salta)
+//            { kind: 'animal', x, variant, coins }  animal que viene por la vía (moneda si lo salta)
 import { TRACK, SIZES } from './config.js';
-import { randInt } from './rng.js';
+import { randInt, shuffle } from './rng.js';
 
-const PATTERNS = [
-  { kind: 'coins', weight: 2, coins: true },
-  { kind: 'aircoins', weight: 1.5, coins: true },
-  { kind: 'box', weight: 2, coins: false }, // las cajas siempre pueden salir; sus monedas respetan el tope
-  { kind: 'rock', weight: 2, coins: false },
-  { kind: 'ramp', weight: 1.2, coins: true },
-  { kind: 'mud', weight: 2, coins: false },
+// Bolsa de patrones: se sacan en orden aleatorio y, al vaciarse, se rellena. Así cada partida
+// trae de todo (varios animales, barriles, rocas...) sin rachas raras.
+const BAG = [
+  'coins', 'coins', 'aircoins', 'ramp', 'box', 'box', 'barrels', 'rollbarrel',
+  'animal', 'animal', 'rock', 'rock', 'mud',
 ];
+const COIN_PATTERNS = new Set(['coins', 'aircoins']);
+const ANIMAL_W = 150; // el animal más ancho
 
-function choosePattern(rng, allowed) {
-  const total = allowed.reduce((sum, p) => sum + p.weight, 0);
-  let r = rng() * total;
-  for (const p of allowed) {
-    r -= p.weight;
-    if (r <= 0) return p;
+export function barrelGroupSize(count) {
+  const { w, h } = SIZES.barrel;
+  return { w: w * 2 + 8, h: count === 3 ? h * 2 - 4 : h };
+}
+
+// Ancho que ocupa un elemento en el suelo.
+export function itemWidth(it) {
+  switch (it.kind) {
+    case 'box': return SIZES.boxes[it.variant].w;
+    case 'barrels': return barrelGroupSize(it.count).w;
+    case 'rollbarrel': return SIZES.rollbarrel.w;
+    case 'animal': return ANIMAL_W;
+    case 'rock': return SIZES.rock.w;
+    case 'ramp': return SIZES.ramp.w;
+    case 'mud': return SIZES.mud.w;
+    default: return 0;
   }
-  return allowed[allowed.length - 1];
 }
 
 export function potentialCoins(items) {
-  return items.reduce((sum, it) => sum + (it.kind === 'coin' ? 1 : it.kind === 'box' ? it.coins : 0), 0);
+  return items.reduce((sum, it) => sum + (it.kind === 'coin' ? 1 : it.coins || 0), 0);
+}
+
+function allowed(kind, last, full) {
+  if (full && COIN_PATTERNS.has(kind)) return false;
+  if (kind === 'rock' && (last === 'rock' || last === 'ramp')) return false;
+  if (kind === 'animal' && last === 'ramp') return false; // ahí aterriza el tren
+  return true;
 }
 
 export function generateTrack(rng, cfg = TRACK) {
@@ -33,44 +52,64 @@ export function generateTrack(rng, cfg = TRACK) {
   let x = cfg.start;
   let last = null;
   let coins = 0;
+  let bag = [];
+
+  function next(full) {
+    if (!bag.some((k) => allowed(k, last, full))) bag = shuffle(rng, BAG);
+    const i = bag.findIndex((k) => allowed(k, last, full));
+    return i >= 0 ? bag.splice(i, 1)[0] : 'mud';
+  }
 
   while (x < end) {
     const full = coins >= cfg.coinBudget;
-    const allowed = PATTERNS.filter((p) => {
-      if (p.coins && full) return false;
-      if (p.kind === 'rock' && (last === 'rock' || last === 'ramp')) return false;
-      return true;
-    });
-    const pattern = choosePattern(rng, allowed);
+    const kind = next(full);
     let width = 0;
 
-    if (pattern.kind === 'coins' || pattern.kind === 'aircoins') {
-      const alt = pattern.kind === 'coins' ? cfg.groundCoinAlt : cfg.airCoinAlt;
+    if (kind === 'coins' || kind === 'aircoins') {
+      const alt = kind === 'coins' ? cfg.groundCoinAlt : cfg.airCoinAlt;
       for (let i = 0; i < 3; i++) items.push({ kind: 'coin', x: x + i * cfg.coinSpacing, alt });
       coins += 3;
       width = 2 * cfg.coinSpacing;
-    } else if (pattern.kind === 'box') {
+    } else if (kind === 'box') {
       const variant = randInt(rng, 0, SIZES.boxes.length - 1);
       const c = full ? 0 : randInt(rng, 2, 3);
       items.push({ kind: 'box', x, variant, coins: c });
       coins += c;
       width = SIZES.boxes[variant].w;
-    } else if (pattern.kind === 'rock') {
+    } else if (kind === 'barrels') {
+      const count = randInt(rng, 2, 3);
+      const c = full ? 0 : randInt(rng, 2, 3);
+      items.push({ kind: 'barrels', x, count, coins: c });
+      coins += c;
+      width = barrelGroupSize(count).w;
+    } else if (kind === 'rollbarrel') {
+      const c = full ? 0 : 1;
+      items.push({ kind: 'rollbarrel', x, coins: c });
+      coins += c;
+      width = SIZES.rollbarrel.w;
+    } else if (kind === 'animal') {
+      const c = full ? 0 : 1;
+      items.push({ kind: 'animal', x, variant: randInt(rng, 0, 5), coins: c });
+      coins += c;
+      width = ANIMAL_W;
+    } else if (kind === 'rock') {
       items.push({ kind: 'rock', x });
       width = SIZES.rock.w;
-    } else if (pattern.kind === 'ramp') {
+    } else if (kind === 'ramp') {
       items.push({ kind: 'ramp', x });
       const rampEnd = x + SIZES.ramp.w;
-      items.push({ kind: 'coin', x: rampEnd + 150, alt: cfg.rampCoinAlt });
-      items.push({ kind: 'coin', x: rampEnd + 340, alt: cfg.rampCoinAlt });
-      coins += 2;
+      if (!full) {
+        items.push({ kind: 'coin', x: rampEnd + 150, alt: cfg.rampCoinAlt });
+        items.push({ kind: 'coin', x: rampEnd + 340, alt: cfg.rampCoinAlt });
+        coins += 2;
+      }
       width = SIZES.ramp.w + 340;
     } else {
       items.push({ kind: 'mud', x });
       width = SIZES.mud.w;
     }
 
-    last = pattern.kind;
+    last = kind;
     x += width + randInt(rng, cfg.gapMin, cfg.gapMax);
   }
 

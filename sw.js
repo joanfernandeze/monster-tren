@@ -18,6 +18,7 @@ const FILES = [
   'js/draw.js',
   'js/drawTrain.js',
   'js/fx.js',
+  'js/animals.js',
   'js/audio.js',
   'js/input.js',
   'js/scenes/index.js',

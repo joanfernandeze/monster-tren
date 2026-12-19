@@ -24,16 +24,43 @@ export function unlockAudio() {
   }
 }
 
-function tone(freq, dur, { type = 'square', vol = 0.2, to = null, delay = 0 } = {}) {
+// Un tono. Opciones: type, vol, to (desliza la frecuencia), delay,
+// attack (s de subida), hold (fracción de la duración a volumen lleno), lp (filtro paso bajo, Hz),
+// vib: { rate, depth } (vibrato en Hz).
+function tone(freq, dur, { type = 'square', vol = 0.2, to = null, delay = 0, attack = 0, hold = 0, lp = 0, vib = null } = {}) {
   const t0 = ac.currentTime + delay;
   const o = ac.createOscillator();
   const g = ac.createGain();
   o.type = type;
   o.frequency.setValueAtTime(freq, t0);
   if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
-  g.gain.setValueAtTime(vol, t0);
+  if (attack > 0) {
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + attack);
+  } else {
+    g.gain.setValueAtTime(vol, t0);
+  }
+  if (hold > 0) g.gain.setValueAtTime(vol, t0 + Math.max(attack, dur * hold));
   g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-  o.connect(g);
+  let out = o;
+  if (lp) {
+    const f = ac.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = lp;
+    o.connect(f);
+    out = f;
+  }
+  if (vib) {
+    const l = ac.createOscillator();
+    const lg = ac.createGain();
+    l.frequency.value = vib.rate;
+    lg.gain.value = vib.depth;
+    l.connect(lg);
+    lg.connect(o.frequency);
+    l.start(t0);
+    l.stop(t0 + dur + 0.02);
+  }
+  out.connect(g);
   g.connect(master);
   o.start(t0);
   o.stop(t0 + dur + 0.02);
@@ -92,6 +119,34 @@ const SOUNDS = {
     tone(220, 0.12, { vol: 0.12 });
     tone(185, 0.2, { vol: 0.12, delay: 0.13 });
   },
+  boom: () => {
+    noise(0.12, { vol: 0.35, freq: 3000, type: 'highpass' });
+    noise(1.0, { vol: 0.8, freq: 500 });
+    tone(120, 0.7, { type: 'sawtooth', to: 30, vol: 0.35, lp: 400 });
+  },
+  horn: () => {
+    // ¡Chu-chuuu! Dos pitidos: uno corto y otro largo.
+    for (const f of [392, 494, 587]) {
+      tone(f, 0.28, { type: 'sawtooth', vol: 0.07, attack: 0.03, hold: 0.7, lp: 1600 });
+      tone(f, 0.85, { type: 'sawtooth', vol: 0.07, attack: 0.04, hold: 0.8, lp: 1600, delay: 0.34 });
+    }
+  },
+  yay: () => [660, 880, 1175].forEach((f, i) => tone(f, 0.14, { type: 'triangle', vol: 0.18, delay: i * 0.08 })),
+  moo: () => tone(170, 0.95, { type: 'sawtooth', to: 120, vol: 0.4, attack: 0.12, hold: 0.6, lp: 650, vib: { rate: 5, depth: 4 } }),
+  baa: () => tone(440, 0.65, { type: 'sawtooth', to: 400, vol: 0.25, attack: 0.04, hold: 0.6, lp: 1900, vib: { rate: 13, depth: 30 } }),
+  oink: () => {
+    tone(300, 0.13, { type: 'square', to: 190, vol: 0.18, lp: 1000 });
+    tone(320, 0.16, { type: 'square', to: 200, vol: 0.18, lp: 1000, delay: 0.18 });
+  },
+  squeak: () => {
+    tone(950, 0.12, { type: 'sine', to: 1400, vol: 0.22 });
+    tone(1000, 0.14, { type: 'sine', to: 1500, vol: 0.22, delay: 0.16 });
+  },
+  roar: () => {
+    noise(0.8, { vol: 0.35, freq: 700, type: 'bandpass' });
+    tone(110, 0.8, { type: 'sawtooth', to: 70, vol: 0.3, attack: 0.08, lp: 500, vib: { rate: 18, depth: 12 } });
+  },
+  beep: () => [880, 660, 990].forEach((f, i) => tone(f, 0.1, { type: 'sine', vol: 0.2, delay: i * 0.12, vib: { rate: 30, depth: 40 } })),
 };
 
 export function playSound(name) {
