@@ -7,6 +7,7 @@ import { createWash } from './wash.js';
 import { createFuel } from './fuel.js';
 import { createCatch } from './catch.js';
 import { createWheels } from './wheels.js';
+import { createChest } from './chest.js';
 import { createReward } from './reward.js';
 
 export function createScenes(game) {
@@ -20,6 +21,7 @@ export function createScenes(game) {
     fuel: createFuel(game),
     catch: createCatch(game),
     wheels: createWheels(game),
+    chest: createChest(game),
     reward: createReward(game),
   };
 }

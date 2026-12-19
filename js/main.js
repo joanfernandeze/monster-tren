@@ -30,6 +30,11 @@ const game = {
   store: createStore(safeStorage(), TRAIN_IDS, TRAINS),
   sound: playSound,
   music: setMusic, // qué canción suena en cada pantalla (empieza con el primer toque)
+  // La bocina del tren: la de siempre o la que haya salido en el cofre sorpresa.
+  horn() {
+    const h = game.store.state.horn;
+    playSound(h ? `horn_${h}` : 'horn');
+  },
   setMusicEnabled,
   speak,
   go(name, params = {}) {

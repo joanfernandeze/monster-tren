@@ -4,6 +4,9 @@
 
 export const PAINTS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a', '#ffffff', '#212121'];
 export const STICKERS = ['star', 'rayo', 'corazon', 'llama', 'ojos', 'sonrisa'];
+// Pegatinas que salen en el cofre sorpresa (en el taller solo se ven si ya se tienen).
+export const GIFT_STICKERS = ['arcoiris', 'helado', 'pez', 'cohete'];
+export const ALL_STICKERS = [...STICKERS, ...GIFT_STICKERS];
 export const MAX_STICKERS = 10;
 export const STICKER_SIZE = 70; // en unidades de diseño
 
@@ -69,7 +72,7 @@ export function sanitizeCustom(raw, train) {
   }
   if (Array.isArray(raw.stickers)) {
     for (const s of raw.stickers) {
-      if (!s || !STICKERS.includes(s.kind) || !byId.has(s.piece)) continue;
+      if (!s || !ALL_STICKERS.includes(s.kind) || !byId.has(s.piece)) continue;
       if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) continue;
       out.stickers.push({ kind: s.kind, piece: s.piece, ...clampTo(byId.get(s.piece), s.x, s.y) });
     }

@@ -194,6 +194,14 @@ const SOUNDS = {
     noise(0.4, { vol: 0.1, freq: 2500, type: 'bandpass' });
   },
   pssst: () => noise(0.7, { vol: 0.25, freq: 3200, type: 'highpass' }),
+  // Bocinas del cofre sorpresa.
+  horn_pato: () => [0, 0.24].forEach((d) => tone(380, 0.18, { type: 'sawtooth', to: 300, vol: 0.3, lp: 1300, delay: d, vib: { rate: 30, depth: 20 } })),
+  horn_trompeta: () => [[523, 0, 0.14], [523, 0.17, 0.14], [784, 0.34, 0.5]].forEach(([f, d, len]) => tone(f, len, { type: 'square', vol: 0.18, lp: 2600, delay: d, hold: len * 0.7 })),
+  horn_barco: () => [110, 113.5].forEach((f) => tone(f, 1.3, { type: 'sawtooth', vol: 0.3, lp: 650, attack: 0.08, hold: 1 })),
+  horn_payaso: () => {
+    [0, 0.26].forEach((d) => tone(330, 0.2, { type: 'square', to: 250, vol: 0.22, lp: 1800, delay: d }));
+    tone(900, 0.18, { type: 'sine', to: 1400, vol: 0.15, delay: 0.55 });
+  },
   clac: () => {
     tone(900, 0.06, { type: 'square', vol: 0.15 });
     noise(0.05, { vol: 0.3, freq: 3000, type: 'highpass', delay: 0.02 });
@@ -384,6 +392,8 @@ function tickMusic() {
     // Si el audio falla, el juego sigue en silencio.
   }
 }
+
+export const SOUND_NAMES = Object.keys(SOUNDS);
 
 export function playSound(name) {
   if (!ac || !master) return;

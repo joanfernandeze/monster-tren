@@ -140,7 +140,7 @@ export function createWheels(game) {
           state = 'go';
           stateT = 0;
           coins += MINI.wheelsCoins;
-          game.sound('horn');
+          game.horn();
           fx.text(view.W / 2, 160, `+${MINI.wheelsCoins}`, { color: '#f9a825', size: 56 });
           fx.confetti(view.W, 60);
         }
@@ -151,7 +151,7 @@ export function createWheels(game) {
           wheelRot += dt * 12;
         }
         if (stateT > 1.2 && stateT - dt <= 1.2) game.sound('fanfare');
-        if (stateT > 3) game.go('reward', { coins });
+        if (stateT > 3) game.go('chest', { trainId: train.id, coins });
       }
       for (const o of old) {
         o.delay -= dt;
@@ -233,7 +233,7 @@ export function createWheels(game) {
         drawJack(ctx, ox);
       }
       const happy = state === 'go' ? Math.abs(Math.sin(t * 10)) * 8 : 0;
-      drawTrain(ctx, train, x, trainY(), scale, { skip: ['wheel'], custom: custom(), bounce: happy });
+      drawTrain(ctx, train, x, trainY(), scale, { skip: ['wheel'], custom: custom(), bounce: happy, hat: game.store.state.hat });
       if (state === 'fit' || state === 'up') {
         const target = drag ? findSnapSlot('wheel', slots, drag.tr.x, drag.tr.y, 130) : null;
         for (const s of slots) if (!s.filled) drawSlotRing(ctx, s, s === target);

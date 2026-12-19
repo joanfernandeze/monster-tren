@@ -246,12 +246,12 @@ export function createFuel(game) {
         if (stateT > 1.2 && attached) {
           attached = null; // la manguera vuelve sola a su gancho
           coins += MINI.fuelCoins;
-          game.sound('horn');
+          game.horn();
           fx.text(view.W / 2, 160, `+${MINI.fuelCoins}`, { color: '#f9a825', size: 56 });
         }
         if (stateT > 1.8) finish();
       } else if (state === 'done' && stateT > 2.2) {
-        game.go('reward', { coins });
+        game.go('chest', { trainId: train.id, coins });
       }
     },
     draw(ctx) {
@@ -259,7 +259,7 @@ export function createFuel(game) {
       drawPump(ctx);
       const wob = state === 'fill' && holdIds.size > 0 ? Math.abs(Math.sin(t * 18)) * 5 : 0;
       const happy = state === 'burp' || state === 'done' ? Math.abs(Math.sin(t * 9)) * 10 : 0;
-      drawTrain(ctx, train, origin.x, origin.y, scale, { bounce: wob + happy, custom: game.store.state.custom[train.id] });
+      drawTrain(ctx, train, origin.x, origin.y, scale, { bounce: wob + happy, custom: game.store.state.custom[train.id], hat: game.store.state.hat });
       // Tapón: brilla mientras espera la manguera.
       const c = cap();
       if (!attached && state === 'choose') circle(ctx, c.x, c.y, 26 + Math.sin(t * 6) * 5, 'rgba(255, 235, 59, 0.55)');

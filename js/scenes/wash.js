@@ -301,7 +301,7 @@ export function createWash(game) {
     },
     draw(ctx) {
       drawWashBay(ctx);
-      drawTrain(ctx, train, origin.x, origin.y, scale, { custom: game.store.state.custom[train.id] });
+      drawTrain(ctx, train, origin.x, origin.y, scale, { custom: game.store.state.custom[train.id], hat: game.store.state.hat });
       ctx.save();
       if (done) ctx.globalAlpha = Math.max(0, 1 - doneT / 0.6);
       ctx.drawImage(layer, 0, 0, layer.width / RES, layer.height / RES);

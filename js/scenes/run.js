@@ -491,7 +491,7 @@ export function createRun(game) {
   function honk() {
     if (hornT > 0 || arrived) return;
     hornT = RUN.hornCooldown;
-    game.sound('horn');
+    game.horn();
     const top = -(alt + th);
     fx.burst(x + bb.maxX * s * 0.4, top, { count: 8, colors: ['#ffffff', '#eceff1'], speed: 90, gravity: -160, life: 1, size: 44, up: 140, dx: speed * 0.8 });
     fx.text(x + bb.maxX * s * 0.4, top - 70, '¡CHU-CHUUU!', { color: '#1565c0', size: 36, vx: speed });
@@ -1187,7 +1187,7 @@ export function createRun(game) {
         ctx.stroke();
         ctx.restore();
       }
-      drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots, custom: game.store.state.custom[train.id] });
+      drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots, custom: game.store.state.custom[train.id], hat: game.store.state.hat });
       drawWalkers(ctx, camX, base);
       if (forkOnScreen && fork.route === 'cueva') drawCaveMouths(ctx, fx0, fx1, base);
       fx.draw(ctx, -camX, base);

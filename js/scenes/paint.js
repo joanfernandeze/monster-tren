@@ -1,9 +1,12 @@
 // Taller de pintura (entre montar y la vía): botes de pintura y pegatinas.
 // Se toca un bote y luego una pieza; las pegatinas se arrastran encima del tren.
+// Si ya han salido en el cofre sorpresa, también hay pegatinas nuevas y botones para cambiar
+// de gorro y de bocina.
 // El botón verde lleva a la vía, así que se puede saltar con un toque.
 import { getTrain, trainBounds } from '../trains.js';
-import { drawScenery, drawButton, hitButton, roundRectPath, fillRoundRect, circle } from '../draw.js';
-import { drawTrain, drawSticker } from '../drawTrain.js';
+import { drawScenery, drawButton, hitButton, roundRectPath, fillRoundRect, circle, drawIcon } from '../draw.js';
+import { drawTrain, drawSticker, drawHat } from '../drawTrain.js';
+import { ownedOf } from '../gifts.js';
 import { createFx } from '../fx.js';
 import {
   PAINTS, STICKERS, STICKER_SIZE, emptyCustom, paintPiece, addSticker, removeSticker, pieceAt, stickerAt, shade,
@@ -15,6 +18,9 @@ const LIFT = 46; // la pegatina va un poco por encima del dedo, para verla
 export function createPaint(game) {
   const { view } = game;
   const goBtn = { x: 0, y: 0, r: 92, color: '#43a047', icon: 'right', pulse: true, pressed: false };
+  const hatBtn = { x: 0, y: 0, r: 50 };
+  const hornBtn = { x: 0, y: 0, r: 50 };
+  const owned = (kind) => ownedOf(game.store.state.gifts, kind);
   let train, bb, custom, coins, scale, origin, groundY;
   let pots = [];
   let tray = [];
@@ -38,13 +44,26 @@ export function createPaint(game) {
       i, x: (left + right) / 2 + (i - (n - 1) / 2) * step, y: potY, r: Math.min(44, step * 0.42),
     }));
 
-    // Pegatinas a la izquierda, en dos columnas.
-    tray = STICKERS.map((kind, i) => ({ kind, x: left + 72 + (i % 2) * 112, y: 130 + Math.floor(i / 2) * 120 }));
+    // Pegatinas a la izquierda: en dos columnas, o en tres si ya hay pegatinas del cofre.
+    const kinds = [...STICKERS, ...owned('sticker')];
+    const cols = kinds.length > 6 ? 3 : 2;
+    const cell = cols === 3 ? 78 : 112;
+    const rowH = cols === 3 ? 96 : 120;
+    tray = kinds.map((kind, i) => ({
+      kind, x: left + 72 + (i % cols) * cell - (cols === 3 ? 18 : 0), y: 130 + Math.floor(i / cols) * rowH, size: cols === 3 ? 66 : 84,
+    }));
+
+    // Botones de gorro y bocina (si ya hay alguno), arriba, encima del tren.
+    const x0 = left + 250;
+    const extras = owned('hat').length > 0 || owned('horn').length > 0;
+    hatBtn.x = x0 + 70;
+    hornBtn.x = x0 + (owned('hat').length ? 190 : 70);
+    hatBtn.y = 74;
+    hornBtn.y = 74;
 
     // El tren, tan grande como quepa: o al lado del botón verde, o por debajo de él.
-    const x0 = left + 250;
     const fit = (x1, top) => ({ x1, top, s: Math.min((x1 - x0) / bb.w, (groundY - top) / bb.h) });
-    const a = fit(goBtn.x - goBtn.r - 30, 60);
+    const a = fit(goBtn.x - goBtn.r - 30, extras ? 150 : 60);
     const b = fit(right - 30, goBtn.y + goBtn.r + 30);
     const area = a.s >= b.s ? a : b;
     scale = area.s;
@@ -101,6 +120,50 @@ export function createPaint(game) {
       game.sound('whoosh');
     }
     held = null;
+  }
+
+  // Gorro: cada toque pasa al siguiente de los que tiene (y luego, sin gorro).
+  function nextHat() {
+    const list = [null, ...owned('hat')];
+    const i = list.indexOf(game.store.state.hat);
+    game.store.equip('hat', list[(i + 1) % list.length]);
+    game.sound('pop');
+    fx.burst(hatBtn.x, hatBtn.y, { count: 10, colors: ['#ffd600', '#ffffff'], speed: 240, gravity: 200, life: 0.6, size: 16, shape: 'star' });
+  }
+
+  function nextHorn() {
+    const list = [null, ...owned('horn')];
+    const i = list.indexOf(game.store.state.horn);
+    game.store.equip('horn', list[(i + 1) % list.length]);
+    game.horn();
+  }
+
+  function drawExtraButtons(ctx) {
+    if (owned('hat').length) {
+      circle(ctx, hatBtn.x, hatBtn.y + 6, hatBtn.r, 'rgba(0, 0, 0, 0.2)');
+      circle(ctx, hatBtn.x, hatBtn.y, hatBtn.r, '#ffffff');
+      const hat = game.store.state.hat;
+      if (hat) drawHat(ctx, hat, hatBtn.x, hatBtn.y + 24, 70);
+      else {
+        // Sin gorro: un gorro gris tachado.
+        drawHat(ctx, 'vaquero', hatBtn.x, hatBtn.y + 18, 70);
+        ctx.strokeStyle = '#e53935';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(hatBtn.x - 30, hatBtn.y - 30);
+        ctx.lineTo(hatBtn.x + 30, hatBtn.y + 30);
+        ctx.stroke();
+      }
+    }
+    if (owned('horn').length) {
+      circle(ctx, hornBtn.x, hornBtn.y + 6, hornBtn.r, 'rgba(0, 0, 0, 0.2)');
+      const colors = { pato: '#ffb300', trompeta: '#ff7043', barco: '#1e88e5', payaso: '#ec407a' };
+      circle(ctx, hornBtn.x, hornBtn.y, hornBtn.r, colors[game.store.state.horn] || '#fdd835');
+      ctx.save();
+      ctx.translate(hornBtn.x, hornBtn.y);
+      drawIcon(ctx, 'horn', hornBtn.r);
+      ctx.restore();
+    }
   }
 
   function goRun() {
@@ -166,9 +229,16 @@ export function createPaint(game) {
     },
     draw(ctx) {
       drawScenery(ctx, view.W, view.H, groundY, 0);
-      fillRoundRect(ctx, tray[0].x - 62, tray[0].y - 62, 236, 360, 28, 'rgba(255, 255, 255, 0.55)');
-      for (const it of tray) drawSticker(ctx, it.kind, it.x, it.y, 84);
-      drawTrain(ctx, train, origin.x, origin.y, scale, { custom });
+      // Fondo de la bandeja de pegatinas, del tamaño que ocupen.
+      const pad = tray[0].size * 0.72;
+      const tx0 = Math.min(...tray.map((q) => q.x)) - pad;
+      const ty0 = Math.min(...tray.map((q) => q.y)) - pad;
+      const tx1 = Math.max(...tray.map((q) => q.x)) + pad;
+      const ty1 = Math.max(...tray.map((q) => q.y)) + pad + (tray.length <= 6 ? 120 * (3 - Math.ceil(tray.length / 2)) : 0);
+      fillRoundRect(ctx, tx0, ty0, tx1 - tx0, ty1 - ty0, 28, 'rgba(255, 255, 255, 0.55)');
+      for (const it of tray) drawSticker(ctx, it.kind, it.x, it.y, it.size);
+      drawTrain(ctx, train, origin.x, origin.y, scale, { custom, hat: game.store.state.hat });
+      drawExtraButtons(ctx);
       for (const pot of pots) drawPot(ctx, pot);
       drawButton(ctx, goBtn, t);
       fx.draw(ctx);
@@ -180,13 +250,21 @@ export function createPaint(game) {
         goBtn.pressed = true;
         return;
       }
+      if (owned('hat').length && hitButton(hatBtn, p)) {
+        nextHat();
+        return;
+      }
+      if (owned('horn').length && hitButton(hornBtn, p)) {
+        nextHorn();
+        return;
+      }
       const pot = pots.find((q) => Math.hypot(p.x - q.x, p.y - q.y) <= q.r * 1.3);
       if (pot) {
         selected = pot.i;
         game.sound('pop');
         return;
       }
-      const it = tray.find((q) => Math.hypot(p.x - q.x, p.y - q.y) <= 56);
+      const it = tray.find((q) => Math.hypot(p.x - q.x, p.y - q.y) <= q.size * 0.66);
       if (it) {
         held = { kind: it.kind, x: p.x, y: p.y, id: p.id };
         game.sound('pop');

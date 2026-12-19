@@ -231,7 +231,7 @@ export function createCatch(game) {
       hopperX = view.W / 2 + Math.sin(t * 0.55) * span + Math.sin(t * 1.3) * span * 0.25;
       if (done) {
         doneT += dt;
-        if (doneT > 2.6) game.go('reward', { coins });
+        if (doneT > 2.6) game.go('chest', { trainId: train.id, coins });
         return;
       }
       // Mover el tren.
@@ -294,7 +294,7 @@ export function createCatch(game) {
       ctx.fillStyle = '#7cb342';
       ctx.fillRect(0, groundY() - 4, view.W, 14);
       drawHopper(ctx);
-      drawTrain(ctx, train, ox, groundY(), scale, { custom: game.store.state.custom[train.id] });
+      drawTrain(ctx, train, ox, groundY(), scale, { custom: game.store.state.custom[train.id], hat: game.store.state.hat });
       drawPiles(ctx);
       for (const th of things) {
         ctx.save();

@@ -41,6 +41,7 @@ const FILES = [
   'js/scenes/fuel.js',
   'js/scenes/catch.js',
   'js/scenes/wheels.js',
+  'js/scenes/chest.js',
   'js/scenes/reward.js',
 ];
 

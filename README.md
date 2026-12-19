@@ -19,6 +19,7 @@ Cada partida tiene estas fases:
    - **Gasolinera:** arrastrar una manguera (rosa, azul o verde) al depósito y mantener el botón; al llenarse, el tren eructa anillos de humo de ese color.
    - **Carga el vagón:** una tolva suelta cosas desde arriba y hay que cazarlas con el vagón (las estrellas valen más).
    - **Cambio de ruedas:** un gato levanta el tren, las ruedas pinchadas se van rodando y hay que poner las nuevas.
+6. **Cofre sorpresa:** se toca tres veces y trae un regalo nuevo: un gorro para el tren (fiesta, corona, vaquero, pirata, mago o bombero), una bocina (pato, trompeta, barco o payaso) o una pegatina (arcoíris, helado, pez o cohete). Los gorros y bocinas se cambian en el taller.
 
 Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión de bomberos con escalera, uno de la basura, una excavadora y tres de superhéroes inventados (araña, gigante verde y rayo, con poderes en la vía).
 

@@ -43,7 +43,7 @@ export function createHome(game) {
       const right = play.x - play.r - 40;
       const scale = Math.min((right - left) / b.w, (groundY - 160) / b.h);
       const cx = (left + right) / 2 - ((b.minX + b.maxX) / 2) * scale;
-      drawTrain(ctx, train, cx, groundY, scale, { bounce: Math.abs(Math.sin(t * 3)) * 8, wheelRot: t * 2, custom: game.store.state.custom[train.id] });
+      drawTrain(ctx, train, cx, groundY, scale, { bounce: Math.abs(Math.sin(t * 3)) * 8, wheelRot: t * 2, custom: game.store.state.custom[train.id], hat: game.store.state.hat });
       drawButton(ctx, play, t);
       drawButton(ctx, garage, t);
       const on = game.store.state.music;
