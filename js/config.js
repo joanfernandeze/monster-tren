@@ -45,6 +45,11 @@ export const RUN = {
   passengerCoins: 1, // por cada viajero que sube
   unloadCoins: 5, // al bajar todos en la estación final
   turboClear: 500, // durante el turbo, los animales que estén hasta aquí delante se apartan solos
+  startDelay: 1, // segundos parado al empezar, antes de arrancar solo
+  // Valla: corta el paso aunque se salte; el tren rebota y a la segunda la rompe.
+  fenceHits: 2,
+  fenceBounce: -380,
+  fenceCoins: 2,
 };
 
 export const TRACK = {
@@ -93,6 +98,7 @@ export const SIZES = {
   rock: { w: 110, h: 75 },
   ramp: { w: 220, h: 75 },
   mud: { w: 170 },
+  fence: { w: 120, h: 210 },
 };
 
 export const DIRT = {

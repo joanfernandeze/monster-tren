@@ -6,6 +6,7 @@
 //            { kind: 'animal', x, variant, coins }  animal que viene por la vía (moneda si lo salta)
 //            { kind: 'cars', x, count, coins }      fila de coches tras una rampa (moneda por coche aplastado)
 //            { kind: 'turbo', x, alt }              rayo: unos segundos de supervelocidad
+//            { kind: 'fence', x, coins }            valla que corta el paso: dos golpes para romperla
 import { TRACK, SIZES, RUN } from './config.js';
 import { randInt, shuffle } from './rng.js';
 
@@ -13,7 +14,7 @@ import { randInt, shuffle } from './rng.js';
 // trae de todo (varios animales, barriles, rocas...) sin rachas raras.
 const BAG = [
   'coins', 'coins', 'aircoins', 'ramp', 'box', 'box', 'barrels', 'rollbarrel',
-  'animal', 'animal', 'rock', 'rock', 'mud', 'turbo',
+  'animal', 'animal', 'rock', 'rock', 'mud', 'turbo', 'fence',
 ];
 const COIN_PATTERNS = new Set(['coins', 'aircoins']);
 const ANIMAL_W = 150; // el animal más ancho
@@ -36,6 +37,7 @@ export function itemWidth(it) {
     case 'rock': return SIZES.rock.w;
     case 'ramp': return SIZES.ramp.w;
     case 'mud': return SIZES.mud.w;
+    case 'fence': return SIZES.fence.w;
     default: return 0;
   }
 }
@@ -48,7 +50,7 @@ function allowed(kind, last, full, turbos, cfg) {
   if (full && COIN_PATTERNS.has(kind)) return false;
   if (kind === 'turbo' && turbos >= cfg.maxTurbos) return false;
   if (kind === 'rock' && (last === 'rock' || last === 'ramp')) return false;
-  if (kind === 'animal' && last === 'ramp') return false; // ahí aterriza el tren
+  if ((kind === 'animal' || kind === 'fence') && last === 'ramp') return false; // ahí aterriza el tren
   return true;
 }
 
@@ -129,6 +131,11 @@ export function generateTrack(rng, cfg = TRACK) {
         tail = Math.max(tail, cfg.carGap + count * CAR_STEP);
       }
       width = SIZES.ramp.w + tail;
+    } else if (kind === 'fence') {
+      const c = full ? 0 : RUN.fenceCoins;
+      items.push({ kind: 'fence', x, coins: c });
+      coins += c;
+      width = SIZES.fence.w;
     } else if (kind === 'turbo') {
       items.push({ kind: 'turbo', x, alt: cfg.turboAlt });
       turbos += 1;

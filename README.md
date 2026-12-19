@@ -6,8 +6,8 @@ Cada partida tiene estas fases:
 
 1. **Montar el tren:** arrastrar las piezas a la silueta (6, 8, 10 o 12 piezas).
 2. **Taller:** pintar las piezas y pegarle pegatinas (se puede saltar con el botón verde).
-3. **La vía:** avanzar, saltar y tocar la bocina.
-   - Hay que romper cajas y barriles, saltar animales, aplastar coches y recoger monedas.
+3. **La vía:** el tren avanza solo; hay que saltar y tocar la bocina.
+   - Hay que romper cajas, barriles y vallas (dos golpes), saltar animales, aplastar coches y recoger monedas.
    - A mitad de vía, se suben viajeros al vagón.
    - Al final espera el jefe, y en la estación hay fiesta de globos.
    - Cada partida va a un mundo distinto: campo, desierto, nieve, selva y luna.

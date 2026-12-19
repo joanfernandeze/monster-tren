@@ -642,6 +642,73 @@ export function drawRamp(ctx, x, base, w, h) {
   ctx.restore();
 }
 
+// Valla de madera que corta la vía, con barra de rayas rojas y blancas.
+// hits: golpes recibidos (con uno ya está rota y torcida); wobble: 0..1 tras un golpe.
+export const FENCE_COLORS = ['#8d5a2b', '#c68642', '#e53935', '#ffffff'];
+export function drawFence(ctx, x, base, w, h, hits = 0, wobble = 0, t = 0) {
+  ctx.save();
+  ctx.translate(x + w / 2, base);
+  const lean = hits > 0 ? 0.12 : 0;
+  ctx.rotate(lean + Math.sin(t * 40) * 0.08 * wobble);
+  const post = 22;
+  for (const px of [-w / 2, w / 2 - post]) {
+    fillRoundRect(ctx, px, -h, post, h, 6, '#6d4c41');
+    ctx.fillStyle = '#6d4c41';
+    ctx.beginPath();
+    ctx.moveTo(px, -h);
+    ctx.lineTo(px + post / 2, -h - 18);
+    ctx.lineTo(px + post, -h);
+    ctx.fill();
+  }
+  const planks = [0.25, 0.5, 0.75];
+  planks.forEach((k, i) => {
+    const py = -h * k;
+    ctx.save();
+    ctx.translate(0, py);
+    if (hits > 0 && i === 1) ctx.rotate(-0.25); // la de en medio, descolgada
+    fillRoundRect(ctx, -w / 2 - 6, -15, w + 12, 30, 6, i === 1 && hits > 0 ? '#b97a3d' : '#c68642');
+    ctx.strokeStyle = 'rgba(93, 64, 55, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, -4);
+    ctx.lineTo(w / 2, -4);
+    ctx.stroke();
+    circle(ctx, -w / 2 + 11, 0, 4, '#4e342e');
+    circle(ctx, w / 2 - 11, 0, 4, '#4e342e');
+    ctx.restore();
+  });
+  // Barra de aviso arriba.
+  ctx.save();
+  ctx.translate(0, -h + 8);
+  roundRectPath(ctx, -w / 2 - 14, -14, w + 28, 28, 8);
+  ctx.clip();
+  for (let i = -4; i < 8; i++) {
+    ctx.fillStyle = i % 2 ? '#ffffff' : '#e53935';
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 - 14 + i * 24, 14);
+    ctx.lineTo(-w / 2 - 14 + i * 24 + 24, 14);
+    ctx.lineTo(-w / 2 - 14 + i * 24 + 44, -14);
+    ctx.lineTo(-w / 2 - 14 + i * 24 + 20, -14);
+    ctx.fill();
+  }
+  ctx.restore();
+  if (hits > 0) {
+    // Grietas.
+    ctx.strokeStyle = '#3e2723';
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-10, -h * 0.25 - 14);
+    ctx.lineTo(4, -h * 0.25);
+    ctx.lineTo(-6, -h * 0.25 + 12);
+    ctx.moveTo(18, -h * 0.75 - 12);
+    ctx.lineTo(8, -h * 0.75 + 2);
+    ctx.lineTo(20, -h * 0.75 + 14);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function drawMud(ctx, x, base, w) {
   ctx.fillStyle = '#5d4037';
   ctx.beginPath();

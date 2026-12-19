@@ -149,3 +149,16 @@ test('a mitad de la vía hay una estación con sitio libre para parar', () => {
     }
   }
 });
+
+test('cada partida trae alguna valla, nunca donde aterriza el tren', () => {
+  for (const seed of SEEDS) {
+    const { items } = generateTrack(createRng(seed));
+    const fences = items.filter((it) => it.kind === 'fence');
+    assert.ok(fences.length >= 1, `semilla ${seed}: ${fences.length} vallas`);
+    for (const fe of fences) {
+      assert.ok(fe.coins === 0 || fe.coins === RUN.fenceCoins);
+      const ramp = items.some((it) => it.kind === 'ramp' && it.x < fe.x && fe.x - it.x < 1100);
+      assert.ok(!ramp, `semilla ${seed}: valla tras una rampa`);
+    }
+  }
+});

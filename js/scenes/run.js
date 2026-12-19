@@ -1,4 +1,4 @@
-// Fase B: el tren recorre la vía. Avanzar (mantener pulsado), Saltar (tocar) y Bocina (tocar).
+// Fase B: el tren recorre la vía. Avanza solo; el niño salta y toca la bocina.
 import { RUN, SIZES, DIRT, BOSS } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { generateTrack, barrelGroupSize, CAR_STEP } from '../track.js';
@@ -7,7 +7,7 @@ import { createRng, shuffle } from '../rng.js';
 import {
   drawScenery, drawButton, hitButton, drawCoin, drawCoinCounter, coinCounterTarget,
   drawStation, drawBox, drawRock, drawRamp, drawMud, drawProgress, drawBarrels, drawRollBarrel, BOX_COLORS,
-  drawCar, CAR_COLORS, drawTurbo, drawBalloon, drawPlatform, drawHand,
+  drawCar, CAR_COLORS, drawTurbo, drawBalloon, drawPlatform, drawHand, drawFence, FENCE_COLORS,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
@@ -26,16 +26,13 @@ const FIREWORK_COLORS = [['#ff1744', '#ffeb3b'], ['#00e5ff', '#ffffff'], ['#76ff
 
 export function createRun(game) {
   const { view } = game;
-  const goBtn = { x: 0, y: 0, r: 100, color: '#43a047', icon: 'right', pressed: false };
   const jumpBtn = { x: 0, y: 0, r: 100, color: '#fb8c00', icon: 'up', pressed: false };
-  const hornBtn = { x: 0, y: 0, r: 76, color: '#fdd835', icon: 'horn', pressed: false };
-  const goIds = new Set();
+  const hornBtn = { x: 0, y: 0, r: 100, color: '#fdd835', icon: 'horn', pressed: false };
   const jumpIds = new Set();
   const hornIds = new Set();
-  let keyGo = false;
 
   let train, bb, s, th, wheelR, track, items, rng, fx, uiFx;
-  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT;
+  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT, startT;
   let party, partyEndT, fireworkT, crunchTextAt;
   let world, gravity, boss, laughAt, booms;
   let coins, spots, camY, shake, arrived, arriveT, t, flying;
@@ -50,12 +47,10 @@ export function createRun(game) {
 
   function layout() {
     const y = view.H - view.safe.bottom - 110;
-    goBtn.x = view.safe.left + 130;
-    goBtn.y = y;
+    hornBtn.x = view.safe.left + 130;
+    hornBtn.y = y;
     jumpBtn.x = view.W - view.safe.right - 130;
     jumpBtn.y = y;
-    hornBtn.x = jumpBtn.x;
-    hornBtn.y = y - 230;
   }
 
   function addDirt(n) {
@@ -142,6 +137,34 @@ export function createRun(game) {
     stun = RUN.stunTime;
     fx.burst(it.x, -(alt + th * 0.7), { count: 8, colors: ['#ffeb3b', '#ffffff'], speed: 220, gravity: 200, life: 0.9, size: 26, shape: 'star' });
     game.sound('bonk');
+  }
+
+  // La valla corta el paso (también saltando): el tren rebota, vuelve a embestir y a la
+  // segunda la rompe.
+  function hitFence(it, f) {
+    const { w, h } = SIZES.fence;
+    it.hits = turboT > 0 ? RUN.fenceHits : it.hits + 1; // con turbo, a la primera
+    it.wobble = 1;
+    addDirt(DIRT.perCrash);
+    shake = 0.35;
+    if (it.hits >= RUN.fenceHits) {
+      it.broken = true;
+      it.done = true;
+      explode(it.x + w / 2, h / 2, 1.3, FENCE_COLORS);
+      giveCoins(it.coins, it.x + w / 2, h * 0.6);
+      return;
+    }
+    x -= f - it.x + 4; // sacar el morro de la valla
+    speed = RUN.fenceBounce;
+    stun = RUN.stunTime;
+    if (!airborne) {
+      airborne = true;
+      vy = 300;
+    }
+    fx.burst(it.x + w / 2, -h * 0.5, { count: 12, colors: FENCE_COLORS, speed: 320, gravity: 1200, life: 0.9, size: 18, shape: 'rect', up: 200 });
+    fx.text(it.x + w / 2, -(h + 60), '¡PUM!', { style: 'boom', size: 44 });
+    game.sound('bonk');
+    game.sound('crunch');
   }
 
   function carColor(it, i) {
@@ -394,6 +417,9 @@ export function createRun(game) {
           else it.passing = true;
         }
         if (b > it.x + SIZES.rock.w + 40) it.done = true;
+      } else if (it.kind === 'fence') {
+        if (f >= it.x && b <= it.x + SIZES.fence.w) hitFence(it, f);
+        else if (b > it.x + SIZES.fence.w) it.done = true;
       } else if (it.kind === 'mud') {
         if (x >= it.x && x <= it.x + SIZES.mud.w && alt < 5) splashMud(it);
         else if (b > it.x + SIZES.mud.w) it.done = true;
@@ -420,8 +446,15 @@ export function createRun(game) {
   }
 
   function updatePhysics(dt) {
-    const holding = goIds.size > 0 || keyGo;
-    if (arrived) {
+    if (startT > 0) {
+      // Un momento parado al empezar; luego pita y arranca solo.
+      startT -= dt;
+      speed = 0;
+      if (startT <= 0) {
+        game.sound('whistle');
+        fx.text(x + 60, -(th + 90), '¡VAMOS!', { style: 'boom', size: 44 });
+      }
+    } else if (arrived) {
       const remaining = track.length + 200 - x;
       speed = Math.max(0, Math.min(RUN.maxSpeed, remaining * 2));
     } else if (station.state === 'braking') {
@@ -440,11 +473,9 @@ export function createRun(game) {
     } else if (stun > 0) {
       stun -= dt;
       speed += (0 - speed) * Math.min(1, dt * 5);
-    } else if (holding) {
-      // Al acabar el turbo baja poco a poco a la velocidad normal.
-      speed = speed > RUN.maxSpeed ? Math.max(RUN.maxSpeed, speed - RUN.decel * dt) : Math.min(RUN.maxSpeed, speed + RUN.accel * dt);
     } else {
-      speed = Math.max(0, speed - RUN.decel * dt);
+      // Avanza solo. Al acabar el turbo baja poco a poco a la velocidad normal.
+      speed = speed > RUN.maxSpeed ? Math.max(RUN.maxSpeed, speed - RUN.decel * dt) : Math.min(RUN.maxSpeed, speed + RUN.accel * dt);
     }
     x = Math.max(0, x + speed * dt);
     wheelRot += (speed * dt) / (wheelR * s);
@@ -731,6 +762,7 @@ export function createRun(game) {
         broken: false,
         passing: false,
         hits: 0,
+        wobble: 0,
         ox: it.x,
         state: 'idle',
         animT: 0,
@@ -749,6 +781,7 @@ export function createRun(game) {
       wheelRot = 0;
       hornT = 0;
       turboT = 0;
+      startT = RUN.startDelay;
       crunchTextAt = -1;
       party = null;
       partyEndT = 0;
@@ -763,18 +796,14 @@ export function createRun(game) {
       flying = [];
       fx = createFx();
       uiFx = createFx();
-      goIds.clear();
       jumpIds.clear();
       hornIds.clear();
-      keyGo = false;
       layout();
     },
     exit() {
       if (station) station.held = null;
-      goIds.clear();
       jumpIds.clear();
       hornIds.clear();
-      keyGo = false;
     },
     resize() {
       layout();
@@ -810,6 +839,7 @@ export function createRun(game) {
         for (let i = 0; i < 2; i++) fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
       }
       updateMovers(dt);
+      for (const it of items) if (it.wobble > 0) it.wobble = Math.max(0, it.wobble - dt * 2.5);
       updateBoss(boss, dt);
       for (const bm of booms) {
         if (t >= bm.at) {
@@ -901,6 +931,8 @@ export function createRun(game) {
           if (!it.broken) drawRock(ctx, ix, base, SIZES.rock.w, SIZES.rock.h, world.rock);
         } else if (it.kind === 'ramp') {
           drawRamp(ctx, ix, base, SIZES.ramp.w, SIZES.ramp.h);
+        } else if (it.kind === 'fence') {
+          if (!it.broken) drawFence(ctx, ix, base, SIZES.fence.w, SIZES.fence.h, it.hits, it.wobble, t);
         } else if (it.kind === 'mud') {
           drawMud(ctx, ix, base, SIZES.mud.w);
         }
@@ -931,13 +963,10 @@ export function createRun(game) {
       drawProgress(ctx, view.W / 2, 50, view.W * 0.36, Math.min(1, x / track.length), train.colors.main, station.stopX / track.length);
       drawCoinCounter(ctx, counterX(), 24, total);
       if (!arrived && station.state !== 'boarding') {
-        goBtn.pressed = goIds.size > 0 || keyGo;
-        goBtn.pulse = station.state === 'done' && x < station.stopX + 80;
         jumpBtn.pressed = jumpIds.size > 0;
         hornBtn.pressed = hornIds.size > 0;
         hornBtn.pulse = animalAhead();
         jumpBtn.pulse = boss.state !== 'defeated' && boss.x - front() < 900;
-        drawButton(ctx, goBtn, t);
         drawButton(ctx, jumpBtn, t);
         drawButton(ctx, hornBtn, t);
       }
@@ -964,9 +993,7 @@ export function createRun(game) {
         }
         return;
       }
-      if (hitButton(goBtn, p)) {
-        goIds.add(p.id);
-      } else if (hitButton(jumpBtn, p)) {
+      if (hitButton(jumpBtn, p)) {
         jumpIds.add(p.id);
         doJump();
       } else if (hitButton(hornBtn, p)) {
@@ -987,12 +1014,10 @@ export function createRun(game) {
         if (dropPassenger(board, h.pas, p.x + cam(), p.y - (groundY() + camY), wagonRects())) boardPassenger(h.pas);
         else game.sound('boing');
       }
-      goIds.delete(p.id);
       jumpIds.delete(p.id);
       hornIds.delete(p.id);
     },
     key(code, isDown) {
-      if (code === 'ArrowRight' || code === 'KeyD') keyGo = isDown;
       if (isDown && (code === 'Space' || code === 'ArrowUp' || code === 'KeyW')) doJump();
       if (isDown && (code === 'KeyH' || code === 'KeyB')) honk();
     },
