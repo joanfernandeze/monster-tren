@@ -1,0 +1,5 @@
+# Carpeta generada por npm run build (la publica GitHub Actions)
+dist/
+node_modules/
+# Ajustes locales de Claude Code
+.claude/settings.local.json

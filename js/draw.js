@@ -1,0 +1,415 @@
+// Utilidades de dibujo compartidas. Todo en coordenadas lógicas (alto 720).
+export const FONT = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
+export const MUD = '#6d4c2f';
+
+// ---------- Formas básicas ----------
+export function roundRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+export function fillRoundRect(ctx, x, y, w, h, r, color) {
+  roundRectPath(ctx, x, y, w, h, r);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+export function circle(ctx, x, y, r, color) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+export function starPath(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 === 0 ? r : r * 0.45;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+}
+
+// Una mancha de barro: un círculo con varios grumos alrededor. Añade al trazado actual.
+export function blobPath(ctx, spot) {
+  ctx.moveTo(spot.x + spot.r, spot.y);
+  ctx.arc(spot.x, spot.y, spot.r, 0, Math.PI * 2);
+  for (let i = 0; i < 5; i++) {
+    const a = ((spot.seed % 360) * Math.PI) / 180 + i * 1.26;
+    const rr = spot.r * (0.4 + ((spot.seed >> i) % 3) * 0.1);
+    const cx = spot.x + Math.cos(a) * spot.r * 0.8;
+    const cy = spot.y + Math.sin(a) * spot.r * 0.8;
+    ctx.moveTo(cx + rr, cy);
+    ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+  }
+}
+
+// ---------- Paisaje ----------
+export function drawSky(ctx, W, H) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#4fc3f7');
+  g.addColorStop(1, '#e1f5fe');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function cloud(ctx, x, y, s) {
+  ctx.beginPath();
+  ctx.moveTo(x + 34 * s, y);
+  ctx.arc(x, y, 34 * s, 0, Math.PI * 2);
+  ctx.moveTo(x + 84 * s, y - 18 * s);
+  ctx.arc(x + 40 * s, y - 18 * s, 44 * s, 0, Math.PI * 2);
+  ctx.moveTo(x + 120 * s, y);
+  ctx.arc(x + 88 * s, y, 32 * s, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawClouds(ctx, W, scroll) {
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  const spacing = 480;
+  const base = scroll * 0.15;
+  const first = Math.floor(base / spacing) - 1;
+  for (let k = first; k < first + W / spacing + 3; k++) {
+    const m = ((k % 4) + 4) % 4;
+    cloud(ctx, k * spacing - base, 70 + m * 32, 0.8 + (m % 3) * 0.2);
+  }
+}
+
+export function drawHills(ctx, W, groundY, scroll) {
+  const layers = [
+    { color: '#a5d6a7', f: 0.2, h: 150, a: 50 },
+    { color: '#81c784', f: 0.45, h: 90, a: 35 },
+  ];
+  for (const L of layers) {
+    ctx.fillStyle = L.color;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    for (let x = 0; x <= W + 20; x += 20) {
+      const u = x + scroll * L.f;
+      ctx.lineTo(x, groundY - L.h - Math.sin(u / 190) * L.a - Math.sin(u / 83) * L.a * 0.4);
+    }
+    ctx.lineTo(W + 20, groundY);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+export function drawGround(ctx, W, H, groundY, scroll) {
+  ctx.fillStyle = '#8d6e63';
+  ctx.fillRect(0, groundY, W, Math.max(0, H - groundY));
+  ctx.fillStyle = '#7cb342';
+  ctx.fillRect(0, groundY - 4, W, 16);
+  ctx.fillStyle = '#5d4037';
+  const off = ((scroll % 56) + 56) % 56;
+  for (let x = -off; x < W + 56; x += 56) ctx.fillRect(x, groundY + 2, 22, 14);
+  ctx.fillStyle = '#90a4ae';
+  ctx.fillRect(0, groundY - 2, W, 7);
+}
+
+export function drawScenery(ctx, W, H, groundY, scroll = 0) {
+  drawSky(ctx, W, H);
+  drawClouds(ctx, W, scroll);
+  drawHills(ctx, W, groundY, scroll);
+  drawGround(ctx, W, H, groundY, scroll);
+}
+
+// ---------- Monedas ----------
+export function drawCoin(ctx, x, y, r, spin = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(0.35 + 0.65 * Math.abs(Math.cos(spin)), 1);
+  circle(ctx, 0, 0, r, '#ffb300');
+  circle(ctx, 0, 0, r * 0.78, '#ffca28');
+  ctx.fillStyle = '#ffb300';
+  ctx.fillRect(-r * 0.12, -r * 0.45, r * 0.24, r * 0.9);
+  circle(ctx, -r * 0.35, -r * 0.35, r * 0.18, 'rgba(255, 255, 255, 0.8)');
+  ctx.restore();
+}
+
+function counterWidth(n) {
+  return 96 + String(n).length * 26;
+}
+
+// Centro de la moneda del contador (destino de las monedas que vuelan).
+export function coinCounterTarget(xRight, y, n) {
+  return { x: xRight - counterWidth(n) + 36, y: y + 34 };
+}
+
+export function drawCoinCounter(ctx, xRight, y, n) {
+  const w = counterWidth(n);
+  fillRoundRect(ctx, xRight - w, y, w, 68, 34, 'rgba(0, 0, 0, 0.35)');
+  drawCoin(ctx, xRight - w + 36, y + 34, 24);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold 44px ${FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(n), xRight - w + 70, y + 36);
+}
+
+// ---------- Botones e iconos ----------
+export function hitButton(b, p) {
+  return Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.2;
+}
+
+export function drawButton(ctx, b, t = 0) {
+  const s = b.pressed ? 0.9 : 1 + (b.pulse ? Math.sin(t * 4) * 0.05 : 0);
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.scale(s, s);
+  circle(ctx, 0, 8, b.r, 'rgba(0, 0, 0, 0.25)');
+  circle(ctx, 0, 0, b.r, b.color);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.beginPath();
+  ctx.arc(0, 0, b.r - 6, 0, Math.PI * 2);
+  ctx.stroke();
+  drawIcon(ctx, b.icon, b.r);
+  ctx.restore();
+}
+
+export function drawIcon(ctx, icon, r) {
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  if (icon === 'play') {
+    ctx.moveTo(-r * 0.28, -r * 0.42);
+    ctx.lineTo(r * 0.48, 0);
+    ctx.lineTo(-r * 0.28, r * 0.42);
+    ctx.closePath();
+    ctx.fill();
+  } else if (icon === 'right' || icon === 'up') {
+    ctx.save();
+    if (icon === 'up') ctx.rotate(-Math.PI / 2);
+    ctx.rect(-r * 0.45, -r * 0.14, r * 0.5, r * 0.28);
+    ctx.moveTo(r * 0.02, -r * 0.42);
+    ctx.lineTo(r * 0.5, 0);
+    ctx.lineTo(r * 0.02, r * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  } else if (icon === 'home') {
+    ctx.moveTo(0, -r * 0.5);
+    ctx.lineTo(r * 0.5, -r * 0.05);
+    ctx.lineTo(r * 0.36, -r * 0.05);
+    ctx.lineTo(r * 0.36, r * 0.45);
+    ctx.lineTo(-r * 0.36, r * 0.45);
+    ctx.lineTo(-r * 0.36, -r * 0.05);
+    ctx.lineTo(-r * 0.5, -r * 0.05);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.fillRect(-r * 0.1, r * 0.1, r * 0.2, r * 0.35);
+  } else if (icon === 'garage') {
+    ctx.moveTo(-r * 0.55, -r * 0.1);
+    ctx.lineTo(0, -r * 0.5);
+    ctx.lineTo(r * 0.55, -r * 0.1);
+    ctx.lineTo(r * 0.55, r * 0.5);
+    ctx.lineTo(-r * 0.55, r * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    circle(ctx, 0, r * 0.18, r * 0.3, '#212121');
+    circle(ctx, 0, r * 0.18, r * 0.13, '#ffd54f');
+  }
+}
+
+export function drawLock(ctx, x, y, s) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineWidth = s * 0.16;
+  ctx.strokeStyle = '#546e7a';
+  ctx.beginPath();
+  ctx.arc(0, -s * 0.15, s * 0.3, Math.PI, 0);
+  ctx.stroke();
+  fillRoundRect(ctx, -s * 0.45, -s * 0.15, s * 0.9, s * 0.7, s * 0.12, '#ffb300');
+  circle(ctx, 0, s * 0.15, s * 0.1, '#5d4037');
+  ctx.restore();
+}
+
+// ---------- Hucha ----------
+export function drawPiggy(ctx, x, y, s, squash = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s * (1 + squash), s * (1 - squash));
+  ctx.fillStyle = '#f48fb1';
+  for (const lx of [-55, -20, 25, 60]) ctx.fillRect(lx - 12, 50, 24, 40);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 120, 90, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-60, -70);
+  ctx.lineTo(-35, -115);
+  ctx.lineTo(-15, -80);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ec407a';
+  ctx.beginPath();
+  ctx.ellipse(118, 10, 26, 32, 0, 0, Math.PI * 2);
+  ctx.fill();
+  circle(ctx, 112, 0, 6, '#880e4f');
+  circle(ctx, 124, 20, 6, '#880e4f');
+  circle(ctx, 62, -30, 11, '#212121');
+  circle(ctx, 66, -34, 4, '#ffffff');
+  fillRoundRect(ctx, -40, -92, 80, 14, 7, '#880e4f');
+  ctx.restore();
+}
+
+// ---------- Objetos de la vía ----------
+export const BOX_COLORS = [
+  ['#a1887f', '#6d4c41'],
+  ['#e53935', '#eeeeee'],
+  ['#90caf9', '#1e88e5', '#212121'],
+];
+
+export function drawBox(ctx, x, base, variant, size) {
+  const { w, h } = size;
+  if (variant === 0) {
+    fillRoundRect(ctx, x, base - h, w, h, 6, '#a1887f');
+    ctx.strokeStyle = '#6d4c41';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(x + 4, base - h + 4, w - 8, h - 8);
+    ctx.beginPath();
+    ctx.moveTo(x + 8, base - h + 8);
+    ctx.lineTo(x + w - 8, base - 8);
+    ctx.moveTo(x + w - 8, base - h + 8);
+    ctx.lineTo(x + 8, base - 8);
+    ctx.stroke();
+  } else if (variant === 1) {
+    fillRoundRect(ctx, x, base - h, w, h, 14, '#e53935');
+    ctx.fillStyle = '#eeeeee';
+    ctx.fillRect(x, base - h * 0.75, w, 10);
+    ctx.fillRect(x, base - h * 0.3, w, 10);
+  } else {
+    fillRoundRect(ctx, x, base - h * 0.62, w, h * 0.45, 10, '#90caf9');
+    fillRoundRect(ctx, x + w * 0.22, base - h, w * 0.5, h * 0.42, 10, '#64b5f6');
+    fillRoundRect(ctx, x + w * 0.3, base - h * 0.92, w * 0.15, h * 0.26, 4, '#e3f2fd');
+    fillRoundRect(ctx, x + w * 0.5, base - h * 0.92, w * 0.15, h * 0.26, 4, '#e3f2fd');
+    circle(ctx, x + w * 0.22, base - h * 0.18, h * 0.18, '#212121');
+    circle(ctx, x + w * 0.78, base - h * 0.18, h * 0.18, '#212121');
+  }
+}
+
+export function drawRock(ctx, x, base, w, h) {
+  ctx.fillStyle = '#90a4ae';
+  ctx.beginPath();
+  ctx.moveTo(x, base);
+  ctx.lineTo(x + w * 0.08, base - h * 0.55);
+  ctx.lineTo(x + w * 0.35, base - h);
+  ctx.lineTo(x + w * 0.72, base - h * 0.88);
+  ctx.lineTo(x + w, base - h * 0.3);
+  ctx.lineTo(x + w, base);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#607d8b';
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.35, base - h);
+  ctx.lineTo(x + w * 0.5, base);
+  ctx.lineTo(x + w, base);
+  ctx.lineTo(x + w, base - h * 0.3);
+  ctx.lineTo(x + w * 0.72, base - h * 0.88);
+  ctx.closePath();
+  ctx.fill();
+}
+
+export function drawRamp(ctx, x, base, w, h) {
+  ctx.fillStyle = '#ff9800';
+  ctx.beginPath();
+  ctx.moveTo(x, base);
+  ctx.lineTo(x + w, base - h);
+  ctx.lineTo(x + w, base);
+  ctx.closePath();
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = '#ffeb3b';
+  for (let i = 0; i < w; i += 44) ctx.fillRect(x + i, base - h, 20, h);
+  ctx.restore();
+}
+
+export function drawMud(ctx, x, base, w) {
+  ctx.fillStyle = '#5d4037';
+  ctx.beginPath();
+  ctx.ellipse(x + w / 2, base + 6, w / 2, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#795548';
+  ctx.beginPath();
+  ctx.ellipse(x + w * 0.4, base + 2, w * 0.18, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawStation(ctx, cx, base, t = 0) {
+  fillRoundRect(ctx, cx - 170, base - 210, 340, 210, 10, '#ffe082');
+  ctx.fillStyle = '#e64a19';
+  ctx.beginPath();
+  ctx.moveTo(cx - 200, base - 205);
+  ctx.lineTo(cx, base - 300);
+  ctx.lineTo(cx + 200, base - 205);
+  ctx.closePath();
+  ctx.fill();
+  fillRoundRect(ctx, cx - 40, base - 120, 80, 120, 8, '#8d6e63');
+  fillRoundRect(ctx, cx - 140, base - 170, 70, 60, 8, '#b3e5fc');
+  fillRoundRect(ctx, cx + 70, base - 170, 70, 60, 8, '#b3e5fc');
+  ctx.fillStyle = '#5d4037';
+  ctx.fillRect(cx - 4, base - 400, 8, 110);
+  ctx.fillStyle = '#43a047';
+  ctx.beginPath();
+  ctx.moveTo(cx + 4, base - 400);
+  ctx.lineTo(cx + 90, base - 380 + Math.sin(t * 6) * 8);
+  ctx.lineTo(cx + 4, base - 355);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// Barra de progreso de la vía: un punto del color del tren avanza hacia la estación.
+export function drawProgress(ctx, cx, y, w, frac, color) {
+  const x0 = cx - w / 2;
+  fillRoundRect(ctx, x0, y - 9, w, 18, 9, 'rgba(255, 255, 255, 0.6)');
+  fillRoundRect(ctx, x0, y - 9, Math.max(18, w * frac), 18, 9, '#ffffff');
+  ctx.save();
+  ctx.translate(x0 + w + 34, y);
+  ctx.fillStyle = '#e64a19';
+  ctx.beginPath();
+  ctx.moveTo(-26, -6);
+  ctx.lineTo(0, -28);
+  ctx.lineTo(26, -6);
+  ctx.closePath();
+  ctx.fill();
+  fillRoundRect(ctx, -20, -8, 40, 30, 4, '#ffe082');
+  ctx.restore();
+  circle(ctx, x0 + w * frac, y, 18, color);
+  circle(ctx, x0 + w * frac, y, 8, '#ffffff');
+}
+
+// ---------- Pistola de agua ----------
+export function drawWaterGun(ctx, x, y, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  fillRoundRect(ctx, 0, -22, 120, 44, 18, '#ff7043');
+  fillRoundRect(ctx, 100, -14, 34, 28, 8, '#ffca28');
+  fillRoundRect(ctx, -10, -50, 70, 34, 14, '#29b6f6');
+  circle(ctx, 0, 0, 34, '#f4511e');
+  ctx.restore();
+}
+
+export function waterGunTip(x, y, angle) {
+  return { x: x + Math.cos(angle) * 134, y: y + Math.sin(angle) * 134 };
+}
+
+// ---------- Aviso de girar el móvil ----------
+export function drawRotateHint(ctx, W, H, t) {
+  ctx.fillStyle = '#263238';
+  ctx.fillRect(0, 0, W, H);
+  const k = (Math.sin(t * 2) + 1) / 2;
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate((-k * Math.PI) / 2);
+  fillRoundRect(ctx, -70, -120, 140, 240, 22, '#eceff1');
+  fillRoundRect(ctx, -58, -100, 116, 200, 10, '#4fc3f7');
+  ctx.restore();
+}
