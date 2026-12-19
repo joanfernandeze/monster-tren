@@ -22,6 +22,7 @@ const FILES = [
   'js/party.js',
   'js/boss.js',
   'js/worlds.js',
+  'js/passengers.js',
   'js/audio.js',
   'js/input.js',
   'js/scenes/index.js',

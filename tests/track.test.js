@@ -137,3 +137,15 @@ test('el final de la vía queda libre para el jefe', () => {
     for (const it of items) assert.ok(it.x + itemWidth(it) < bossX - 600, `semilla ${seed}: ${it.kind} en ${it.x}`);
   }
 });
+
+test('a mitad de la vía hay una estación con sitio libre para parar', () => {
+  for (const seed of SEEDS) {
+    const { items, stopX, length } = generateTrack(createRng(seed));
+    assert.ok(stopX > length * 0.45 && stopX < length * 0.55, `semilla ${seed}`);
+    for (const it of items) {
+      const walk = MOVERS[it.kind] || 0;
+      const clear = it.x + itemWidth(it) < stopX - 1500 || it.x - walk > stopX + 1000;
+      assert.ok(clear, `semilla ${seed}: ${it.kind} en ${it.x}`);
+    }
+  }
+});

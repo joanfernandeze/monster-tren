@@ -38,6 +38,12 @@ export const RUN = {
   carBounce: 380, // bote al aplastar un coche
   turboTime: 4, // segundos de turbo
   turboSpeed: 680,
+  // Estación de mitad de vía
+  stationBrake: 700, // a esta distancia de la parada el tren frena solo
+  stationHint: 5, // segundos sin subir a nadie antes de enseñar cómo se hace
+  stationAuto: 40, // si no lo consigue, al rato se suben solos
+  passengerCoins: 1, // por cada viajero que sube
+  unloadCoins: 5, // al bajar todos en la estación final
   turboClear: 500, // durante el turbo, los animales que estén hasta aquí delante se apartan solos
 };
 
@@ -57,7 +63,10 @@ export const TRACK = {
   turboAlt: 90,
   maxTurbos: 2,
   bossZone: 3200, // los últimos metros sin obstáculos: ahí espera el jefe
-  bossFromEnd: 1900, // el jefe empieza aquí antes del final
+  bossFromEnd: 1900,
+  // Estación de mitad de vía (viajeros): sin obstáculos un poco antes y un poco después.
+  stopClearBefore: 1500,
+  stopClearAfter: 1300, // el jefe empieza aquí antes del final
 };
 
 export const BOSS = {

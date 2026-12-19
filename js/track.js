@@ -6,7 +6,7 @@
 //            { kind: 'animal', x, variant, coins }  animal que viene por la vía (moneda si lo salta)
 //            { kind: 'cars', x, count, coins }      fila de coches tras una rampa (moneda por coche aplastado)
 //            { kind: 'turbo', x, alt }              rayo: unos segundos de supervelocidad
-import { TRACK, SIZES } from './config.js';
+import { TRACK, SIZES, RUN } from './config.js';
 import { randInt, shuffle } from './rng.js';
 
 // Bolsa de patrones: se sacan en orden aleatorio y, al vaciarse, se rellena. Así cada partida
@@ -60,6 +60,12 @@ export function generateTrack(rng, cfg = TRACK) {
   let coins = 0;
   let turbos = 0;
   let bag = [];
+  // Parada de la estación de viajeros, a mitad de vía; alrededor no se pone nada.
+  const stopX = Math.round(cfg.length / 2);
+  const zoneStart = stopX - cfg.stopClearBefore;
+  const zoneEnd = stopX + cfg.stopClearAfter;
+  const walk = { animal: RUN.animalWalkMax, rollbarrel: RUN.rollMax };
+  const inZone = (it) => it.x + itemWidth(it) >= zoneStart && it.x - (walk[it.kind] || 0) <= zoneEnd;
 
   function next(full) {
     const ok = (k) => allowed(k, last, full, turbos, cfg);
@@ -70,6 +76,8 @@ export function generateTrack(rng, cfg = TRACK) {
 
   while (x < end - 900) {
     const full = coins >= cfg.coinBudget;
+    const before = items.length;
+    const coinsBefore = coins;
     const kind = next(full);
     let width = 0;
 
@@ -130,10 +138,18 @@ export function generateTrack(rng, cfg = TRACK) {
       width = SIZES.mud.w;
     }
 
+    if (items.slice(before).some(inZone)) {
+      // Se metía en la estación: se quita y se sigue después de ella.
+      items.length = before;
+      coins = coinsBefore;
+      x = zoneEnd + RUN.rollMax + 50;
+      last = null;
+      continue;
+    }
     last = kind;
     x += width + randInt(rng, cfg.gapMin, cfg.gapMax);
   }
 
   items.sort((a, b) => a.x - b.x);
-  return { length: cfg.length, items, bossX: cfg.length - cfg.bossFromEnd };
+  return { length: cfg.length, items, bossX: cfg.length - cfg.bossFromEnd, stopX };
 }

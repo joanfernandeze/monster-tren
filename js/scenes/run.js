@@ -3,15 +3,18 @@ import { RUN, SIZES, DIRT, BOSS } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { generateTrack, barrelGroupSize, CAR_STEP } from '../track.js';
 import { addSpots } from '../dirt.js';
-import { createRng } from '../rng.js';
+import { createRng, shuffle } from '../rng.js';
 import {
   drawScenery, drawButton, hitButton, drawCoin, drawCoinCounter, coinCounterTarget,
   drawStation, drawBox, drawRock, drawRamp, drawMud, drawProgress, drawBarrels, drawRollBarrel, BOX_COLORS,
-  drawCar, CAR_COLORS, drawTurbo, drawBalloon,
+  drawCar, CAR_COLORS, drawTurbo, drawBalloon, drawPlatform, drawHand,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
-import { SPECIES, drawAnimal } from '../animals.js';
+import { SPECIES, SPECIES_IDS, drawAnimal } from '../animals.js';
+import {
+  createBoarding, grabPassenger, dropPassenger, allBoarded, platformSlots, seatSpot, PLATFORM_H,
+} from '../passengers.js';
 import { createParty } from '../party.js';
 import { worldAt } from '../worlds.js';
 import {
@@ -36,6 +39,7 @@ export function createRun(game) {
   let party, partyEndT, fireworkT, crunchTextAt;
   let world, gravity, boss, laughAt, booms;
   let coins, spots, camY, shake, arrived, arriveT, t, flying;
+  let station, board;
 
   const groundY = () => view.H - 120;
   // El tren se ve entero aunque la pantalla sea estrecha (tablet) o el tren largo.
@@ -86,7 +90,7 @@ export function createRun(game) {
   }
 
   function doJump() {
-    if (airborne || stun > 0 || arrived) return;
+    if (airborne || stun > 0 || arrived || station.state === 'braking' || station.state === 'boarding') return;
     airborne = true;
     onRamp = false;
     vy = RUN.jumpVel;
@@ -420,6 +424,17 @@ export function createRun(game) {
     if (arrived) {
       const remaining = track.length + 200 - x;
       speed = Math.max(0, Math.min(RUN.maxSpeed, remaining * 2));
+    } else if (station.state === 'braking') {
+      // Entra solo en la estación de viajeros y para.
+      const rem = station.stopX - x;
+      const want = Math.min(RUN.maxSpeed * 0.8, Math.max(20, rem * 2));
+      speed += (want - speed) * Math.min(1, dt * 4);
+      if (rem < 4 && !airborne) {
+        x = station.stopX;
+        startBoarding();
+      }
+    } else if (station.state === 'boarding') {
+      speed = 0;
     } else if (turboT > 0) {
       speed += (RUN.turboSpeed - speed) * Math.min(1, dt * 4);
     } else if (stun > 0) {
@@ -499,6 +514,202 @@ export function createRun(game) {
     return items.some((it) => it.kind === 'animal' && !it.done && it.state !== 'duck' && it.x - f > -40 && it.x - f < RUN.animalWake);
   }
 
+  // ---------- Estación de viajeros (mitad de vía) ----------
+  // Estados: ahead → braking (entra sola) → boarding (subir a los 4 al vagón) → done.
+  // Viajeros: wait (en el andén) | held (en el dedo) | boarded (asomados al vagón) | off (bajan al final).
+  const cam = () => x - trainScreenX();
+  const wagonPieces = () => train.pieces.filter((p) => p.type === 'wagon').sort((a, b) => b.x - a.x);
+  const peekScale = () => 0.62 * (s / RUN.scale);
+
+  function stationLayout() {
+    const L = station.stopX + bb.maxX * s + 70;
+    const R = station.stopX - trainScreenX() + view.W - view.safe.right - 60;
+    station.slots = platformSlots(L, R);
+    station.x0 = L - 40;
+    station.x1 = R + 40;
+  }
+
+  function setupStation() {
+    const local = world.animals.slice(0, 2);
+    while (local.length < 2) local.push(local[0]);
+    const others = shuffle(rng, SPECIES_IDS.filter((id) => !world.animals.includes(id)));
+    const species = shuffle(rng, [...local, others[0], others[1]]);
+    station = { stopX: track.stopX, state: 'ahead', t: 0, idle: 0, held: null };
+    stationLayout();
+    board = createBoarding(station.slots.map((sl) => ({ x: sl.x, y: sl.foot - 50 * sl.scale })), species);
+    board.list.forEach((p, i) => Object.assign(p, {
+      dx: p.x, dy: p.y, scale: station.slots[i].scale, animT: i * 0.7, k: 1, fromX: 0, fromY: 0,
+    }));
+  }
+
+  // Si cambia el tamaño de la pantalla, los que esperan se recolocan.
+  function relayoutStation() {
+    if (!station || station.state === 'done') return;
+    stationLayout();
+    board.list.forEach((p, i) => {
+      const sl = station.slots[i];
+      p.homeX = sl.x;
+      p.homeY = sl.foot - 50 * sl.scale;
+      p.scale = sl.scale;
+      if (p.state === 'wait') {
+        p.x = p.homeX;
+        p.y = p.homeY;
+      }
+    });
+  }
+
+  function wagonRects() {
+    return wagonPieces().map((pc) => ({ x: x + (pc.x - pc.w / 2) * s, y: (pc.y - pc.h / 2) * s - alt, w: pc.w * s, h: pc.h * s }));
+  }
+
+  // Pies de un viajero asomado a su vagón.
+  function seatPos(p, bounce = 0) {
+    const wg = wagonPieces();
+    const { wagon, frac } = seatSpot(wg.length, p.seat);
+    const pc = wg[wagon];
+    return { x: x + (pc.x - pc.w / 2 + pc.w * frac) * s, foot: (pc.y - pc.h / 2) * s - alt - bounce + 6 * (s / RUN.scale) };
+  }
+
+  function startBoarding() {
+    station.state = 'boarding';
+    station.t = 0;
+    station.idle = 0;
+    speed = 0;
+    game.sound(SPECIES[board.list[0].species].sound);
+  }
+
+  function boardPassenger(p) {
+    p.k = 0;
+    p.fromX = p.dx;
+    p.fromY = p.dy + 50 * p.scale;
+    station.idle = 0;
+    fx.burst(p.x, p.y, { count: 14, colors: ['#fff59d', '#ffffff', '#ffeb3b'], speed: 300, gravity: 300, life: 0.8, size: 20, shape: 'star' });
+    giveCoins(RUN.passengerCoins, p.x, -p.y);
+    if (allBoarded(board)) {
+      // ¡Todos a bordo! Pita y a seguir.
+      station.state = 'done';
+      station.held = null;
+      hornT = 0;
+      honk();
+      game.sound('yay');
+      uiFx.confetti(view.W, 50);
+    }
+  }
+
+  // Si al rato no lo ha conseguido, se suben solos.
+  function autoBoard() {
+    const rects = wagonRects();
+    const r = rects[0];
+    for (const p of board.list) {
+      if (p.state !== 'wait') continue;
+      p.state = 'held';
+      dropPassenger(board, p, r.x + r.w / 2, r.y + r.h / 2, rects);
+      boardPassenger(p);
+    }
+  }
+
+  // En la estación final se bajan todos de un salto.
+  function startUnload() {
+    const L = front() + 80;
+    const R = cam() + view.W - view.safe.right - 40;
+    const step = Math.min(150, (R - L) / 4);
+    board.list.forEach((p, i) => {
+      const sp = seatPos(p);
+      Object.assign(p, {
+        state: 'off', fromX: sp.x, fromY: sp.foot, toX: L + step * (i + 0.5), k: -i * 0.3,
+        scale: Math.min(0.9, step / 150), landed: false,
+      });
+    });
+  }
+
+  function updatePassengers(dt) {
+    board.list.forEach((p, i) => {
+      p.animT += dt;
+      if (p.state === 'held') {
+        p.dx = p.x;
+        p.dy = p.y;
+      } else if (p.state === 'wait') {
+        p.dx += (p.x - p.dx) * Math.min(1, dt * 10);
+        p.dy += (p.y - p.dy) * Math.min(1, dt * 10);
+      } else if (p.state === 'boarded') {
+        p.k = Math.min(1, p.k + dt / 0.35);
+      } else if (p.state === 'off') {
+        p.k += dt / 0.8;
+        if (p.k >= 1 && !p.landed) {
+          p.landed = true;
+          const sp = SPECIES[p.species];
+          game.sound(sp.sound);
+          fx.text(p.toX, -(sp.h * p.scale + 60), sp.word, { color: '#5d4037', size: 34 });
+          const n = board.list.length;
+          giveCoins(i === 0 ? RUN.unloadCoins - (n - 1) : 1, p.toX, sp.h * p.scale);
+        }
+      }
+    });
+    if (station.state === 'boarding') {
+      station.t += dt;
+      if (!station.held) station.idle += dt;
+      if (station.t > RUN.stationAuto && !station.held) autoBoard();
+    }
+  }
+
+  function drawPassenger(ctx, p, camX, base, opts) {
+    drawAnimal(ctx, p.species, p.dx - camX, base + p.dy + 50 * p.scale, { scale: p.scale, ...opts });
+  }
+
+  // Los que van asomados al vagón (se dibujan antes que el tren, que les tapa las patas).
+  function drawRiders(ctx, camX, base, bounce) {
+    for (const p of board.list) {
+      if (!(p.state === 'boarded' || (p.state === 'off' && p.k < 0))) continue;
+      const sp = seatPos(p, bounce);
+      const wob = speed > 20 ? Math.sin(t * 9 + p.seat * 1.7) * 3 : 0;
+      if (p.state === 'boarded' && p.k < 1) {
+        // Saltando del andén al vagón.
+        const k = p.k;
+        const px = p.fromX + (sp.x - p.fromX) * k;
+        const py = p.fromY + (sp.foot - p.fromY) * k - Math.sin(k * Math.PI) * 120;
+        drawAnimal(ctx, p.species, px - camX, base + py, { scale: p.scale + (peekScale() - p.scale) * k, flip: true, t: p.animT, walk: true });
+      } else {
+        drawAnimal(ctx, p.species, sp.x - camX, base + sp.foot + wob, { scale: peekScale(), flip: true });
+      }
+    }
+  }
+
+  // Los del andén, el que lleva el dedo y los que se bajan al final (delante del tren).
+  function drawWalkers(ctx, camX, base) {
+    const boarding = station.state === 'boarding';
+    for (const p of board.list) {
+      if (p.state === 'wait') {
+        const hop = boarding ? Math.max(0, Math.sin(p.animT * 4)) * 14 : 0;
+        const hinted = station.hint === p ? Math.sin(t * 14) * 0.15 : 0;
+        drawAnimal(ctx, p.species, p.dx - camX, base + p.dy + 50 * p.scale - hop, { scale: p.scale, rot: hinted });
+      } else if (p.state === 'off' && p.k >= 0) {
+        const k = Math.min(1, p.k);
+        const px = p.fromX + (p.toX - p.fromX) * k;
+        const hop = p.landed ? Math.abs(Math.sin(p.animT * 5)) * 26 : 0;
+        const py = p.fromY * (1 - k) - Math.sin(k * Math.PI) * 160 - hop;
+        drawAnimal(ctx, p.species, px - camX, base + py, { scale: peekScale() + (p.scale - peekScale()) * k, flip: true, t: p.animT, walk: !p.landed });
+      }
+    }
+    const h = station.held && station.held.pas;
+    if (h) drawPassenger(ctx, { ...h, scale: h.scale * 1.15 }, camX, base, { t: h.animT, walk: true, rot: Math.sin(t * 12) * 0.12 });
+  }
+
+  // Pista: una mano lleva al primer viajero hasta el vagón.
+  function drawBoardingHint(ctx, camX, base) {
+    station.hint = null;
+    if (station.state !== 'boarding' || station.held || station.idle < RUN.stationHint) return;
+    const p = board.list.find((q) => q.state === 'wait');
+    if (!p) return;
+    station.hint = p;
+    const r = wagonRects()[0];
+    const ht = ((station.idle - RUN.stationHint) % 2) / 1.5;
+    const k = Math.min(1, ht);
+    const e = k * k * (3 - 2 * k);
+    const hx = p.dx + (r.x + r.w / 2 - p.dx) * e - camX;
+    const hy = base + p.dy + (r.y + r.h / 2 - p.dy) * e - Math.sin(e * Math.PI) * 90;
+    drawHand(ctx, hx, hy, 1.1);
+  }
+
   return {
     enter({ trainId, coins: startCoins = 0 } = {}) {
       train = getTrain(trainId);
@@ -511,6 +722,7 @@ export function createRun(game) {
       world = worldAt(game.store.nextWorld());
       gravity = RUN.gravity * world.gravity; // en la luna se salta más alto
       boss = createBoss(track.bossX);
+      setupStation();
       laughAt = -9;
       booms = [];
       items = track.items.map((it) => ({
@@ -558,17 +770,28 @@ export function createRun(game) {
       layout();
     },
     exit() {
+      if (station) station.held = null;
       goIds.clear();
       jumpIds.clear();
       hornIds.clear();
       keyGo = false;
     },
-    resize: layout,
+    resize() {
+      layout();
+      relayoutStation();
+    },
     // Para las pruebas en el ordenador (ver main.js).
-    debug: () => ({ x, alt, speed, airborne, coins, turboT, party, boss, world: world.id, front: front(), back: back(), items }),
+    debug: () => ({
+      x, alt, speed, airborne, coins, turboT, party, boss, world: world.id, front: front(), back: back(), items,
+      station, passengers: board.list, wagons: wagonRects(), cam: cam(), base: groundY() + camY,
+    }),
     warp: (nx) => {
       x = nx;
       for (const it of items) if (it.x < nx) it.done = true;
+      if (nx > station.stopX && station.state !== 'done') {
+        board.list.forEach((p, i) => Object.assign(p, { state: 'boarded', seat: i, k: 1 }));
+        station.state = 'done';
+      }
     },
     update(dt) {
       t += dt;
@@ -577,7 +800,12 @@ export function createRun(game) {
       shake = Math.max(0, shake - dt);
       hornT = Math.max(0, hornT - dt);
       turboT = Math.max(0, turboT - dt);
+      if (station.state === 'ahead' && x >= station.stopX - RUN.stationBrake) {
+        station.state = 'braking';
+        turboT = 0;
+      }
       updatePhysics(dt);
+      updatePassengers(dt);
       if (turboT > 0) {
         for (let i = 0; i < 2; i++) fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
       }
@@ -604,6 +832,7 @@ export function createRun(game) {
         uiFx.confetti(view.W, 90);
         party = createParty(view.W, view.H, rng);
         fireworkT = 0.5;
+        startUnload();
       }
       if (arriveT > 0) {
         // Fiesta en la estación: globos para explotar y fuegos artificiales.
@@ -647,6 +876,7 @@ export function createRun(game) {
       ctx.translate(sx, sy);
       drawScenery(ctx, view.W, view.H, base, camX, world, t);
       drawStation(ctx, track.length + 200 - camX, base, t);
+      if (station.x1 - camX > -50 && station.x0 - camX < view.W + 50) drawPlatform(ctx, station.x0 - camX, station.x1 - camX, base, PLATFORM_H);
       for (const it of items) {
         const ix = it.x - camX;
         if (ix < -400 || ix > view.W + 200) continue;
@@ -677,8 +907,11 @@ export function createRun(game) {
       }
       if (boss.state !== 'defeated' && boss.x - camX < view.W + 200) drawBoss(ctx, boss, boss.x - camX, base);
       const bounce = !airborne && speed > 20 ? Math.abs(Math.sin(t * 14)) * 4 : 0;
+      drawRiders(ctx, camX, base, bounce);
       drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots });
+      drawWalkers(ctx, camX, base);
       fx.draw(ctx, -camX, base);
+      drawBoardingHint(ctx, camX, base);
       ctx.restore();
 
       // Interfaz
@@ -695,10 +928,11 @@ export function createRun(game) {
       if (party) {
         for (const b of party.balloons) if (!b.popped && !b.gone) drawBalloon(ctx, b.x + b.sx, b.y, b.r, b.color, t + b.phase);
       }
-      drawProgress(ctx, view.W / 2, 50, view.W * 0.36, Math.min(1, x / track.length), train.colors.main);
+      drawProgress(ctx, view.W / 2, 50, view.W * 0.36, Math.min(1, x / track.length), train.colors.main, station.stopX / track.length);
       drawCoinCounter(ctx, counterX(), 24, total);
-      if (!arrived) {
+      if (!arrived && station.state !== 'boarding') {
         goBtn.pressed = goIds.size > 0 || keyGo;
+        goBtn.pulse = station.state === 'done' && x < station.stopX + 80;
         jumpBtn.pressed = jumpIds.size > 0;
         hornBtn.pressed = hornIds.size > 0;
         hornBtn.pulse = animalAhead();
@@ -720,6 +954,16 @@ export function createRun(game) {
         }
         return;
       }
+      if (station.state === 'boarding') {
+        // Coger a un viajero del andén.
+        const pas = grabPassenger(board, p.x + cam(), p.y - (groundY() + camY));
+        if (pas) {
+          station.held = { pas, id: p.id };
+          station.idle = 0;
+          game.sound(SPECIES[pas.species].sound);
+        }
+        return;
+      }
       if (hitButton(goBtn, p)) {
         goIds.add(p.id);
       } else if (hitButton(jumpBtn, p)) {
@@ -730,7 +974,19 @@ export function createRun(game) {
         honk();
       }
     },
+    move(p) {
+      const h = station && station.held;
+      if (!h || h.id !== p.id) return;
+      h.pas.x = p.x + cam();
+      h.pas.y = p.y - (groundY() + camY);
+    },
     up(p) {
+      const h = station && station.held;
+      if (h && h.id === p.id) {
+        station.held = null;
+        if (dropPassenger(board, h.pas, p.x + cam(), p.y - (groundY() + camY), wagonRects())) boardPassenger(h.pas);
+        else game.sound('boing');
+      }
       goIds.delete(p.id);
       jumpIds.delete(p.id);
       hornIds.delete(p.id);

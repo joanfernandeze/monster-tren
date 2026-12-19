@@ -675,8 +675,44 @@ export function drawStation(ctx, cx, base, t = 0) {
   ctx.fill();
 }
 
+// Andén de la estación de viajeros (mitad de vía), con su cartel de la huella.
+export function drawPlatform(ctx, x0, x1, base, h = 30) {
+  fillRoundRect(ctx, x0, base - h, x1 - x0, h + 6, 6, '#bcaaa4');
+  ctx.fillStyle = '#fdd835';
+  ctx.fillRect(x0 + 6, base - h, x1 - x0 - 12, 7);
+  ctx.fillStyle = '#8d6e63';
+  for (let x = x0 + 40; x < x1 - 20; x += 60) ctx.fillRect(x, base - h + 13, 3, h - 13);
+  const sx = x1 - 30;
+  const cy = base - h - 200;
+  ctx.fillStyle = '#5d4037';
+  ctx.fillRect(sx - 5, cy, 10, 200);
+  circle(ctx, sx, cy, 44, '#1e88e5');
+  circle(ctx, sx, cy, 36, '#ffffff');
+  circle(ctx, sx, cy + 8, 12, '#1e88e5');
+  for (const [dx, dy] of [[-15, -8], [-6, -17], [6, -17], [15, -8]]) circle(ctx, sx + dx, cy + dy, 5.5, '#1e88e5');
+}
+
+// Mano que enseña qué hacer (pistas): la punta del dedo en (x, y).
+export function drawHand(ctx, x, y, s = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.rotate(-0.35);
+  ctx.fillStyle = '#ffe0b2';
+  ctx.strokeStyle = '#5d4037';
+  ctx.lineWidth = 5;
+  roundRectPath(ctx, -11, 0, 22, 62, 11);
+  ctx.fill();
+  ctx.stroke();
+  roundRectPath(ctx, -26, 44, 60, 64, 22);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 // Barra de progreso de la vía: un punto del color del tren avanza hacia la estación.
-export function drawProgress(ctx, cx, y, w, frac, color) {
+// mid: dónde está la estación de viajeros (0..1), si la hay.
+export function drawProgress(ctx, cx, y, w, frac, color, mid = null) {
   const x0 = cx - w / 2;
   fillRoundRect(ctx, x0, y - 9, w, 18, 9, 'rgba(255, 255, 255, 0.6)');
   fillRoundRect(ctx, x0, y - 9, Math.max(18, w * frac), 18, 9, '#ffffff');
@@ -691,6 +727,10 @@ export function drawProgress(ctx, cx, y, w, frac, color) {
   ctx.fill();
   fillRoundRect(ctx, -20, -8, 40, 30, 4, '#ffe082');
   ctx.restore();
+  if (mid !== null) {
+    circle(ctx, x0 + w * mid, y, 14, '#1e88e5');
+    circle(ctx, x0 + w * mid, y, 7, '#ffffff');
+  }
   circle(ctx, x0 + w * frac, y, 18, color);
   circle(ctx, x0 + w * frac, y, 8, '#ffffff');
 }
