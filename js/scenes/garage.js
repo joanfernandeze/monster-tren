@@ -119,6 +119,7 @@ export function createGarage(game) {
 
   return {
     enter() {
+      game.music('menu');
       t = 0;
       pressedCard = null;
       shake = { id: null, t: 0 };

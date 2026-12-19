@@ -205,6 +205,7 @@ export function createWash(game) {
 
   return {
     enter({ trainId, coins: c = 0, spots: sp = [] } = {}) {
+      game.music('mini');
       train = getTrain(trainId);
       bb = trainBounds(train);
       coins = c;

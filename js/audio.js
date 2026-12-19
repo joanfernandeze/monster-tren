@@ -19,9 +19,19 @@ export function unlockAudio() {
       silent.start(0);
     }
     if (ac.state === 'suspended') ac.resume();
+    syncMusic();
   } catch {
     ac = null;
   }
+}
+
+// Con el juego en segundo plano, silencio (y la música no se amontona al volver).
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    if (document.hidden) ac.suspend();
+    else ac.resume();
+  });
 }
 
 // Un tono. Opciones: type, vol, to (desliza la frecuencia), delay,
@@ -175,6 +185,173 @@ const SOUNDS = {
   },
   hop: () => [0, 0.16].forEach((d) => tone(420, 0.12, { type: 'sine', to: 980, vol: 0.2, delay: d })),
 };
+
+// ---------- Música ----------
+// Canciones propias y sencillas: melodía, bajo y batería, sintetizadas (sin archivos).
+// Pistas: una nota por corchea ('C5', 'A#4'); '-' alarga la anterior; '.' silencio; '|' solo separa
+// compases. Batería: k bombo, s caja, h platillo, '.' nada (se repite en bucle).
+export const SONGS = {
+  menu: {
+    bpm: 104, wave: 'triangle',
+    melody: 'E5 - G5 - A5 - G5 E5 | D5 - E5 - C5 - - - | E5 - G5 - C6 - A5 G5 | A5 - G5 E5 D5 - - -',
+    bass: 'C3 - - - A2 - - - | F2 - - - G2 - - - | C3 - - - A2 - - - | F2 - - - G2 - - -',
+    drums: 'k.h.s.h.',
+  },
+  run: {
+    bpm: 150, wave: 'square',
+    melody: 'C5 E5 G5 E5 A5 G5 E5 . | D5 E5 G5 A5 G5 - E5 . | C5 E5 G5 C6 A5 G5 E5 D5 | C5 - D5 E5 C5 - - . '
+      + '| A4 C5 D5 E5 G5 - E5 . | A4 C5 D5 E5 D5 - C5 . | F5 E5 D5 C5 D5 - G4 . | C5 - E5 - C5 - - .',
+    bass: 'C3 . C3 . G2 . G2 . | A2 . A2 . G2 . G2 . | F2 . F2 . C3 . C3 . | G2 . G2 . C3 . C3 . '
+      + '| A2 . A2 . E2 . E2 . | F2 . F2 . C3 . C3 . | F2 . F2 . G2 . G2 . | C3 . G2 . C3 . . .',
+    drums: 'khshkhsh',
+  },
+  mini: {
+    bpm: 124, wave: 'square',
+    melody: 'G4 C5 E5 C5 G4 C5 E5 . | A4 D5 F5 D5 A4 D5 F5 . | G4 C5 E5 G5 F5 E5 D5 C5 | D5 - G4 - C5 - - .',
+    bass: 'C3 . . . C3 . . . | D3 . . . D3 . . . | C3 . . . A2 . . . | G2 . . . C3 . . .',
+    drums: 'k.h.s.h.',
+  },
+};
+
+const NOTE = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+
+export function parseTrack(text) {
+  return text.replace(/\|/g, ' ').trim().split(/\s+/);
+}
+
+export function noteFreq(name, transpose = 0) {
+  const m = /^([A-G]#?)(\d)$/.exec(name);
+  if (!m) return null;
+  const midi = (Number(m[2]) + 1) * 12 + NOTE[m[1]] + transpose;
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
+let musicGain = null;
+let musicOn = true;
+let wanted = null; // { name, transpose, wave }
+let playing = null;
+let tracks = null;
+let timer = null;
+let step = 0;
+let nextTime = 0;
+
+// Qué canción debe sonar (null: ninguna). opts: transpose (semitonos), wave (timbre de la melodía).
+export function setMusic(name, opts = {}) {
+  wanted = name && SONGS[name] ? { name, transpose: opts.transpose || 0, wave: opts.wave || SONGS[name].wave } : null;
+  syncMusic();
+}
+
+export function setMusicEnabled(on) {
+  musicOn = !!on;
+  syncMusic();
+}
+
+function syncMusic() {
+  if (!ac || !master) return; // arranca con el primer toque (unlockAudio)
+  const key = musicOn && wanted ? `${wanted.name}:${wanted.transpose}:${wanted.wave}` : null;
+  if (key === playing) return;
+  playing = key;
+  if (!musicGain) {
+    musicGain = ac.createGain();
+    musicGain.gain.value = 0.55;
+    musicGain.connect(master);
+  }
+  if (key) {
+    const song = SONGS[wanted.name];
+    tracks = { melody: parseTrack(song.melody), bass: parseTrack(song.bass), drums: song.drums };
+    step = 0;
+    nextTime = ac.currentTime + 0.12;
+    if (!timer) timer = setInterval(tickMusic, 40);
+  } else if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+}
+
+function mnote(freq, t0, dur, type, vol) {
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g);
+  g.connect(musicGain);
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
+}
+
+function mnoise(t0, dur, freq, type, vol) {
+  if (!noiseBuf) {
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = ac.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = ac.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f);
+  f.connect(g);
+  g.connect(musicGain);
+  src.start(t0);
+  src.stop(t0 + dur + 0.02);
+}
+
+function mkick(t0) {
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(150, t0);
+  o.frequency.exponentialRampToValueAtTime(45, t0 + 0.12);
+  g.gain.setValueAtTime(0.45, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+  o.connect(g);
+  g.connect(musicGain);
+  o.start(t0);
+  o.stop(t0 + 0.18);
+}
+
+// Duración (en corcheas) de la nota que empieza en i: ella más los '-' que la siguen.
+function length(track, i) {
+  let n = 1;
+  while (track[(i + n) % track.length] === '-' && n < track.length) n++;
+  return n;
+}
+
+function playStep(t0, stepDur) {
+  const { melody, bass, drums } = tracks;
+  const mi = step % melody.length;
+  const mf = noteFreq(melody[mi], wanted.transpose);
+  if (mf) mnote(mf, t0, length(melody, mi) * stepDur * 0.9, wanted.wave, wanted.wave === 'square' ? 0.07 : 0.12);
+  const bi = step % bass.length;
+  const bf = noteFreq(bass[bi], wanted.transpose);
+  if (bf) mnote(bf, t0, length(bass, bi) * stepDur * 0.85, 'triangle', 0.2);
+  const d = drums[step % drums.length];
+  if (d === 'k') mkick(t0);
+  else if (d === 's') mnoise(t0, 0.12, 1800, 'bandpass', 0.2);
+  else if (d === 'h') mnoise(t0, 0.04, 7000, 'highpass', 0.07);
+}
+
+function tickMusic() {
+  if (!ac || !playing || ac.state !== 'running') return;
+  const stepDur = 60 / SONGS[wanted.name].bpm / 2;
+  if (nextTime < ac.currentTime - 0.2) nextTime = ac.currentTime + 0.05; // se había quedado atrás
+  try {
+    while (nextTime < ac.currentTime + 0.25) {
+      playStep(nextTime, stepDur);
+      step += 1;
+      nextTime += stepDur;
+    }
+  } catch {
+    // Si el audio falla, el juego sigue en silencio.
+  }
+}
 
 export function playSound(name) {
   if (!ac || !master) return;

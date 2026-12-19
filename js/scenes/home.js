@@ -1,4 +1,4 @@
-// Pantalla de inicio: el tren elegido en grande, botón de jugar y botón del garaje.
+// Pantalla de inicio: el tren elegido en grande, botón de jugar, botón del garaje y botón de la música.
 import { drawScenery, drawButton, hitButton, drawCoinCounter } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { getTrain, trainBounds } from '../trains.js';
@@ -7,6 +7,7 @@ export function createHome(game) {
   const { view } = game;
   const play = { x: 0, y: 0, r: 110, color: '#43a047', icon: 'play', pulse: true, pressed: false };
   const garage = { x: 0, y: 0, r: 72, color: '#8e24aa', icon: 'garage', pressed: false };
+  const musicBtn = { x: 0, y: 0, r: 54, color: '#00897b', icon: 'music', pressed: false };
   let t = 0;
 
   function layout() {
@@ -14,6 +15,8 @@ export function createHome(game) {
     play.y = view.H * 0.5;
     garage.x = view.safe.left + 100;
     garage.y = 100;
+    musicBtn.x = garage.x + 160;
+    musicBtn.y = 100;
   }
 
   function startGame() {
@@ -23,6 +26,7 @@ export function createHome(game) {
 
   return {
     enter() {
+      game.music('menu');
       t = 0;
       layout();
     },
@@ -42,11 +46,16 @@ export function createHome(game) {
       drawTrain(ctx, train, cx, groundY, scale, { bounce: Math.abs(Math.sin(t * 3)) * 8, wheelRot: t * 2, custom: game.store.state.custom[train.id] });
       drawButton(ctx, play, t);
       drawButton(ctx, garage, t);
+      const on = game.store.state.music;
+      musicBtn.icon = on ? 'music' : 'musicoff';
+      musicBtn.color = on ? '#00897b' : '#90a4ae';
+      drawButton(ctx, musicBtn, t);
       drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins);
     },
     down(p) {
       if (hitButton(play, p)) play.pressed = true;
       else if (hitButton(garage, p)) garage.pressed = true;
+      else if (hitButton(musicBtn, p)) musicBtn.pressed = true;
     },
     up(p) {
       if (play.pressed && hitButton(play, p)) startGame();
@@ -54,8 +63,16 @@ export function createHome(game) {
         game.sound('click');
         game.go('garage');
       }
+      if (musicBtn.pressed && hitButton(musicBtn, p)) {
+        // Encender o apagar la música (se recuerda).
+        const on = !game.store.state.music;
+        game.store.setMusic(on);
+        game.setMusicEnabled(on);
+        game.sound('click');
+      }
       play.pressed = false;
       garage.pressed = false;
+      musicBtn.pressed = false;
     },
     key(code, isDown) {
       if (isDown && (code === 'Enter' || code === 'Space')) startGame();

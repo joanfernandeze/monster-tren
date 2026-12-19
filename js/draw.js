@@ -643,6 +643,32 @@ export function drawIcon(ctx, icon, r) {
     ctx.fill();
     circle(ctx, 0, r * 0.18, r * 0.3, '#212121');
     circle(ctx, 0, r * 0.18, r * 0.13, '#ffd54f');
+  } else if (icon === 'music' || icon === 'musicoff') {
+    // Dos corcheas unidas; tachadas si la música está apagada.
+    const nx = [-r * 0.3, r * 0.3];
+    const ny = [r * 0.3, r * 0.18];
+    nx.forEach((x0, i) => {
+      ctx.beginPath();
+      ctx.ellipse(x0 - r * 0.1, ny[i], r * 0.18, r * 0.14, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(x0 + r * 0.03, -r * 0.4 + (i ? -r * 0.06 : 0), r * 0.08, ny[i] + r * 0.4);
+    });
+    ctx.beginPath();
+    ctx.moveTo(nx[0] + r * 0.03, -r * 0.42);
+    ctx.lineTo(nx[1] + r * 0.11, -r * 0.54);
+    ctx.lineTo(nx[1] + r * 0.11, -r * 0.38);
+    ctx.lineTo(nx[0] + r * 0.03, -r * 0.26);
+    ctx.closePath();
+    ctx.fill();
+    if (icon === 'musicoff') {
+      ctx.strokeStyle = '#d32f2f';
+      ctx.lineWidth = r * 0.14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.55, -r * 0.55);
+      ctx.lineTo(r * 0.55, r * 0.55);
+      ctx.stroke();
+    }
   } else if (icon === 'horn') {
     // Bocina: boquilla, tubo y campana, con ondas de sonido.
     ctx.moveTo(-r * 0.55, -r * 0.12);

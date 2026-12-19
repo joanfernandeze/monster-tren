@@ -766,6 +766,7 @@ export function createRun(game) {
       track = generateTrack(rng);
       world = worldAt(game.store.nextWorld());
       gravity = RUN.gravity * world.gravity; // en el espacio y bajo el mar se salta más alto
+      game.music('run', world.tune);
       boss = createBoss(track.bossX);
       setupStation();
       laughAt = -9;

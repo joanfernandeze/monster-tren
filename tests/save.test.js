@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   defaultState, sanitize, loadState, saveState, addCoins, canBuy, buy, select, createStore, advanceWorld,
+  setMusic, addGift, equip,
 } from '../js/save.js';
 
 const IDS = ['vapor', 'bala', 'mercancias', 'bomberos', 'monstruo'];
@@ -17,7 +18,7 @@ function fakeStorage(initial = {}) {
 }
 
 test('estado inicial: 0 monedas y solo el tren de vapor', () => {
-  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0, custom: {} });
+  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null });
 });
 
 test('sin almacenamiento se usa el estado inicial', () => {
@@ -39,7 +40,7 @@ test('un almacenamiento que lanza errores no rompe nada', () => {
 
 test('sanitize limpia valores raros', () => {
   const s = sanitize({ coins: -5, unlocked: ['bala', 'inventado', 'bala'], selected: 'inventado' }, IDS);
-  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0, custom: {} });
+  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null });
 });
 
 test('addCoins suma monedas enteras', () => {
@@ -54,7 +55,7 @@ test('no se puede comprar sin monedas suficientes', () => {
 
 test('comprar descuenta monedas, desbloquea y selecciona', () => {
   const s = buy({ ...defaultState(), coins: 45 }, bala);
-  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {} });
+  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null });
 });
 
 test('no se compra dos veces el mismo tren', () => {
@@ -76,7 +77,7 @@ test('la tienda guarda y recupera el progreso', () => {
   assert.equal(store.buy(bala), true);
   assert.equal(store.buy(bala), false);
   const again = createStore(storage, IDS);
-  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {} });
+  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null });
 });
 
 test('el mundo avanza en cada partida y se guarda', () => {
@@ -107,4 +108,36 @@ test('los colores y pegatinas de cada tren se guardan y se validan al cargar', a
   assert.equal(again.state.custom.bala.stickers.length, 1);
   const s = sanitize({ custom: { vapor: { colors: { cuerpo: 'morado' } }, inventado: { colors: {} } } }, IDS, TRAINS);
   assert.deepEqual(s.custom, { vapor: { colors: {}, stickers: [] } });
+});
+
+test('la música se puede apagar y se recuerda', () => {
+  assert.equal(setMusic(defaultState(), false).music, false);
+  assert.equal(sanitize({ music: false }, IDS).music, false);
+  assert.equal(sanitize({}, IDS).music, true);
+  const storage = fakeStorage();
+  createStore(storage, IDS).setMusic(false);
+  assert.equal(createStore(storage, IDS).state.music, false);
+});
+
+test('los regalos del cofre se guardan, sin repetir, y gorros y bocinas se ponen solos', () => {
+  let s = addGift(defaultState(), 'corona');
+  assert.deepEqual(s.gifts, ['corona']);
+  assert.equal(s.hat, 'corona');
+  s = addGift(s, 'pato');
+  assert.equal(s.horn, 'pato');
+  s = addGift(s, 'helado');
+  assert.equal(s.hat, 'corona');
+  assert.equal(addGift(s, 'corona'), s);
+  assert.equal(addGift(s, 'inventado'), s);
+  assert.equal(equip(s, 'hat', null).hat, null);
+  assert.equal(equip(s, 'hat', 'pirata').hat, 'corona'); // no lo tiene
+  assert.equal(equip(s, 'hat', 'pato').hat, 'corona'); // no es un gorro
+});
+
+test('sanitize limpia los regalos', () => {
+  const s = sanitize({ gifts: ['corona', 'nada', 'corona', 'pato'], hat: 'pato', horn: 'pato' }, IDS);
+  assert.deepEqual(s.gifts, ['corona', 'pato']);
+  assert.equal(s.hat, null);
+  assert.equal(s.horn, 'pato');
+  assert.equal(sanitize({ gifts: 'x', hat: 'corona' }, IDS).hat, null);
 });

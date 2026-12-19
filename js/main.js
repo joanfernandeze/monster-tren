@@ -3,7 +3,7 @@ import { H } from './config.js';
 import { createStore } from './save.js';
 import { TRAIN_IDS, TRAINS } from './trains.js';
 import { attachInput } from './input.js';
-import { unlockAudio, playSound } from './audio.js';
+import { unlockAudio, playSound, setMusic, setMusicEnabled } from './audio.js';
 import { drawRotateHint } from './draw.js';
 import { createScenes } from './scenes/index.js';
 
@@ -29,6 +29,8 @@ const game = {
   view,
   store: createStore(safeStorage(), TRAIN_IDS, TRAINS),
   sound: playSound,
+  music: setMusic, // qué canción suena en cada pantalla (empieza con el primer toque)
+  setMusicEnabled,
   go(name, params = {}) {
     if (!scenes[name]) console.warn(`La pantalla "${name}" todavía no existe; vuelvo al inicio.`);
     const next = scenes[name] || scenes.home;
@@ -98,6 +100,7 @@ function frame(now) {
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 resize();
+setMusicEnabled(game.store.state.music);
 scenes = createScenes(game);
 game.go('home');
 // Solo al probar en el ordenador: permite saltar a cualquier pantalla desde la consola.

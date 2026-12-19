@@ -16,6 +16,7 @@ export function createReward(game) {
 
   return {
     enter({ coins = 0 } = {}) {
+      game.music('mini');
       earned = coins;
       shown = game.store.state.coins;
       game.store.addCoins(earned); // se guarda ya

@@ -23,6 +23,7 @@ const FILES = [
   'js/boss.js',
   'js/worlds.js',
   'js/passengers.js',
+  'js/gifts.js',
   'js/custom.js',
   'js/scenes/paint.js',
   'js/audio.js',

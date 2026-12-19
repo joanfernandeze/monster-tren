@@ -101,6 +101,7 @@ export function createBuild(game) {
 
   return {
     enter({ trainId } = {}) {
+      game.music('menu');
       setup(trainId);
     },
     // Para las pruebas en el ordenador (ver main.js).

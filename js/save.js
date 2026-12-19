@@ -1,12 +1,14 @@
 // Progreso guardado en el propio dispositivo (localStorage).
 // Las funciones puras devuelven un estado nuevo; createStore las envuelve y guarda.
 import { sanitizeCustom } from './custom.js';
+import { GIFT_IDS, giftKind } from './gifts.js';
 
 const KEY = 'monstertren.v1';
 const FIRST_TRAIN = 'vapor';
 
 export function defaultState() {
-  return { coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN, world: 0, custom: {} };
+  // music: música encendida; gifts: regalos del cofre; hat/horn: el gorro y la bocina que lleva.
+  return { coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN, world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null };
 }
 
 // trains: la lista de trenes, para validar los colores y pegatinas de cada uno.
@@ -22,7 +24,11 @@ export function sanitize(raw, knownIds, trains = []) {
   for (const train of trains) {
     if (knownIds.includes(train.id) && rawCustom[train.id]) custom[train.id] = sanitizeCustom(rawCustom[train.id], train);
   }
-  return { coins, unlocked, selected, world, custom };
+  const music = raw.music !== false;
+  const gifts = [...new Set(Array.isArray(raw.gifts) ? raw.gifts.filter((id) => GIFT_IDS.includes(id)) : [])];
+  const hat = gifts.includes(raw.hat) && giftKind(raw.hat) === 'hat' ? raw.hat : null;
+  const horn = gifts.includes(raw.horn) && giftKind(raw.horn) === 'horn' ? raw.horn : null;
+  return { coins, unlocked, selected, world, custom, music, gifts, hat, horn };
 }
 
 export function loadState(storage, knownIds, trains = []) {
@@ -65,6 +71,26 @@ export function customize(state, trainId, custom) {
   return { ...state, custom: { ...state.custom, [trainId]: custom } };
 }
 
+export function setMusic(state, on) {
+  return { ...state, music: !!on };
+}
+
+// Un regalo nuevo del cofre. Los gorros y las bocinas se ponen enseguida.
+export function addGift(state, id) {
+  if (!GIFT_IDS.includes(id) || state.gifts.includes(id)) return state;
+  const next = { ...state, gifts: [...state.gifts, id] };
+  const kind = giftKind(id);
+  if (kind === 'hat') next.hat = id;
+  if (kind === 'horn') next.horn = id;
+  return next;
+}
+
+// Elegir gorro o bocina de los que ya tiene (null: sin gorro / bocina de siempre).
+export function equip(state, kind, id) {
+  if (id !== null && (!state.gifts.includes(id) || giftKind(id) !== kind)) return state;
+  return kind === 'hat' ? { ...state, hat: id } : kind === 'horn' ? { ...state, horn: id } : state;
+}
+
 export function select(state, id) {
   return state.unlocked.includes(id) ? { ...state, selected: id } : state;
 }
@@ -87,6 +113,9 @@ export function createStore(storage, knownIds, trains = []) {
     },
     select: (id) => commit(select(state, id)),
     customize: (trainId, custom) => commit(customize(state, trainId, custom)),
+    setMusic: (on) => commit(setMusic(state, on)),
+    addGift: (id) => commit(addGift(state, id)),
+    equip: (kind, id) => commit(equip(state, kind, id)),
     // Devuelve el mundo que toca ahora y deja guardado el siguiente.
     nextWorld: () => {
       const w = state.world;

@@ -143,6 +143,7 @@ export function createPaint(game) {
 
   return {
     enter({ trainId, coins: c = 0 } = {}) {
+      game.music('menu');
       train = getTrain(trainId);
       bb = trainBounds(train);
       custom = game.store.state.custom[train.id] || emptyCustom();

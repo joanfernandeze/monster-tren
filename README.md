@@ -15,6 +15,8 @@ Cada partida tiene estas fases:
 
 Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión de bomberos con escalera, uno de la basura, una excavadora y tres de superhéroes inventados (araña, gigante verde y rayo, con poderes en la vía).
 
+Tiene música propia (una canción para los menús, otra para la vía, que cambia en cada mundo, y otra para los minijuegos), que se puede apagar con el botón de la nota en la pantalla de inicio.
+
 Está hecho con HTML, JavaScript y Canvas, sin librerías ni compilación.
 
 ## Jugar en el ordenador
