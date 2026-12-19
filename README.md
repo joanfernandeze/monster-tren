@@ -2,6 +2,12 @@
 
 Juego web para niños pequeños: trenes con ruedas gigantes. Se juega en Safari del iPhone o del iPad, en horizontal, sin anuncios.
 
+Al pulsar jugar se abre el **mapa de vías**: 24 vías en los 8 mundos (3 por mundo), cada una un poco más difícil. Al terminar una se abre la siguiente.
+
+- Cada vía da hasta 3 estrellas: llegar a la estación, cumplir la misión y encontrar el **huevo dorado** escondido (en el aire o en uno de los caminos del desvío).
+- Con todas las estrellas de un mundo se gana su copa de oro.
+- La vía del medio de cada mundo es una **carrera** contra otro tren, que va por una vía al fondo; si se llega antes a la meta, 15 monedas.
+
 Cada partida tiene estas fases:
 
 1. **Montar el tren:** arrastrar las piezas a la silueta (6, 8, 10 o 12 piezas).
@@ -9,8 +15,10 @@ Cada partida tiene estas fases:
 3. **La vía:** el tren avanza solo; hay que saltar y tocar la bocina.
    - Hay que romper cajas, barriles y vallas (dos golpes), saltar animales, aplastar coches y recoger monedas.
    - A mitad de vía, se suben viajeros al vagón.
-   - Al final espera el jefe, y en la estación hay fiesta de globos.
-   - Cada partida sale un mundo al azar, cada uno con su vía: campo, desierto, nieve, selva, bajo el mar, el espacio, el bosque y el mundo de caramelo.
+   - Cada mundo tiene su vía: campo, bosque, desierto, selva, bajo el mar, nieve, caramelo y el espacio.
+   - Al final espera el **jefe del mundo**, cada uno con su truco: un camión monstruo, un oso que se tapa los ojos hasta oír la bocina, un cactus que saca los pinchos, un gorila que tira cocos, un cangrejo que anda de lado, un muñeco de nieve que tira bolas, una gominola que bota y un platillo volante. En la estación hay fiesta de globos.
+   - **Obstáculos** que van apareciendo en el mapa: trampolín (saltando justo al rebotar se sube más), paso a nivel y puente levadizo (se abren con la bocina) y un cañón que dispara el tren por el aire.
+   - **Superpoder:** cogiendo 3 estrellas se carga el botón del superpoder, distinto en cada tren (chorro de vapor, volar con globos o con cohete, imán de monedas, sirena que aparta todo...).
    - Al empezar, una **misión** que se dice en voz alta (romper cajas, saltar animales, aplastar coches, tocar la bocina...): si se cumple, 10 monedas más.
    - Dos **sorpresas** al azar: lluvia de monedas, un dinosaurio gigante que persigue al tren o un rato de noche con los faros encendidos.
    - Un **desvío**: el niño elige ir por el puente (sobre un río con peces y arcos de monedas) o por la cueva (oscura, con gemas que brillan).
@@ -20,6 +28,8 @@ Cada partida tiene estas fases:
    - **Carga el vagón:** una tolva suelta cosas desde arriba y hay que cazarlas con el vagón (las estrellas valen más).
    - **Cambio de ruedas:** un gato levanta el tren, las ruedas pinchadas se van rodando y hay que poner las nuevas.
 6. **Cofre sorpresa:** se toca tres veces y trae un regalo nuevo: un gorro para el tren (fiesta, corona, vaquero, pirata, mago o bombero), una bocina (pato, trompeta, barco o payaso) o una pegatina (arcoíris, helado, pez o cohete). Los gorros y bocinas se cambian en el taller.
+
+El **álbum de cromos** (botón del libro en la pantalla de inicio) tiene 25 cromos que se ganan jugando: aplastar 50 coches, ganar a cada jefe, visitar los 8 mundos, encontrar huevos dorados, ganar carreras, conseguir todos los gorros... Tocando un cromo se dice qué hay que hacer y cuánto falta; al ganar uno nuevo, hay fiesta.
 
 Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión de bomberos con escalera, uno de la basura, una excavadora y tres de superhéroes inventados (araña, gigante verde y rayo, con poderes en la vía).
 
