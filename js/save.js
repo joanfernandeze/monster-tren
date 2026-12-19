@@ -1,26 +1,34 @@
 // Progreso guardado en el propio dispositivo (localStorage).
 // Las funciones puras devuelven un estado nuevo; createStore las envuelve y guarda.
+import { sanitizeCustom } from './custom.js';
+
 const KEY = 'monstertren.v1';
 const FIRST_TRAIN = 'vapor';
 
 export function defaultState() {
-  return { coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN, world: 0 };
+  return { coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN, world: 0, custom: {} };
 }
 
-export function sanitize(raw, knownIds) {
+// trains: la lista de trenes, para validar los colores y pegatinas de cada uno.
+export function sanitize(raw, knownIds, trains = []) {
   if (!raw || typeof raw !== 'object') return defaultState();
   const coins = Number.isInteger(raw.coins) && raw.coins >= 0 ? raw.coins : 0;
   const list = Array.isArray(raw.unlocked) ? raw.unlocked : [];
   const unlocked = [...new Set([FIRST_TRAIN, ...list.filter((id) => knownIds.includes(id))])];
   const selected = unlocked.includes(raw.selected) ? raw.selected : FIRST_TRAIN;
   const world = Number.isInteger(raw.world) && raw.world >= 0 ? raw.world : 0;
-  return { coins, unlocked, selected, world };
+  const custom = {};
+  const rawCustom = raw.custom && typeof raw.custom === 'object' ? raw.custom : {};
+  for (const train of trains) {
+    if (knownIds.includes(train.id) && rawCustom[train.id]) custom[train.id] = sanitizeCustom(rawCustom[train.id], train);
+  }
+  return { coins, unlocked, selected, world, custom };
 }
 
-export function loadState(storage, knownIds) {
+export function loadState(storage, knownIds, trains = []) {
   try {
     const text = storage ? storage.getItem(KEY) : null;
-    return text ? sanitize(JSON.parse(text), knownIds) : defaultState();
+    return text ? sanitize(JSON.parse(text), knownIds, trains) : defaultState();
   } catch {
     return defaultState();
   }
@@ -52,12 +60,17 @@ export function advanceWorld(state) {
   return { ...state, world: state.world + 1 };
 }
 
+// Colores y pegatinas de un tren (ya validados en el taller).
+export function customize(state, trainId, custom) {
+  return { ...state, custom: { ...state.custom, [trainId]: custom } };
+}
+
 export function select(state, id) {
   return state.unlocked.includes(id) ? { ...state, selected: id } : state;
 }
 
-export function createStore(storage, knownIds) {
-  let state = loadState(storage, knownIds);
+export function createStore(storage, knownIds, trains = []) {
+  let state = loadState(storage, knownIds, trains);
   const commit = (next) => {
     state = next;
     saveState(storage, state);
@@ -73,6 +86,7 @@ export function createStore(storage, knownIds) {
       return commit(buy(state, train)) !== before;
     },
     select: (id) => commit(select(state, id)),
+    customize: (trainId, custom) => commit(customize(state, trainId, custom)),
     // Devuelve el mundo que toca ahora y deja guardado el siguiente.
     nextWorld: () => {
       const w = state.world;

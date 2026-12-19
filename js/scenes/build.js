@@ -21,6 +21,10 @@ export function createBuild(game) {
   let doneT = 0;
   let fx = createFx();
 
+  // Colores del taller: las piezas sueltas ya salen pintadas.
+  const customOf = () => game.store.state.custom[train.id];
+  const paintOf = (piece) => customOf()?.colors[piece.id];
+
   function setup(trainId) {
     train = getTrain(trainId);
     const b = trainBounds(train);
@@ -119,7 +123,7 @@ export function createBuild(game) {
       }
       if (done) {
         doneT += dt;
-        if (doneT > 2) game.go('run', { trainId: train.id, coins: ECONOMY.buildBonus });
+        if (doneT > 2) game.go('paint', { trainId: train.id, coins: ECONOMY.buildBonus });
         return;
       }
       if (hint) {
@@ -142,7 +146,7 @@ export function createBuild(game) {
     draw(ctx) {
       drawScenery(ctx, view.W, view.H, origin.y, 0);
       if (done) {
-        drawTrain(ctx, train, origin.x, origin.y, scale, { bounce: Math.abs(Math.sin(doneT * 8)) * 12, wheelRot: doneT * 3 });
+        drawTrain(ctx, train, origin.x, origin.y, scale, { bounce: Math.abs(Math.sin(doneT * 8)) * 12, wheelRot: doneT * 3, custom: customOf() });
       } else {
         for (const s of slots) {
           if (s.filled) continue;
@@ -150,12 +154,12 @@ export function createBuild(game) {
           drawSlot(ctx, train, s.piece, s.x, s.y, scale, glow);
         }
         for (const s of slots) {
-          if (s.filled) drawPiece(ctx, train, s.by.piece, s.by.x, s.by.y, s.by.s);
+          if (s.filled) drawPiece(ctx, train, s.by.piece, s.by.x, s.by.y, s.by.s, { paint: paintOf(s.by.piece) });
         }
         for (const pc of pieces) {
           if (pc.placed) continue;
           const rot = hint && hint.pc === pc ? Math.sin(hint.t * 14) * 0.15 : 0;
-          drawPiece(ctx, train, pc.piece, pc.x, pc.y, pc.s, { rot });
+          drawPiece(ctx, train, pc.piece, pc.x, pc.y, pc.s, { rot, paint: paintOf(pc.piece) });
         }
       }
       fx.draw(ctx);

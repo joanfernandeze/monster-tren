@@ -1,6 +1,7 @@
 import { createHome } from './home.js';
 import { createGarage } from './garage.js';
 import { createBuild } from './build.js';
+import { createPaint } from './paint.js';
 import { createRun } from './run.js';
 import { createWash } from './wash.js';
 import { createReward } from './reward.js';
@@ -10,6 +11,7 @@ export function createScenes(game) {
     home: createHome(game),
     garage: createGarage(game),
     build: createBuild(game),
+    paint: createPaint(game),
     run: createRun(game),
     wash: createWash(game),
     reward: createReward(game),

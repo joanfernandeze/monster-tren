@@ -17,7 +17,7 @@ function fakeStorage(initial = {}) {
 }
 
 test('estado inicial: 0 monedas y solo el tren de vapor', () => {
-  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0 });
+  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0, custom: {} });
 });
 
 test('sin almacenamiento se usa el estado inicial', () => {
@@ -39,7 +39,7 @@ test('un almacenamiento que lanza errores no rompe nada', () => {
 
 test('sanitize limpia valores raros', () => {
   const s = sanitize({ coins: -5, unlocked: ['bala', 'inventado', 'bala'], selected: 'inventado' }, IDS);
-  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0 });
+  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0, custom: {} });
 });
 
 test('addCoins suma monedas enteras', () => {
@@ -54,7 +54,7 @@ test('no se puede comprar sin monedas suficientes', () => {
 
 test('comprar descuenta monedas, desbloquea y selecciona', () => {
   const s = buy({ ...defaultState(), coins: 45 }, bala);
-  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0 });
+  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {} });
 });
 
 test('no se compra dos veces el mismo tren', () => {
@@ -76,7 +76,7 @@ test('la tienda guarda y recupera el progreso', () => {
   assert.equal(store.buy(bala), true);
   assert.equal(store.buy(bala), false);
   const again = createStore(storage, IDS);
-  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0 });
+  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {} });
 });
 
 test('el mundo avanza en cada partida y se guarda', () => {
@@ -95,4 +95,16 @@ test('comprar o elegir tren no pierde el mundo', () => {
   const s = { ...defaultState(), coins: 45, world: 4 };
   assert.equal(buy(s, bala).world, 4);
   assert.equal(select(buy(s, bala), 'vapor').world, 4);
+});
+
+test('los colores y pegatinas de cada tren se guardan y se validan al cargar', async () => {
+  const { TRAINS } = await import('../js/trains.js');
+  const storage = fakeStorage();
+  const store = createStore(storage, IDS, TRAINS);
+  store.customize('bala', { colors: { cuerpo: '#1e88e5' }, stickers: [{ kind: 'star', piece: 'cuerpo', x: 0, y: 0 }] });
+  const again = createStore(storage, IDS, TRAINS);
+  assert.deepEqual(again.state.custom.bala.colors, { cuerpo: '#1e88e5' });
+  assert.equal(again.state.custom.bala.stickers.length, 1);
+  const s = sanitize({ custom: { vapor: { colors: { cuerpo: 'morado' } }, inventado: { colors: {} } } }, IDS, TRAINS);
+  assert.deepEqual(s.custom, { vapor: { colors: {}, stickers: [] } });
 });

@@ -1,0 +1,218 @@
+// Taller de pintura (entre montar y la vía): botes de pintura y pegatinas.
+// Se toca un bote y luego una pieza; las pegatinas se arrastran encima del tren.
+// El botón verde lleva a la vía, así que se puede saltar con un toque.
+import { getTrain, trainBounds } from '../trains.js';
+import { drawScenery, drawButton, hitButton, roundRectPath, fillRoundRect, circle } from '../draw.js';
+import { drawTrain, drawSticker } from '../drawTrain.js';
+import { createFx } from '../fx.js';
+import {
+  PAINTS, STICKERS, STICKER_SIZE, emptyCustom, paintPiece, addSticker, removeSticker, pieceAt, stickerAt, shade,
+} from '../custom.js';
+
+const ERASER = PAINTS.length; // el último bote es la goma
+const LIFT = 46; // la pegatina va un poco por encima del dedo, para verla
+
+export function createPaint(game) {
+  const { view } = game;
+  const goBtn = { x: 0, y: 0, r: 92, color: '#43a047', icon: 'right', pulse: true, pressed: false };
+  let train, bb, custom, coins, scale, origin, groundY;
+  let pots = [];
+  let tray = [];
+  let selected = 0;
+  let held = null;
+  let fx = createFx();
+  let t = 0;
+
+  function layout() {
+    const left = view.safe.left;
+    const right = view.W - view.safe.right;
+    groundY = view.H - view.safe.bottom - 150;
+    goBtn.x = right - 120;
+    goBtn.y = 130;
+
+    // Botes abajo, en fila.
+    const n = PAINTS.length + 1;
+    const step = Math.min(118, (right - left - 60) / n);
+    const potY = view.H - view.safe.bottom - 66;
+    pots = Array.from({ length: n }, (_, i) => ({
+      i, x: (left + right) / 2 + (i - (n - 1) / 2) * step, y: potY, r: Math.min(44, step * 0.42),
+    }));
+
+    // Pegatinas a la izquierda, en dos columnas.
+    tray = STICKERS.map((kind, i) => ({ kind, x: left + 72 + (i % 2) * 112, y: 130 + Math.floor(i / 2) * 120 }));
+
+    // El tren, tan grande como quepa: o al lado del botón verde, o por debajo de él.
+    const x0 = left + 250;
+    const fit = (x1, top) => ({ x1, top, s: Math.min((x1 - x0) / bb.w, (groundY - top) / bb.h) });
+    const a = fit(goBtn.x - goBtn.r - 30, 60);
+    const b = fit(right - 30, goBtn.y + goBtn.r + 30);
+    const area = a.s >= b.s ? a : b;
+    scale = area.s;
+    origin = { x: (x0 + area.x1) / 2 - ((bb.minX + bb.maxX) / 2) * scale, y: groundY };
+  }
+
+  const toDesign = (x, y) => ({ x: (x - origin.x) / scale, y: (y - origin.y) / scale });
+
+  function save(next) {
+    custom = next;
+    game.store.customize(train.id, custom);
+  }
+
+  // Pegatina ya puesta bajo el dedo (la de encima primero).
+  function stickerUnder(p) {
+    for (let i = custom.stickers.length - 1; i >= 0; i--) {
+      const st = custom.stickers[i];
+      const pc = train.pieces.find((q) => q.id === st.piece);
+      if (!pc) continue;
+      const sx = origin.x + (pc.x + st.x) * scale;
+      const sy = origin.y + (pc.y + st.y) * scale;
+      if (Math.hypot(p.x - sx, p.y - sy) <= Math.max(36, STICKER_SIZE * scale * 0.6)) return i;
+    }
+    return -1;
+  }
+
+  function paintAt(p) {
+    const d = toDesign(p.x, p.y);
+    const pc = pieceAt(train, d.x, d.y);
+    if (!pc) return;
+    if (selected === ERASER) {
+      if (!custom.colors[pc.id]) return;
+      save(paintPiece(custom, pc.id, null));
+      fx.burst(p.x, p.y, { count: 14, colors: ['#ffffff', '#f8bbd0'], speed: 260, gravity: 200, life: 0.6, size: 18, shape: 'star' });
+      game.sound('whoosh');
+      return;
+    }
+    const color = PAINTS[selected];
+    save(paintPiece(custom, pc.id, color));
+    fx.burst(p.x, p.y, { count: 18, colors: [color, shade(color, -0.25), shade(color, 0.3)], speed: 420, gravity: 900, life: 0.7, size: 20 });
+    game.sound('splash');
+  }
+
+  function dropHeld() {
+    const d = toDesign(held.x, held.y - LIFT);
+    const st = stickerAt(train, held.kind, d.x, d.y);
+    if (st) {
+      save(addSticker(custom, st));
+      fx.burst(held.x, held.y - LIFT, { count: 10, colors: ['#ffffff', '#fff59d'], speed: 240, gravity: 300, life: 0.6, size: 16, shape: 'star' });
+      game.sound('pop');
+    } else {
+      // Fuera del tren: la pegatina desaparece.
+      fx.burst(held.x, held.y - LIFT, { count: 10, colors: ['#eceff1', '#b0bec5'], speed: 200, gravity: -100, life: 0.6, size: 22 });
+      game.sound('whoosh');
+    }
+    held = null;
+  }
+
+  function goRun() {
+    game.sound('click');
+    game.go('run', { trainId: train.id, coins });
+  }
+
+  function drawPot(ctx, pot) {
+    const lift = pot.i === selected ? 16 + Math.sin(t * 6) * 3 : 0;
+    const r = pot.r;
+    const x = pot.x;
+    const y = pot.y - lift;
+    if (pot.i === selected) circle(ctx, x, pot.y + r * 0.2, r * 1.3, 'rgba(255, 255, 255, 0.55)');
+    if (pot.i === ERASER) {
+      // Goma: rosa con funda azul.
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.4);
+      fillRoundRect(ctx, -r * 1.05, -r * 0.5, r * 2.1, r, r * 0.25, '#f48fb1');
+      fillRoundRect(ctx, -r * 0.1, -r * 0.5, r * 1.15, r, r * 0.25, '#1e88e5');
+      ctx.restore();
+      return;
+    }
+    const color = PAINTS[pot.i];
+    // Bote de pintura con la pintura asomando y un chorrete.
+    fillRoundRect(ctx, x - r * 0.8, y - r * 0.55, r * 1.6, r * 1.3, r * 0.22, '#cfd8dc');
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(x, y - r * 0.55, r * 0.8, r * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    roundRectPath(ctx, x - r * 0.45, y - r * 0.6, r * 0.28, r * 0.75, r * 0.14);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = color === '#ffffff' ? '#90a4ae' : shade(color, -0.3);
+    ctx.beginPath();
+    ctx.ellipse(x, y - r * 0.55, r * 0.8, r * 0.3, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    fillRoundRect(ctx, x - r * 0.8, y + r * 0.1, r * 1.6, r * 0.26, 4, color);
+  }
+
+  return {
+    enter({ trainId, coins: c = 0 } = {}) {
+      train = getTrain(trainId);
+      bb = trainBounds(train);
+      custom = game.store.state.custom[train.id] || emptyCustom();
+      coins = c;
+      selected = 0;
+      held = null;
+      fx = createFx();
+      t = 0;
+      layout();
+    },
+    exit() {
+      held = null;
+    },
+    resize: layout,
+    // Para las pruebas en el ordenador (ver main.js).
+    debug: () => ({ custom, origin, scale, pots, tray, goBtn, selected }),
+    update(dt) {
+      t += dt;
+      fx.update(dt);
+    },
+    draw(ctx) {
+      drawScenery(ctx, view.W, view.H, groundY, 0);
+      fillRoundRect(ctx, tray[0].x - 62, tray[0].y - 62, 236, 360, 28, 'rgba(255, 255, 255, 0.55)');
+      for (const it of tray) drawSticker(ctx, it.kind, it.x, it.y, 84);
+      drawTrain(ctx, train, origin.x, origin.y, scale, { custom });
+      for (const pot of pots) drawPot(ctx, pot);
+      drawButton(ctx, goBtn, t);
+      fx.draw(ctx);
+      if (held) drawSticker(ctx, held.kind, held.x, held.y - LIFT, Math.max(60, STICKER_SIZE * scale) * 1.15);
+    },
+    down(p) {
+      if (held) return;
+      if (hitButton(goBtn, p)) {
+        goBtn.pressed = true;
+        return;
+      }
+      const pot = pots.find((q) => Math.hypot(p.x - q.x, p.y - q.y) <= q.r * 1.3);
+      if (pot) {
+        selected = pot.i;
+        game.sound('pop');
+        return;
+      }
+      const it = tray.find((q) => Math.hypot(p.x - q.x, p.y - q.y) <= 56);
+      if (it) {
+        held = { kind: it.kind, x: p.x, y: p.y, id: p.id };
+        game.sound('pop');
+        return;
+      }
+      const i = stickerUnder(p);
+      if (i >= 0) {
+        // Despegar una pegatina para moverla o quitarla.
+        held = { kind: custom.stickers[i].kind, x: p.x, y: p.y, id: p.id };
+        save(removeSticker(custom, i));
+        return;
+      }
+      paintAt(p);
+    },
+    move(p) {
+      if (held && held.id === p.id) {
+        held.x = p.x;
+        held.y = p.y;
+      }
+    },
+    up(p) {
+      if (held && held.id === p.id) dropHeld();
+      if (goBtn.pressed && hitButton(goBtn, p)) goRun();
+      goBtn.pressed = false;
+    },
+    key(code, isDown) {
+      if (isDown && (code === 'Enter' || code === 'ArrowRight')) goRun();
+    },
+  };
+}

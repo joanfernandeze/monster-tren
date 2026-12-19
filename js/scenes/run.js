@@ -908,7 +908,7 @@ export function createRun(game) {
       if (boss.state !== 'defeated' && boss.x - camX < view.W + 200) drawBoss(ctx, boss, boss.x - camX, base);
       const bounce = !airborne && speed > 20 ? Math.abs(Math.sin(t * 14)) * 4 : 0;
       drawRiders(ctx, camX, base, bounce);
-      drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots });
+      drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots, custom: game.store.state.custom[train.id] });
       drawWalkers(ctx, camX, base);
       fx.draw(ctx, -camX, base);
       drawBoardingHint(ctx, camX, base);

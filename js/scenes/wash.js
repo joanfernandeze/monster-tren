@@ -152,7 +152,7 @@ export function createWash(game) {
       ctx.fillStyle = '#90a4ae';
       ctx.fillRect(0, origin.y, view.W, view.H - origin.y);
 
-      drawTrain(ctx, train, origin.x, origin.y, scale, {});
+      drawTrain(ctx, train, origin.x, origin.y, scale, { custom: game.store.state.custom[train.id] });
       ctx.save();
       if (done) ctx.globalAlpha = Math.max(0, 1 - doneT / 0.5);
       ctx.drawImage(layer, 0, 0, layer.width / RES, layer.height / RES);

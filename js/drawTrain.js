@@ -1,6 +1,7 @@
 // Dibujo de trenes a partir de sus datos (ver trains.js).
 // Cada forma se dibuja centrada en (0, 0) en unidades de diseño; quien llama traslada y escala.
 import { roundRectPath, circle, blobPath, starPath, MUD } from './draw.js';
+import { shade, STICKER_SIZE } from './custom.js';
 
 const TIRE = '#212121';
 const TREAD = '#424242';
@@ -9,14 +10,19 @@ const STEEL = '#455a64';
 const WINDOW = '#b3e5fc';
 const PARTY = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#fb8c00'];
 
-// Color propio de un detalle, o el color plano si es una silueta.
-const own = (c, color) => (c.detail ? color : c.main);
+// Color propio de un detalle (o el pintado en el taller), o el color plano si es una silueta.
+const own = (c, color) => (c.detail ? c.paint || color : c.main);
 
-function palette(train, flat) {
+// paint: color del taller para esta pieza. En las ruedas cambia la llanta y el tapacubos.
+function palette(train, flat, paint, type) {
   if (flat) {
     return { main: flat, accent: flat, dark: flat, tire: flat, tread: flat, rim: flat, steel: flat, window: flat, detail: false };
   }
-  return { ...train.colors, tire: TIRE, tread: TREAD, rim: RIM, steel: STEEL, window: WINDOW, detail: true };
+  const c = { ...train.colors, tire: TIRE, tread: TREAD, rim: RIM, steel: STEEL, window: WINDOW, detail: true };
+  if (!paint) return c;
+  if (type === 'wheel') return { ...c, rim: shade(paint, 0.55), accent: paint };
+  if (type === 'chassis') return { ...c, steel: paint, dark: shade(paint, -0.35) };
+  return { ...c, main: paint, dark: shade(paint, -0.35), accent: shade(paint, 0.45), paint };
 }
 
 // Recorta al trazado actual, dibuja los detalles y quita el recorte.
@@ -703,17 +709,26 @@ export function drawPiece(ctx, train, piece, x, y, scale, opts = {}) {
   ctx.translate(x, y);
   if (opts.rot) ctx.rotate(opts.rot);
   ctx.scale(scale, scale);
-  SHAPES[piece.shape](ctx, piece.w, piece.h, palette(train, opts.flat), opts.wheelRot || 0, piece);
+  SHAPES[piece.shape](ctx, piece.w, piece.h, palette(train, opts.flat, opts.paint, piece.type), opts.wheelRot || 0, piece);
   ctx.restore();
 }
 
 // Dibuja el tren completo. (x, y) es el punto del suelo bajo el centro de la locomotora.
-// opts: flat, wheelRot, bounce (la carrocería sube sobre las ruedas), spots (manchas de barro).
+// opts: flat, wheelRot, bounce (la carrocería sube sobre las ruedas), spots (manchas de barro),
+//       custom (colores y pegatinas del taller).
 export function drawTrain(ctx, train, x, y, scale, opts = {}) {
   const lift = opts.bounce || 0;
+  const custom = opts.flat ? null : opts.custom;
+  const liftOf = (p) => (p.type === 'wheel' || p.type === 'wagon' ? 0 : -lift); // ruedas y vagón no botan
   for (const p of train.pieces) {
-    const dy = p.type === 'wheel' || p.type === 'wagon' ? 0 : -lift; // ruedas y vagón no botan
-    drawPiece(ctx, train, p, x + p.x * scale, y + (p.y + dy) * scale, scale, { flat: opts.flat, wheelRot: opts.wheelRot });
+    const paint = custom ? custom.colors[p.id] : undefined;
+    drawPiece(ctx, train, p, x + p.x * scale, y + (p.y + liftOf(p)) * scale, scale, { flat: opts.flat, wheelRot: opts.wheelRot, paint });
+  }
+  if (custom) {
+    for (const st of custom.stickers) {
+      const p = train.pieces.find((q) => q.id === st.piece);
+      if (p) drawSticker(ctx, st.kind, x + (p.x + st.x) * scale, y + (p.y + st.y + liftOf(p)) * scale, STICKER_SIZE * scale);
+    }
   }
   if (opts.spots && opts.spots.length) {
     ctx.save();
@@ -738,5 +753,83 @@ export function drawSlot(ctx, train, piece, x, y, scale, glow = 0) {
   ctx.translate(x, y);
   ctx.scale(sx, sy);
   drawPiece(ctx, train, piece, 0, 0, scale, { flat: '#546e7a' });
+  ctx.restore();
+}
+
+// ---------- Pegatinas del taller ----------
+// Con borde blanco, como una pegatina de verdad.
+function stick(ctx, r, color) {
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = r * 0.24;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function flamePath(ctx, r) {
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.quadraticCurveTo(r * 0.95, -r * 0.05, r * 0.62, r * 0.5);
+  ctx.quadraticCurveTo(r * 0.38, r, 0, r);
+  ctx.quadraticCurveTo(-r * 0.38, r, -r * 0.62, r * 0.5);
+  ctx.quadraticCurveTo(-r * 0.85, 0, -r * 0.2, -r * 0.45);
+  ctx.quadraticCurveTo(-r * 0.05, -r * 0.7, 0, -r);
+  ctx.closePath();
+}
+
+export function drawSticker(ctx, kind, x, y, size) {
+  const r = size / 2;
+  ctx.save();
+  ctx.translate(x, y);
+  if (kind === 'star') {
+    starPath(ctx, 0, 0, r);
+    stick(ctx, r, '#ffd600');
+  } else if (kind === 'rayo') {
+    ctx.beginPath();
+    for (const [px, py] of [[0.3, -1], [-0.55, 0.12], [-0.05, 0.12], [-0.3, 1], [0.58, -0.22], [0.08, -0.22]]) ctx.lineTo(px * r, py * r);
+    ctx.closePath();
+    stick(ctx, r, '#ffab00');
+  } else if (kind === 'corazon') {
+    ctx.beginPath();
+    ctx.moveTo(0, r * 0.85);
+    ctx.bezierCurveTo(-r * 1.3, -r * 0.1, -r * 0.55, -r * 1.1, 0, -r * 0.45);
+    ctx.bezierCurveTo(r * 0.55, -r * 1.1, r * 1.3, -r * 0.1, 0, r * 0.85);
+    ctx.closePath();
+    stick(ctx, r, '#e53935');
+    circle(ctx, -r * 0.38, -r * 0.4, r * 0.14, 'rgba(255, 255, 255, 0.6)');
+  } else if (kind === 'llama') {
+    flamePath(ctx, r);
+    stick(ctx, r, '#ff6d00');
+    ctx.translate(0, r * 0.3);
+    flamePath(ctx, r * 0.55);
+    ctx.fillStyle = '#ffd600';
+    ctx.fill();
+  } else if (kind === 'ojos') {
+    for (const ex of [-r * 0.46, r * 0.46]) {
+      ctx.beginPath();
+      ctx.arc(ex, 0, r * 0.44, 0, Math.PI * 2);
+      ctx.lineWidth = r * 0.1;
+      ctx.strokeStyle = '#212121';
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      circle(ctx, ex + r * 0.14, r * 0.04, r * 0.2, '#212121');
+      circle(ctx, ex + r * 0.2, -r * 0.04, r * 0.07, '#ffffff');
+    }
+  } else if (kind === 'sonrisa') {
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.9, -r * 0.3);
+    ctx.quadraticCurveTo(0, r * 1.25, r * 0.9, -r * 0.3);
+    ctx.quadraticCurveTo(0, -r * 0.05, -r * 0.9, -r * 0.3);
+    ctx.closePath();
+    stick(ctx, r, '#b71c1c');
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-r, -r * 0.4, r * 2, r * 0.38);
+    circle(ctx, 0, r * 0.62, r * 0.36, '#f06292');
+    ctx.restore();
+  }
   ctx.restore();
 }

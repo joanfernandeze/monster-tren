@@ -1,7 +1,7 @@
 // Arranque: tamaño del canvas, bucle de animación, entrada y cambio de escenas.
 import { H } from './config.js';
 import { createStore } from './save.js';
-import { TRAIN_IDS } from './trains.js';
+import { TRAIN_IDS, TRAINS } from './trains.js';
 import { attachInput } from './input.js';
 import { unlockAudio, playSound } from './audio.js';
 import { drawRotateHint } from './draw.js';
@@ -27,7 +27,7 @@ let scenes = {};
 
 const game = {
   view,
-  store: createStore(safeStorage(), TRAIN_IDS),
+  store: createStore(safeStorage(), TRAIN_IDS, TRAINS),
   sound: playSound,
   go(name, params = {}) {
     if (!scenes[name]) console.warn(`La pantalla "${name}" todavía no existe; vuelvo al inicio.`);

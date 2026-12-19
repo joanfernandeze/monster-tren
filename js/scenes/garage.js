@@ -92,7 +92,7 @@ export function createGarage(game) {
     const b = trainBounds(c.train);
     const sc = Math.min((c.w - 24) / b.w, (c.h * 0.5) / b.h);
     const groundY = c.h * 0.12;
-    drawTrain(ctx, c.train, -((b.minX + b.maxX) / 2) * sc, groundY, sc, unlocked ? {} : { flat: '#90a4ae' });
+    drawTrain(ctx, c.train, -((b.minX + b.maxX) / 2) * sc, groundY, sc, unlocked ? { custom: game.store.state.custom[c.train.id] } : { flat: '#90a4ae' });
     if (!unlocked) {
       drawLock(ctx, 0, groundY - (b.h * sc) / 2, c.w * 0.26);
       ctx.font = `bold 44px ${FONT}`;
