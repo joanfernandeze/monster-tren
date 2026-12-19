@@ -16,12 +16,12 @@ export function createGarage(game) {
   let fx = createFx();
   let t = 0;
 
-  // Tarjetas en dos filas (con 12 trenes, 6 y 6), centradas.
+  // Tarjetas centradas: dos filas hasta 12 trenes; con más, tres filas.
   function layout() {
     const left = view.safe.left + 40;
     const right = view.W - view.safe.right - 40;
     const gap = 24;
-    const perRow = Math.ceil(TRAINS.length / 2);
+    const perRow = Math.ceil(TRAINS.length / (TRAINS.length > 12 ? 3 : 2));
     const top = 170;
     const bottom = view.H - 20;
     const rows = Math.ceil(TRAINS.length / perRow);

@@ -9,7 +9,7 @@ function wheels({ r, xs }) {
 
 // Vagón enganchado detrás (a la izquierda), con ruedas del mismo tamaño que la locomotora.
 // Su caja llega hasta el suelo; cargo: 'coal' | 'windows' | 'logs' | 'water' | 'eggs' | 'bones' | 'stars'
-// | 'cage' | 'firegear' | 'trash' | 'sand'.
+// | 'cage' | 'firegear' | 'trash' | 'sand' | 'web' | 'boulders' | 'bolts'.
 function wagon6(cargo) {
   return { id: 'vagon', type: 'wagon', shape: 'wagon', cargo, r: 72, x: -375, y: -140, w: 310, h: 280 };
 }
@@ -49,6 +49,53 @@ export const TRAINS = [
       { id: 'cabina', type: 'cabin', shape: 'cabin', x: -140, y: -227, w: 120, h: 120 },
       { id: 'accesorio', type: 'accessory', shape: 'pantograph', x: -40, y: -312, w: 100, h: 50 },
       ...wheels(WHEELS_6),
+    ],
+  },
+  // Trenes de superhéroes inventados (araña, gigante verde y rayo), baratos para jugar ya.
+  // power: lo que hacen en la vía ('web' lanza telaraña al saltar, 'smash' hace temblar al aterrizar,
+  // 'spark' deja chispas al correr).
+  {
+    id: 'arana',
+    price: 50,
+    power: 'web',
+    colors: { main: '#e53935', accent: '#1565c0', dark: '#0d47a1' },
+    pieces: [
+      wagon8('web'),
+      CHASSIS_8,
+      { id: 'cuerpo', type: 'body', shape: 'webbody', x: -80, y: -212, w: 330, h: 130 },
+      { id: 'cabina', type: 'cabin', shape: 'maskcabin', x: 170, y: -222, w: 160, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'spider', x: -110, y: -302, w: 120, h: 56 },
+      ...wheels(WHEELS_8),
+    ],
+  },
+  {
+    id: 'gigante',
+    price: 50,
+    power: 'smash',
+    colors: { main: '#66bb6a', accent: '#7b1fa2', dark: '#2e7d32' },
+    pieces: [
+      wagon8('boulders'),
+      CHASSIS_8,
+      { id: 'cuerpo', type: 'body', shape: 'musclebody', x: -80, y: -217, w: 330, h: 140 },
+      { id: 'cabina', type: 'cabin', shape: 'browcabin', x: 170, y: -222, w: 160, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'hair', x: 170, y: -314, w: 170, h: 46 },
+      { id: 'puno1', type: 'fist', shape: 'fist', x: -195, y: -340, w: 80, h: 120 },
+      { id: 'puno2', type: 'fist', shape: 'fist', x: 35, y: -340, w: 80, h: 120 },
+      ...wheels(WHEELS_8),
+    ],
+  },
+  {
+    id: 'rayo',
+    price: 50,
+    power: 'spark',
+    colors: { main: '#e53935', accent: '#ffd600', dark: '#b71c1c' },
+    pieces: [
+      wagon8('bolts'),
+      CHASSIS_8,
+      { id: 'cuerpo', type: 'body', shape: 'boltbody', x: 60, y: -217, w: 320, h: 140 },
+      { id: 'cabina', type: 'cabin', shape: 'cabin', x: -170, y: -222, w: 140, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'boltwings', x: -170, y: -322, w: 130, h: 60 },
+      ...wheels(WHEELS_8),
     ],
   },
   {

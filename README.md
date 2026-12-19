@@ -13,7 +13,7 @@ Cada partida tiene estas fases:
    - Cada partida va a un mundo distinto: campo, desierto, nieve, selva y luna.
 4. **Túnel de lavado:** un cepillo gigante que se mueve con las flechas (o arrastrando el dedo) y frota el barro.
 
-Con las monedas se desbloquean los 12 trenes del garaje (entre ellos un camión de bomberos con escalera, uno de la basura y una excavadora).
+Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión de bomberos con escalera, uno de la basura, una excavadora y tres de superhéroes inventados (araña, gigante verde y rayo, con poderes en la vía).
 
 Está hecho con HTML, JavaScript y Canvas, sin librerías ni compilación.
 

@@ -33,6 +33,75 @@ function clipped(ctx, fn) {
   ctx.restore();
 }
 
+// Telaraña: radios desde (cx, cy) y anillos combados hacia el centro. Solo el trazado.
+function webPath(ctx, cx, cy, R, spokes = 8, rings = 4, a0 = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < spokes; i++) {
+    const a = a0 + (i * Math.PI * 2) / spokes;
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+  }
+  for (let k = 1; k <= rings; k++) {
+    const r = (R * k) / rings;
+    for (let i = 0; i <= spokes; i++) {
+      const a = a0 + (i * Math.PI * 2) / spokes;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) {
+        ctx.moveTo(px, py);
+      } else {
+        const am = a - Math.PI / spokes;
+        ctx.quadraticCurveTo(cx + Math.cos(am) * r * 0.86, cy + Math.sin(am) * r * 0.86, px, py);
+      }
+    }
+  }
+}
+
+function strokeWeb(ctx, cx, cy, R, color, lw, a0 = 0) {
+  webPath(ctx, cx, cy, R, 8, 4, a0);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.stroke();
+}
+
+// Araña de dibujos animados, simpática, con ojos grandes (s = escala).
+function cartoonSpider(ctx, x, y, s, color = '#212121') {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 6 * s;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      ctx.moveTo(x + side * 12 * s, y + (i - 1.5) * 7 * s);
+      ctx.lineTo(x + side * (30 + i * 3) * s, y - (16 - i * 9) * s);
+      ctx.lineTo(x + side * (44 + i * 2) * s, y + (6 + i * 6) * s);
+    }
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(x, y, 22 * s, 19 * s, 0, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  for (const ex of [-8, 8]) {
+    circle(ctx, x + ex * s, y - 4 * s, 7 * s, '#ffffff');
+    circle(ctx, x + ex * s, y - 3 * s, 3.5 * s, '#212121');
+  }
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5 * s;
+  ctx.beginPath();
+  ctx.arc(x, y + 5 * s, 7 * s, 0.2 * Math.PI, 0.8 * Math.PI);
+  ctx.stroke();
+}
+
+// Rayo clásico en zigzag, centrado en (cx, cy), de alto s.
+function boltPath(ctx, cx, cy, s) {
+  const pts = [[0.12, -0.5], [-0.3, 0.06], [-0.03, 0.06], [-0.14, 0.5], [0.32, -0.1], [0.05, -0.1]];
+  ctx.beginPath();
+  pts.forEach(([px, py], i) => (i ? ctx.lineTo(cx + px * s, cy + py * s) : ctx.moveTo(cx + px * s, cy + py * s)));
+  ctx.closePath();
+}
+
 const SHAPES = {
   chassis(ctx, w, h, c) {
     roundRectPath(ctx, -w / 2 + 14, -h / 2, w - 28, h, 8);
@@ -781,6 +850,198 @@ const SHAPES = {
     ctx.fill();
     circle(ctx, 0, -h / 2 + 10, 8, c.steel);
   },
+  // ---------- Tren araña ----------
+  webbody(ctx, w, h, c) {
+    roundRectPath(ctx, -w / 2, -h / 2, w, h, 18);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    if (!c.detail) return;
+    clipped(ctx, () => {
+      ctx.fillStyle = c.accent;
+      ctx.fillRect(-w / 2, h * 0.14, w, h);
+      strokeWeb(ctx, 0, -h * 0.05, w * 0.62, 'rgba(0, 0, 0, 0.55)', 3);
+    });
+    cartoonSpider(ctx, 0, -h * 0.05, h * 0.016);
+  },
+  maskcabin(ctx, w, h, c) {
+    const roof = h * 0.14;
+    roundRectPath(ctx, -w / 2, -h / 2 + roof * 0.5, w, h - roof * 0.5, 18);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    roundRectPath(ctx, -w / 2, -h / 2, w, roof, 8);
+    ctx.fillStyle = c.dark;
+    ctx.fill();
+    if (!c.detail) return;
+    roundRectPath(ctx, -w / 2, -h / 2 + roof * 0.5, w, h - roof * 0.5, 18);
+    clipped(ctx, () => strokeWeb(ctx, 0, -h * 0.12, w * 0.75, 'rgba(0, 0, 0, 0.5)', 3, Math.PI / 8));
+    // Dos ojos blancos grandes con borde negro, como una máscara.
+    for (const sd of [-1, 1]) {
+      ctx.save();
+      ctx.translate(sd * w * 0.2, -h * 0.1);
+      ctx.rotate(sd * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * 0.17, h * 0.13, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#212121';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * 0.13, h * 0.095, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+    }
+  },
+  spider(ctx, w, h, c) {
+    // Araña mascota sentada encima, saludando.
+    if (!c.detail) {
+      ctx.beginPath();
+      ctx.ellipse(0, h * 0.1, w * 0.45, h * 0.4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = c.main;
+      ctx.fill();
+      return;
+    }
+    cartoonSpider(ctx, 0, h * 0.12, Math.min(w / 100, h / 46), c.accent);
+  },
+  // ---------- Tren gigante verde ----------
+  musclebody(ctx, w, h, c) {
+    const top = -h / 2 + 24;
+    roundRectPath(ctx, -w / 2, top, w, h / 2 - top, 16);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    // Músculos que asoman por arriba.
+    for (const bx of [-0.3, 0, 0.3]) circle(ctx, bx * w, -h / 2 + 34, 30, c.main);
+    if (!c.detail) return;
+    ctx.strokeStyle = c.dark;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const bx of [-0.3, 0, 0.3]) ctx.arc(bx * w, -h / 2 + 40, 20, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.13)';
+    for (let i = 0; i < 3; i++) {
+      for (const ax of [-16, 6]) {
+        roundRectPath(ctx, w * 0.22 + ax, top + 26 + i * 22, 18, 16, 5);
+        ctx.fill();
+      }
+    }
+    // Pantalón morado roto (recortado a la forma del cuerpo).
+    ctx.save();
+    roundRectPath(ctx, -w / 2, top, w, h / 2 - top, 16);
+    ctx.clip();
+    ctx.fillStyle = c.accent;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, h / 2);
+    ctx.lineTo(-w / 2, h * 0.2);
+    const n = 9;
+    for (let i = 1; i <= n; i++) ctx.lineTo(-w / 2 + (w * i) / n, h * (i % 2 ? 0.1 : 0.24));
+    ctx.lineTo(w / 2, h / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  },
+  browcabin(ctx, w, h, c) {
+    SHAPES.cabin(ctx, w, h, c);
+    if (!c.detail) return;
+    // Cejas de enfadado (de broma).
+    const wy = -h / 2 + h * 0.14 + 8;
+    ctx.strokeStyle = '#1b5e20';
+    ctx.lineWidth = 12;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.34, wy - 10);
+    ctx.lineTo(-w * 0.06, wy + 2);
+    ctx.moveTo(w * 0.34, wy - 10);
+    ctx.lineTo(w * 0.06, wy + 2);
+    ctx.stroke();
+  },
+  hair(ctx, w, h, c) {
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, h / 2);
+    const n = 7;
+    for (let i = 0; i <= n; i++) {
+      const px = -w / 2 + (w * i) / n;
+      ctx.lineTo(px - w / n / 2, h / 2 - (i % 2 ? h * 0.55 : h * 0.95));
+      ctx.lineTo(px, h / 2 - h * 0.3);
+    }
+    ctx.lineTo(w / 2, h / 2);
+    ctx.closePath();
+    ctx.fillStyle = own(c, '#263238');
+    ctx.fill();
+  },
+  fist(ctx, w, h, c) {
+    // Antebrazo con muñequera y puño cerrado hacia arriba.
+    const fh = h * 0.44;
+    roundRectPath(ctx, -w * 0.3, -h / 2 + fh * 0.6, w * 0.6, h - fh * 0.6, 14);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    roundRectPath(ctx, -w / 2, -h / 2, w, fh, 20);
+    ctx.fill();
+    if (!c.detail) return;
+    ctx.fillStyle = c.accent;
+    ctx.fillRect(-w * 0.34, -h / 2 + fh + 10, w * 0.68, 16);
+    ctx.strokeStyle = c.dark;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const fx0 of [-0.22, 0, 0.22]) {
+      ctx.moveTo(fx0 * w, -h / 2 + 6);
+      ctx.lineTo(fx0 * w, -h / 2 + fh * 0.45);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-w * 0.08, -h / 2 + fh * 0.72, w * 0.32, fh * 0.17, -0.1, 0, Math.PI * 2);
+    ctx.fillStyle = c.dark;
+    ctx.globalAlpha = 0.35;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  },
+  // ---------- Tren rayo ----------
+  boltbody(ctx, w, h, c) {
+    SHAPES.nose(ctx, w, h, { ...c, detail: false });
+    if (!c.detail) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, -h / 2 + 10);
+    ctx.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + 10, -h / 2);
+    ctx.lineTo(w / 2 - h, -h / 2);
+    ctx.bezierCurveTo(w / 2 - h * 0.2, -h / 2, w / 2, h * 0.05, w / 2, h / 2);
+    ctx.lineTo(-w / 2, h / 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = c.accent;
+    ctx.fillRect(-w / 2, h * 0.3, w, h * 0.1);
+    // Rayas de velocidad atrás.
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    for (const [ly, lw] of [[-0.25, 0.3], [-0.05, 0.22], [0.15, 0.28]]) ctx.fillRect(-w / 2, ly * h, lw * w, 7);
+    ctx.fillStyle = c.window;
+    roundRectPath(ctx, w / 2 - h * 0.95, -h * 0.36, h * 0.6, h * 0.28, 10);
+    ctx.fill();
+    ctx.restore();
+    for (const [bx, by, bs] of [[-w * 0.05, h * 0.02, h * 0.62], [w * 0.22, h * 0.12, h * 0.42]]) {
+      boltPath(ctx, bx, by, bs);
+      ctx.fillStyle = c.accent;
+      ctx.fill();
+      ctx.strokeStyle = c.dark;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  },
+  boltwings(ctx, w, h, c) {
+    // Dos rayos hacia atrás, como alas en el techo.
+    for (const [bx, sc] of [[-w * 0.2, 1], [w * 0.22, 0.8]]) {
+      ctx.save();
+      ctx.translate(bx, h * 0.1);
+      ctx.rotate(-1.1);
+      boltPath(ctx, 0, 0, h * 1.25 * sc);
+      ctx.fillStyle = own(c, c.accent);
+      ctx.fill();
+      if (c.detail) {
+        ctx.strokeStyle = c.dark;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  },
   wheel(ctx, w, h, c, rot) {
     const r = w / 2;
     circle(ctx, 0, 0, r, c.tire);
@@ -891,6 +1152,46 @@ const SHAPES = {
         ctx.fillStyle = c.accent;
         ctx.fillRect(-w / 2 + 6, bodyBottom - 28, w - 12, 12);
       }
+    } else if (cargo === 'web') {
+      // Vagón con telarañas y una arañita colgando.
+      roundRectPath(ctx, -w / 2 + 6, -h / 2 + 10, w - 12, bodyBottom + h / 2 - 10, 18);
+      ctx.fillStyle = c.main;
+      ctx.fill();
+      if (c.detail) {
+        clipped(ctx, () => {
+          ctx.fillStyle = c.accent;
+          ctx.fillRect(-w / 2, bodyBottom - 46, w, 60);
+          strokeWeb(ctx, -w / 2 + 6, -h / 2 + 10, w * 0.8, 'rgba(0, 0, 0, 0.5)', 3);
+        });
+        ctx.strokeStyle = '#eceff1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.22, -h / 2 + 10);
+        ctx.lineTo(w * 0.22, -h / 2 + 62);
+        ctx.stroke();
+        cartoonSpider(ctx, w * 0.22, -h / 2 + 76, 0.5);
+      }
+    } else if (cargo === 'bolts') {
+      // Vagón rojo con un rayo amarillo de punta a punta.
+      roundRectPath(ctx, -w / 2 + 6, -h / 2 + 10, w - 12, bodyBottom + h / 2 - 10, 18);
+      ctx.fillStyle = c.main;
+      ctx.fill();
+      if (c.detail) {
+        const my = (-h / 2 + 10 + bodyBottom) / 2 - 6;
+        ctx.strokeStyle = c.accent;
+        ctx.lineWidth = 16;
+        ctx.lineJoin = 'miter';
+        ctx.beginPath();
+        ctx.moveTo(-w / 2 + 10, my - 18);
+        ctx.lineTo(-w * 0.15, my - 18);
+        ctx.lineTo(-w * 0.25, my + 18);
+        ctx.lineTo(w * 0.2, my + 18);
+        ctx.lineTo(w * 0.1, my - 18);
+        ctx.lineTo(w / 2 - 10, my - 18);
+        ctx.stroke();
+        ctx.fillStyle = c.dark;
+        ctx.fillRect(-w / 2 + 6, bodyBottom - 26, w - 12, 10);
+      }
     } else if (cargo === 'water') {
       // Cisterna de agua.
       const th = bodyBottom - bodyTop + 10;
@@ -913,7 +1214,21 @@ const SHAPES = {
       }
     } else {
       // Vagón abierto con la carga asomando por arriba.
-      if (cargo === 'coal') {
+      if (cargo === 'boulders') {
+        for (const [bx, by, br] of [[-w * 0.26, 8, 34], [w * 0.22, 6, 36], [-w * 0.02, -16, 30]]) {
+          circle(ctx, bx, bodyTop + by, br, c.detail ? '#9e9e9e' : c.main);
+          if (c.detail) {
+            circle(ctx, bx - br * 0.3, bodyTop + by - br * 0.3, br * 0.25, 'rgba(255, 255, 255, 0.35)');
+            ctx.strokeStyle = '#616161';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(bx + br * 0.1, bodyTop + by - br * 0.6);
+            ctx.lineTo(bx - br * 0.1, bodyTop + by - br * 0.1);
+            ctx.lineTo(bx + br * 0.25, bodyTop + by + br * 0.2);
+            ctx.stroke();
+          }
+        }
+      } else if (cargo === 'coal') {
         for (let x = -w / 2 + 34; x <= w / 2 - 30; x += 36) circle(ctx, x, bodyTop + 6, 22, c.detail ? '#263238' : c.main);
       } else if (cargo === 'logs') {
         for (let i = 0; i < 2; i++) {

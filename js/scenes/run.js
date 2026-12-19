@@ -32,7 +32,7 @@ export function createRun(game) {
   const hornIds = new Set();
 
   let train, bb, s, th, wheelR, track, items, rng, fx, uiFx;
-  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT, startT;
+  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT, startT, webT;
   let party, partyEndT, fireworkT, crunchTextAt;
   let world, gravity, boss, laughAt, booms;
   let coins, spots, camY, shake, arrived, arriveT, t, flying;
@@ -90,6 +90,19 @@ export function createRun(game) {
     onRamp = false;
     vy = RUN.jumpVel;
     game.sound('jump');
+    if (train.power === 'web') {
+      // Tren araña: lanza una telaraña al cielo al saltar.
+      webT = 0.5;
+      game.sound('whoosh');
+    }
+  }
+
+  // Tren gigante: al caer de un salto, la tierra tiembla.
+  function smashLanding() {
+    shake = 0.4;
+    game.sound('bonk');
+    fx.burst(x, -4, { count: 18, colors: ['#a1887f', '#d7ccc8', '#8d6e63'], speed: 360, gravity: 1300, life: 0.8, size: 18, up: 260 });
+    fx.text(x + 40, -(th + 100), '¡PATAPLÁN!', { style: 'boom', size: 38, vx: speed });
   }
 
   // Explosión de dibujos animados en el mundo (cx, altura del centro).
@@ -485,6 +498,7 @@ export function createRun(game) {
       alt += vy * dt;
       const g = groundAt(x);
       if (vy <= 0 && alt <= g.h) {
+        if (train.power === 'smash' && vy < -650) smashLanding();
         alt = g.h;
         vy = 0;
         airborne = false;
@@ -781,6 +795,7 @@ export function createRun(game) {
       wheelRot = 0;
       hornT = 0;
       turboT = 0;
+      webT = 0;
       startT = RUN.startDelay;
       crunchTextAt = -1;
       party = null;
@@ -829,6 +844,7 @@ export function createRun(game) {
       shake = Math.max(0, shake - dt);
       hornT = Math.max(0, hornT - dt);
       turboT = Math.max(0, turboT - dt);
+      webT = Math.max(0, webT - dt);
       if (station.state === 'ahead' && x >= station.stopX - RUN.stationBrake) {
         station.state = 'braking';
         turboT = 0;
@@ -837,6 +853,12 @@ export function createRun(game) {
       updatePassengers(dt);
       if (turboT > 0) {
         for (let i = 0; i < 2; i++) fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
+      }
+      if (train.power === 'spark' && speed > 150 && !arrived && Math.random() < 0.7) {
+        // Tren rayo: va soltando chispas amarillas.
+        fx.burst(back() + 10, -(alt + th * (0.2 + Math.random() * 0.6)), {
+          count: 1, colors: ['#ffd600', '#fff59d', '#ffffff'], speed: 70, gravity: 0, life: 0.45, size: 16, shape: 'star',
+        });
       }
       updateMovers(dt);
       for (const it of items) if (it.wobble > 0) it.wobble = Math.max(0, it.wobble - dt * 2.5);
@@ -940,6 +962,28 @@ export function createRun(game) {
       if (boss.state !== 'defeated' && boss.x - camX < view.W + 200) drawBoss(ctx, boss, boss.x - camX, base);
       const bounce = !airborne && speed > 20 ? Math.abs(Math.sin(t * 14)) * 4 : 0;
       drawRiders(ctx, camX, base, bounce);
+      if (webT > 0) {
+        // Hilo de telaraña desde el morro hasta arriba del todo, con la red pegada al cielo.
+        const k = webT / 0.5;
+        const wx0 = trainScreenX() + bb.maxX * s * 0.5;
+        const wy0 = base - alt - th * 0.8;
+        const wx1 = wx0 + 220;
+        const wy1 = 110 + (1 - k) * 20;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, k * 2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(wx0, wy0);
+        ctx.lineTo(wx1, wy1);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          ctx.moveTo(wx1, wy1);
+          ctx.lineTo(wx1 + Math.cos(a) * 34, wy1 + Math.sin(a) * 34);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
       drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots, custom: game.store.state.custom[train.id] });
       drawWalkers(ctx, camX, base);
       fx.draw(ctx, -camX, base);
