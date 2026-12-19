@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { WORLDS, worldAt } from '../js/worlds.js';
 import { SPECIES } from '../js/animals.js';
 
-test('hay 5 mundos con ids únicos, y el primero es el campo', () => {
-  assert.equal(WORLDS.length, 5);
-  assert.equal(new Set(WORLDS.map((w) => w.id)).size, 5);
+test('hay 8 mundos con ids únicos, y el primero (el de los menús) es el campo', () => {
+  assert.equal(WORLDS.length, 8);
+  assert.equal(new Set(WORLDS.map((w) => w.id)).size, 8);
   assert.equal(WORLDS[0].id, 'campo');
+  for (const id of ['mar', 'espacio', 'bosque', 'selva', 'caramelo']) assert.ok(WORLDS.some((w) => w.id === id), id);
 });
 
 test('cada mundo tiene animales que existen y una gravedad razonable', () => {
@@ -17,16 +18,32 @@ test('cada mundo tiene animales que existen y una gravedad razonable', () => {
     assert.equal(w.sky.length, 2);
     assert.equal(w.hills.length, 2);
     assert.equal(w.rock.length, 2);
+    assert.ok([undefined, 'neon', 'candy'].includes(w.rail), w.id);
+    assert.ok([undefined, 'log', 'choco'].includes(w.sleeperStyle), w.id);
   }
 });
 
-test('en la luna se salta más alto', () => {
-  assert.ok(WORLDS.find((w) => w.id === 'luna').gravity < 1);
+test('en el espacio y bajo el mar se salta más alto', () => {
+  assert.ok(WORLDS.find((w) => w.id === 'espacio').gravity < 1);
+  assert.ok(WORLDS.find((w) => w.id === 'mar').gravity < 1);
 });
 
-test('worldAt da la vuelta: después del último viene el primero', () => {
-  assert.equal(worldAt(0).id, 'campo');
-  assert.equal(worldAt(WORLDS.length).id, 'campo');
-  assert.equal(worldAt(WORLDS.length + 1).id, WORLDS[1].id);
-  assert.equal(worldAt(-1).id, WORLDS[WORLDS.length - 1].id);
+test('los mundos salen al azar, pero cada tanda de partidas trae todos', () => {
+  const n = WORLDS.length;
+  for (let cycle = 0; cycle < 20; cycle++) {
+    const ids = new Set();
+    for (let i = 0; i < n; i++) ids.add(worldAt(cycle * n + i).id);
+    assert.equal(ids.size, n, `tanda ${cycle}`);
+  }
+  const first = Array.from({ length: n }, (_, i) => worldAt(i).id).join();
+  const second = Array.from({ length: n }, (_, i) => worldAt(n + i).id).join();
+  assert.notEqual(first, second);
+});
+
+test('nunca sale el mismo mundo dos partidas seguidas', () => {
+  for (let i = 1; i < 400; i++) assert.notEqual(worldAt(i).id, worldAt(i - 1).id, `partida ${i}`);
+});
+
+test('el mismo número de partida da siempre el mismo mundo', () => {
+  for (let i = 0; i < 30; i++) assert.equal(worldAt(i).id, worldAt(i).id);
 });

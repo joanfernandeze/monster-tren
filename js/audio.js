@@ -167,6 +167,13 @@ const SOUNDS = {
   laugh: () => [0, 0.18, 0.36].forEach((d) => tone(330 - d * 100, 0.14, { type: 'square', to: 250, vol: 0.14, lp: 1400, delay: d })),
   boing: () => tone(180, 0.45, { type: 'sine', to: 620, vol: 0.3, vib: { rate: 18, depth: 40 } }),
   beep: () => [880, 660, 990].forEach((f, i) => tone(f, 0.1, { type: 'sine', vol: 0.2, delay: i * 0.12, vib: { rate: 30, depth: 40 } })),
+  blub: () => [0, 0.14, 0.26].forEach((d, i) => tone(300 + i * 120, 0.12, { type: 'sine', to: 700 + i * 150, vol: 0.2, delay: d })),
+  clack: () => [0, 0.12, 0.3, 0.42].forEach((d) => noise(0.05, { vol: 0.4, freq: 3500, type: 'highpass', delay: d })),
+  growl: () => {
+    noise(0.6, { vol: 0.25, freq: 400, type: 'bandpass' });
+    tone(95, 0.6, { type: 'sawtooth', to: 75, vol: 0.25, attack: 0.06, lp: 420, vib: { rate: 22, depth: 10 } });
+  },
+  hop: () => [0, 0.16].forEach((d) => tone(420, 0.12, { type: 'sine', to: 980, vol: 0.2, delay: d })),
 };
 
 export function playSound(name) {

@@ -85,8 +85,49 @@ export function drawClouds(ctx, W, scroll) {
   }
 }
 
-// Sol (desierto), estrellas y la Tierra (luna).
+function fish(ctx, x, y, s, color, flip) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flip ? -s : s, s);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 26, 15, 0, 0, Math.PI * 2);
+  ctx.moveTo(20, 0);
+  ctx.lineTo(42, -14);
+  ctx.lineTo(42, 14);
+  ctx.closePath();
+  ctx.fill();
+  circle(ctx, -12, -3, 5, '#ffffff');
+  circle(ctx, -13, -3, 2.5, '#212121');
+  ctx.restore();
+}
+
+function planet(ctx, x, y, r, color, ring) {
+  circle(ctx, x, y, r, color);
+  circle(ctx, x - r * 0.35, y - r * 0.3, r * 0.25, 'rgba(255, 255, 255, 0.25)');
+  if (!ring) return;
+  ctx.strokeStyle = ring;
+  ctx.lineWidth = r * 0.16;
+  ctx.beginPath();
+  ctx.ellipse(x, y, r * 1.7, r * 0.42, -0.35, 0.1 * Math.PI, 0.9 * Math.PI, true);
+  ctx.stroke();
+}
+
+// Sol (desierto), estrellas, planetas (espacio), rayos de luz y peces (mar).
 function drawSkyExtras(ctx, W, H, scroll, world, t) {
+  if (world.rays) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    for (let i = 0; i < 5; i++) {
+      const x0 = ((i * 397 - scroll * 0.05 + Math.sin(t * 0.4 + i) * 40) % (W + 400) + W + 400) % (W + 400) - 200;
+      ctx.beginPath();
+      ctx.moveTo(x0, 0);
+      ctx.lineTo(x0 + 90, 0);
+      ctx.lineTo(x0 + 260, H);
+      ctx.lineTo(x0 + 120, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
   if (world.sun) {
     circle(ctx, W * 0.78, 130, 90, 'rgba(255, 241, 118, 0.4)');
     circle(ctx, W * 0.78, 130, 64, '#fff176');
@@ -97,6 +138,34 @@ function drawSkyExtras(ctx, W, H, scroll, world, t) {
       const sy = (((i * 613) % 1000) / 1000) * H * 0.55;
       const tw = 0.5 + 0.5 * Math.sin(t * 2 + i);
       circle(ctx, sx, sy, 1.5 + (i % 3), `rgba(255, 255, 255, ${0.4 + tw * 0.6})`);
+    }
+  }
+  if (world.planets) {
+    const px = W * 0.78 - (scroll * 0.01) % 300;
+    planet(ctx, px, 150, 60, '#ffb74d', '#fff3e0');
+    planet(ctx, W * 0.32 - (scroll * 0.006) % 200, 95, 26, '#4dd0e1', null);
+    planet(ctx, W * 0.55 - (scroll * 0.004) % 150, 230, 14, '#f06292', null);
+    // Estrella fugaz de vez en cuando.
+    const k = (t % 6) / 1.2;
+    if (k < 1) {
+      const sx = W * 0.2 + k * W * 0.4;
+      const sy = 60 + k * 120;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${1 - k})`;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - 90, sy - 27);
+      ctx.stroke();
+    }
+  }
+  if (world.fish) {
+    const colors = ['#ffca28', '#ff7043', '#f06292', '#9ccc65', '#ffffff'];
+    for (let i = 0; i < 7; i++) {
+      const sp = 30 + (i % 3) * 18;
+      const fx = ((i * 331 - t * sp - scroll * 0.25) % (W + 200) + W + 200) % (W + 200) - 100;
+      const fy = 120 + ((i * 173) % 260) + Math.sin(t * 2 + i) * 10;
+      fish(ctx, fx, fy, 0.7 + (i % 3) * 0.25, colors[i % colors.length], false);
     }
   }
   if (world.earth) {
@@ -204,6 +273,118 @@ const DECO = {
     circle(ctx, tx - 6 * s, ty + 8 * s, 7 * s, '#6d4c41');
     circle(ctx, tx + 8 * s, ty + 10 * s, 7 * s, '#795548');
   },
+  seaweed(ctx, x, y, s, k, t) {
+    if (k % 3 === 0) {
+      // Coral rosa.
+      ctx.strokeStyle = '#f06292';
+      ctx.lineWidth = 12 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y - 60 * s);
+      ctx.moveTo(x, y - 30 * s);
+      ctx.lineTo(x - 26 * s, y - 70 * s);
+      ctx.moveTo(x, y - 40 * s);
+      ctx.lineTo(x + 24 * s, y - 84 * s);
+      ctx.stroke();
+      circle(ctx, x - 40 * s, y - 10 * s, 16 * s, '#ffb74d');
+      return;
+    }
+    ctx.strokeStyle = k % 2 ? '#2e7d32' : '#43a047';
+    ctx.lineWidth = 11 * s;
+    ctx.lineCap = 'round';
+    for (const dx of [-14, 0, 14]) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx * s, y);
+      for (let i = 1; i <= 6; i++) {
+        const sway = Math.sin(t * 1.6 + i * 0.8 + dx) * 9 * s * (i / 6);
+        ctx.lineTo(x + dx * s + sway, y - i * (18 + (dx === 0 ? 6 : 0)) * s);
+      }
+      ctx.stroke();
+    }
+  },
+  alienplant(ctx, x, y, s, k, t) {
+    const glow = 0.6 + 0.4 * Math.sin(t * 3 + k);
+    ctx.fillStyle = '#7e57c2';
+    ctx.fillRect(x - 5 * s, y - 60 * s, 10 * s, 60 * s);
+    circle(ctx, x, y - 70 * s, 30 * s, `rgba(0, 229, 255, ${0.25 * glow})`);
+    ctx.fillStyle = k % 2 ? '#00e5ff' : '#e040fb';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 66 * s, 26 * s, 16 * s, 0, Math.PI, 0);
+    ctx.fill();
+    circle(ctx, x - 9 * s, y - 72 * s, 4 * s, '#ffffff');
+    circle(ctx, x + 8 * s, y - 75 * s, 3 * s, '#ffffff');
+  },
+  oak(ctx, x, y, s, k) {
+    if (k % 3 === 0) {
+      // Seta roja con lunares.
+      fillRoundRect(ctx, x - 9 * s, y - 34 * s, 18 * s, 34 * s, 6 * s, '#fff8e1');
+      ctx.fillStyle = '#e53935';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 34 * s, 34 * s, 26 * s, 0, Math.PI, 0);
+      ctx.fill();
+      for (const [dx, dy, r] of [[-14, -46, 6], [8, -52, 5], [18, -40, 4]]) circle(ctx, x + dx * s, y + dy * s, r * s, '#ffffff');
+      return;
+    }
+    ctx.fillStyle = '#5d4037';
+    ctx.fillRect(x - 12 * s, y - 90 * s, 24 * s, 90 * s);
+    circle(ctx, x, y - 120 * s, 50 * s, '#2e7d32');
+    circle(ctx, x - 36 * s, y - 96 * s, 34 * s, '#388e3c');
+    circle(ctx, x + 36 * s, y - 96 * s, 34 * s, '#1b5e20');
+    circle(ctx, x + 10 * s, y - 150 * s, 30 * s, '#43a047');
+  },
+  candy(ctx, x, y, s, k) {
+    const m = k % 3;
+    if (m === 0) {
+      // Piruleta de espiral.
+      ctx.fillStyle = '#fff3e0';
+      ctx.fillRect(x - 4 * s, y - 90 * s, 8 * s, 90 * s);
+      circle(ctx, x, y - 110 * s, 32 * s, '#ff80ab');
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 6 * s;
+      ctx.beginPath();
+      for (let a = 0; a < Math.PI * 6; a += 0.3) {
+        const r = (a / (Math.PI * 6)) * 28 * s;
+        const px = x + Math.cos(a) * r;
+        const py = y - 110 * s + Math.sin(a) * r;
+        if (a === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    } else if (m === 1) {
+      // Bastón de caramelo.
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 16 * s;
+      const path = () => {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y - 90 * s);
+        ctx.arc(x - 22 * s, y - 90 * s, 22 * s, 0, Math.PI, true);
+      };
+      ctx.strokeStyle = '#ffffff';
+      path();
+      ctx.stroke();
+      ctx.strokeStyle = '#e53935';
+      ctx.setLineDash([12 * s, 12 * s]);
+      path();
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      // Magdalena con guinda.
+      ctx.fillStyle = '#ffb74d';
+      ctx.beginPath();
+      ctx.moveTo(x - 30 * s, y - 40 * s);
+      ctx.lineTo(x + 30 * s, y - 40 * s);
+      ctx.lineTo(x + 22 * s, y);
+      ctx.lineTo(x - 22 * s, y);
+      ctx.closePath();
+      ctx.fill();
+      circle(ctx, x - 16 * s, y - 46 * s, 18 * s, '#f8bbd0');
+      circle(ctx, x + 16 * s, y - 46 * s, 18 * s, '#f8bbd0');
+      circle(ctx, x, y - 58 * s, 20 * s, '#f8bbd0');
+      circle(ctx, x, y - 80 * s, 8 * s, '#d50000');
+    }
+  },
   crater(ctx, x, y, s) {
     ctx.fillStyle = '#8d8d8d';
     ctx.beginPath();
@@ -216,7 +397,7 @@ const DECO = {
   },
 };
 
-function drawDeco(ctx, W, groundY, scroll, kind) {
+function drawDeco(ctx, W, groundY, scroll, kind, t) {
   const draw = DECO[kind];
   if (!draw) return;
   const spacing = 320;
@@ -226,7 +407,7 @@ function drawDeco(ctx, W, groundY, scroll, kind) {
     const h = (((k * 9301 + 49297) % 233280) + 233280) % 233280;
     if (h % 3 === 0) continue; // huecos sueltos, para que no parezca una fila
     const s = 0.75 + (h % 5) * 0.1;
-    draw(ctx, k * spacing - base + (h % 120), groundY - 6, s, ((k % 97) + 97) % 97);
+    draw(ctx, k * spacing - base + (h % 120), groundY - 6, s, ((k % 97) + 97) % 97, t);
   }
 }
 
@@ -242,16 +423,116 @@ function drawSnow(ctx, W, H, t) {
   }
 }
 
-export function drawGround(ctx, W, H, groundY, scroll, world = WORLDS[0]) {
+function drawBubbles(ctx, W, H, t) {
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 26; i++) {
+    const speed = 40 + (i % 5) * 16;
+    const bx = ((i * 263 + Math.sin(t * 2 + i) * 12) % W + W) % W;
+    const by = H - ((i * 151 + t * speed) % (H + 40));
+    ctx.beginPath();
+    ctx.arc(bx, by, 4 + (i % 4) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawLeaves(ctx, W, H, t) {
+  const colors = ['#ff9800', '#fdd835', '#8bc34a', '#e65100'];
+  for (let i = 0; i < 18; i++) {
+    const speed = 35 + (i % 4) * 14;
+    const lx = ((i * 233 + Math.sin(t + i) * 50 - t * 20) % W + W) % W;
+    const ly = ((i * 113 + t * speed) % (H + 20)) - 10;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(t * 2 + i);
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+const SPRINKLES = ['#ffffff', '#ffeb3b', '#4fc3f7', '#76ff03', '#ff9100'];
+
+// Suelo y vía. Cada mundo puede tener su estilo de traviesas y de raíles.
+export function drawGround(ctx, W, H, groundY, scroll, world = WORLDS[0], t = 0) {
   ctx.fillStyle = world.ground;
   ctx.fillRect(0, groundY, W, Math.max(0, H - groundY));
-  ctx.fillStyle = world.top;
-  ctx.fillRect(0, groundY - 4, W, 16);
-  ctx.fillStyle = world.sleepers;
   const off = ((scroll % 56) + 56) % 56;
-  for (let x = -off; x < W + 56; x += 56) ctx.fillRect(x, groundY + 2, 22, 14);
-  ctx.fillStyle = '#90a4ae';
-  ctx.fillRect(0, groundY - 2, W, 7);
+  if (world.rail === 'neon') {
+    // Vía de neón que brilla y cambia de color.
+    const hue = (t * 60) % 360;
+    ctx.fillStyle = `hsla(${hue}, 100%, 60%, 0.35)`;
+    ctx.fillRect(0, groundY - 10, W, 28);
+    ctx.fillStyle = world.top;
+    ctx.fillRect(0, groundY - 4, W, 16);
+  } else {
+    ctx.fillStyle = world.top;
+    ctx.fillRect(0, groundY - 4, W, 16);
+  }
+  if (world.sprinkles) {
+    // Glaseado que gotea y fideos de colores.
+    ctx.fillStyle = world.top;
+    for (let x = -off * 2; x < W + 112; x += 112) {
+      ctx.beginPath();
+      ctx.ellipse(x + 30, groundY + 14, 12, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 80, groundY + 10, 9, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < W / 24; i++) {
+      const sx = ((i * 24 - scroll) % (W + 24) + W + 24) % (W + 24);
+      ctx.fillStyle = SPRINKLES[i % SPRINKLES.length];
+      ctx.fillRect(sx, groundY + 2 + (i % 3) * 4, 8, 3);
+    }
+  }
+  ctx.fillStyle = world.sleepers;
+  for (let x = -off; x < W + 56; x += 56) {
+    if (world.sleeperStyle === 'log') {
+      // Troncos redondos con sus anillos.
+      ctx.fillStyle = world.sleepers;
+      ctx.beginPath();
+      ctx.ellipse(x + 11, groundY + 9, 13, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x + 11, groundY + 9, 6, 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (world.sleeperStyle === 'choco') {
+      // Tabletas de chocolate.
+      fillRoundRect(ctx, x - 2, groundY + 2, 28, 15, 3, world.sleepers);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+      ctx.fillRect(x + 2, groundY + 5, 9, 4);
+      ctx.fillRect(x + 13, groundY + 5, 9, 4);
+    } else {
+      ctx.fillStyle = world.sleepers;
+      ctx.fillRect(x, groundY + 2, 22, 14);
+    }
+  }
+  if (world.rail === 'candy') {
+    // Raíl de bastón de caramelo, con rayas rojas y blancas.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, groundY - 3, W, 9);
+    ctx.fillStyle = '#e53935';
+    const so = ((scroll % 28) + 28) % 28;
+    for (let x = -so - 28; x < W + 28; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, groundY + 6);
+      ctx.lineTo(x + 10, groundY + 6);
+      ctx.lineTo(x + 20, groundY - 3);
+      ctx.lineTo(x + 10, groundY - 3);
+      ctx.fill();
+    }
+  } else if (world.rail === 'neon') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, groundY - 2, W, 7);
+    ctx.fillStyle = `hsla(${(t * 60 + 180) % 360}, 100%, 70%, 0.6)`;
+    ctx.fillRect(0, groundY - 5, W, 3);
+  } else {
+    ctx.fillStyle = '#90a4ae';
+    ctx.fillRect(0, groundY - 2, W, 7);
+  }
 }
 
 export function drawScenery(ctx, W, H, groundY, scroll = 0, world = WORLDS[0], t = 0) {
@@ -259,9 +540,11 @@ export function drawScenery(ctx, W, H, groundY, scroll = 0, world = WORLDS[0], t
   drawSkyExtras(ctx, W, H, scroll, world, t);
   if (world.clouds) drawClouds(ctx, W, scroll);
   drawHills(ctx, W, groundY, scroll, world.hills);
-  if (t > 0) drawDeco(ctx, W, groundY, scroll, world.deco); // solo en la vía, no en los menús
-  drawGround(ctx, W, H, groundY, scroll, world);
+  if (t > 0) drawDeco(ctx, W, groundY, scroll, world.deco, t); // solo en la vía, no en los menús
+  drawGround(ctx, W, H, groundY, scroll, world, t);
   if (world.snow) drawSnow(ctx, W, H, t);
+  if (world.bubbles) drawBubbles(ctx, W, H, t);
+  if (world.leaves) drawLeaves(ctx, W, H, t);
 }
 
 // ---------- Monedas ----------

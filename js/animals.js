@@ -40,6 +40,26 @@ function ellipse(ctx, x, y, rx, ry, color, rot = 0) {
   ctx.fill();
 }
 
+// Oso a cuatro patas; con otros colores es el osito de gominola.
+function bear(ctx, swing, closed, col) {
+  legs(ctx, [-40, -22, 26, 44], -40, 40, 18, col.dark, null, swing);
+  ellipse(ctx, 6, -60, 58, 36, col.body);
+  circle(ctx, 50, -72, 10, col.body);
+  for (const ex of [-70, -38]) {
+    circle(ctx, ex, -100, 11, col.body);
+    circle(ctx, ex, -100, 5, col.dark);
+  }
+  circle(ctx, -54, -78, 28, col.body);
+  ellipse(ctx, -72, -70, 15, 11, col.snout);
+  circle(ctx, -82, -73, 5, '#3e2723');
+  eye(ctx, -60, -86, 5.5, closed);
+  eye(ctx, -44, -86, 5.5, closed);
+  if (col.shine) {
+    ellipse(ctx, -12, -80, 22, 9, 'rgba(255, 255, 255, 0.45)', -0.2);
+    circle(ctx, -62, -96, 6, 'rgba(255, 255, 255, 0.5)');
+  }
+}
+
 const DRAW = {
   vaca(ctx, swing, closed) {
     legs(ctx, [-46, -26, 30, 50], -40, 40, 14, '#fafafa', '#5d4037', swing);
@@ -168,6 +188,102 @@ const DRAW = {
     ctx.stroke();
     eye(ctx, -62, -98, 7, closed);
   },
+  pulpo(ctx, swing, closed) {
+    ctx.strokeStyle = '#ab47bc';
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const x0 = -32 + i * 13;
+      const sw = Math.sin(swing * 6 + i * 1.3) * 9;
+      ctx.beginPath();
+      ctx.moveTo(x0, -40);
+      ctx.quadraticCurveTo(x0 + sw - 8, -18, x0 + (i - 2.5) * 7 + sw, -7);
+      ctx.stroke();
+    }
+    ellipse(ctx, 0, -64, 42, 38, '#ba68c8');
+    circle(ctx, 18, -82, 7, '#ce93d8');
+    circle(ctx, 28, -62, 5, '#ce93d8');
+    circle(ctx, 8, -96, 4, '#ce93d8');
+    eye(ctx, -20, -66, 10, closed);
+    eye(ctx, 2, -66, 10, closed);
+    ctx.strokeStyle = '#6a1b9a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(-10, -50, 8, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  },
+  cangrejo(ctx, swing, closed) {
+    ctx.strokeStyle = '#c62828';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const sd of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const lx = sd * (14 + i * 12);
+        ctx.moveTo(lx, -28);
+        ctx.lineTo(lx + sd * 14, -14 + Math.sin(swing * 4 + i) * 4);
+        ctx.lineTo(lx + sd * 18, 0);
+      }
+    }
+    // Ojos con palitos y pinzas que se abren y cierran.
+    ctx.moveTo(-14, -48);
+    ctx.lineTo(-16, -66);
+    ctx.moveTo(8, -48);
+    ctx.lineTo(10, -66);
+    ctx.moveTo(-36, -40);
+    ctx.lineTo(-50, -56);
+    ctx.moveTo(36, -40);
+    ctx.lineTo(48, -56);
+    ctx.stroke();
+    ellipse(ctx, 0, -36, 44, 24, '#e53935');
+    circle(ctx, -12, -42, 5, '#ef9a9a');
+    const open = 0.35 + Math.abs(swing) * 0.8;
+    for (const [cx, sd] of [[-54, -1], [50, 1]]) {
+      ctx.fillStyle = '#e53935';
+      ctx.beginPath();
+      ctx.moveTo(cx, -62);
+      ctx.arc(cx, -62, 16, -Math.PI / 2 + sd * open, -Math.PI / 2 - sd * open + Math.PI * 2 * (sd > 0 ? 1 : -1), sd < 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    eye(ctx, -16, -70, 7, closed);
+    eye(ctx, 10, -70, 7, closed);
+    ctx.strokeStyle = '#7f0000';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(-3, -30, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  },
+  oso(ctx, swing, closed) {
+    bear(ctx, swing, closed, { body: '#8d6e63', dark: '#5d4037', snout: '#d7ccc8' });
+  },
+  gominola(ctx, swing, closed) {
+    bear(ctx, swing, closed, { body: 'rgba(239, 83, 80, 0.88)', dark: 'rgba(198, 40, 40, 0.9)', snout: 'rgba(255, 205, 210, 0.9)', shine: true });
+  },
+  conejo(ctx, swing, closed) {
+    const hop = Math.abs(swing) * 14;
+    ctx.translate(0, -hop);
+    ellipse(ctx, -10, -3, 14, 6, '#e0e0e0');
+    ellipse(ctx, 18, -3, 16, 7, '#e0e0e0');
+    ellipse(ctx, 6, -32, 32, 27, '#fafafa');
+    circle(ctx, 38, -38, 10, '#ffffff');
+    for (const [ex, rot] of [[-34, -0.25], [-18, 0.15]]) {
+      ellipse(ctx, ex, -92, 8, 24, '#fafafa', rot);
+      ellipse(ctx, ex, -90, 4, 16, '#f8bbd0', rot);
+    }
+    circle(ctx, -24, -58, 22, '#fafafa');
+    circle(ctx, -42, -54, 4, '#f48fb1');
+    eye(ctx, -32, -64, 5, closed);
+    eye(ctx, -18, -64, 5, closed);
+    ctx.strokeStyle = '#bdbdbd';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-44, -52);
+    ctx.lineTo(-58, -56);
+    ctx.moveTo(-44, -50);
+    ctx.lineTo(-58, -48);
+    ctx.stroke();
+  },
   marciano(ctx, swing, closed) {
     legs(ctx, [-12, 12], -20, 20, 10, '#7cb342', null, swing);
     ctx.strokeStyle = '#7cb342';
@@ -199,6 +315,11 @@ export const SPECIES = {
   pinguino: { w: 76, h: 92, sound: 'squeak', word: '¡CUA!' },
   dino: { w: 150, h: 100, sound: 'roar', word: '¡GRRR!' },
   marciano: { w: 76, h: 100, sound: 'beep', word: '¡BIP BIP!' },
+  pulpo: { w: 100, h: 104, sound: 'blub', word: '¡BLUB!' },
+  cangrejo: { w: 130, h: 80, sound: 'clack', word: '¡CLIC CLAC!' },
+  oso: { w: 140, h: 112, sound: 'growl', word: '¡GRUAU!' },
+  gominola: { w: 140, h: 112, sound: 'boing', word: '¡ÑAM ÑAM!' },
+  conejo: { w: 90, h: 116, sound: 'hop', word: '¡HOP!' },
 };
 
 export const SPECIES_IDS = Object.keys(SPECIES);

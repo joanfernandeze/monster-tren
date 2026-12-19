@@ -10,7 +10,7 @@ Cada partida tiene estas fases:
    - Hay que romper cajas, barriles y vallas (dos golpes), saltar animales, aplastar coches y recoger monedas.
    - A mitad de vía, se suben viajeros al vagón.
    - Al final espera el jefe, y en la estación hay fiesta de globos.
-   - Cada partida va a un mundo distinto: campo, desierto, nieve, selva y luna.
+   - Cada partida sale un mundo al azar, cada uno con su vía: campo, desierto, nieve, selva, bajo el mar, el espacio, el bosque y el mundo de caramelo.
 4. **Túnel de lavado:** un cepillo gigante que se mueve con las flechas (o arrastrando el dedo) y frota el barro.
 
 Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión de bomberos con escalera, uno de la basura, una excavadora y tres de superhéroes inventados (araña, gigante verde y rayo, con poderes en la vía).
