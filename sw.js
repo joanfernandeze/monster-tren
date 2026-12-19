@@ -29,6 +29,7 @@ const FILES = [
   'js/surprises.js',
   'js/drawExtras.js',
   'js/drawGadgets.js',
+  'js/powers.js',
   'js/gifts.js',
   'js/custom.js',
   'js/scenes/paint.js',

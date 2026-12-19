@@ -1,13 +1,14 @@
 // Fase B: el tren recorre la vía. Avanza solo; el niño salta y toca la bocina.
 import { RUN, SIZES, DIRT, BOSS, EXTRAS, TRACK, GADGETS } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
-import { generateTrack, barrelGroupSize, CAR_STEP } from '../track.js';
+import { generateTrack, barrelGroupSize, CAR_STEP, itemReach, itemWidth } from '../track.js';
+import { POWER, powerOf, placeStars, drawPowerStar, drawPowerButton } from '../powers.js';
 import { addSpots } from '../dirt.js';
 import { createRng, shuffle } from '../rng.js';
 import {
   drawScenery, drawButton, hitButton, drawCoin, drawCoinCounter, coinCounterTarget,
   drawStation, drawBox, drawRock, drawRamp, drawMud, drawProgress, drawBarrels, drawRollBarrel, BOX_COLORS,
-  drawCar, CAR_COLORS, drawTurbo, drawBalloon, drawPlatform, drawHand, drawFence, FENCE_COLORS, fillRoundRect,
+  drawCar, CAR_COLORS, drawTurbo, drawBalloon, drawPlatform, drawHand, drawFence, FENCE_COLORS, fillRoundRect, circle,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
@@ -40,6 +41,8 @@ export function createRun(game) {
   const hornBtn = { x: 0, y: 0, r: 100, color: '#fdd835', icon: 'horn', pressed: false };
   const jumpIds = new Set();
   const hornIds = new Set();
+  const powerBtn = { x: 0, y: 0, r: 78, pressed: false };
+  const powerIds = new Set();
   const routeBtns = { puente: { x: 0, y: 0, r: 95, pressed: false }, cueva: { x: 0, y: 0, r: 95, pressed: false } };
   const darkness = createDarkness();
 
@@ -51,6 +54,8 @@ export function createRun(game) {
   let station, board;
   let mission, cardT, surprises, chaseT, dino, camShift, fork;
   let level, eggFound, eggAlt;
+  let zaps, rings; // rayos y ondas del superpoder (solo dibujo)
+  let charge, power, superPower; // estrellas cogidas; poder en marcha { t, left }; el poder de este tren
   let cannon, trampT, superUsed; // cañón con el tren dentro; tiempo desde el último bote de trampolín
 
   const groundY = () => view.H - 120;
@@ -67,6 +72,8 @@ export function createRun(game) {
     hornBtn.y = y;
     jumpBtn.x = view.W - view.safe.right - 130;
     jumpBtn.y = y;
+    powerBtn.x = jumpBtn.x - 30;
+    powerBtn.y = y - 215;
     routeBtns.puente.x = view.W / 2 - 170;
     routeBtns.cueva.x = view.W / 2 + 170;
     routeBtns.puente.y = 250;
@@ -406,6 +413,274 @@ export function createRun(game) {
     fx.burst(it.x, -it.alt, { count: 16, colors: ['#ffeb3b', '#ffffff', '#ff9800'], speed: 360, gravity: 200, life: 0.8, size: 22, shape: 'star' });
   }
 
+  // ---------- Superpoder ----------
+  const powerOn = (kind) => power && superPower.kind === kind;
+
+  function takeStar(it) {
+    it.done = true;
+    fx.burst(it.x, -it.alt, { count: 14, colors: ['#ffd600', '#ffffff', '#ff6f00'], speed: 300, gravity: 200, life: 0.8, size: 20, shape: 'star' });
+    if (power || charge >= POWER.charge) {
+      giveCoins(1, it.x, it.alt); // ya está lleno: una moneda
+      return;
+    }
+    charge += 1;
+    game.sound('pop');
+    if (charge >= POWER.charge) {
+      game.sound('yay');
+      uiFx.text(powerBtn.x - 60, powerBtn.y - 130, '¡SUPERPODER!', { style: 'boom', size: 38, life: 1.4 });
+      game.speak('¡Superpoder listo!');
+    }
+  }
+
+  function usePower() {
+    if (charge < POWER.charge || power || arrived || cannon || startT > 0) return;
+    if (station.state === 'braking' || station.state === 'boarding') return;
+    charge = 0;
+    const k = superPower.kind;
+    const time = k === 'fly' ? POWER.flyTime : k === 'magnet' ? POWER.magnetTime : k === 'shield' ? POWER.shieldTime : 1;
+    power = { t: 0, time };
+    game.sound(superPower.sound);
+    game.speak(superPower.say);
+    uiFx.text(view.W / 2, 200, superPower.say.toUpperCase(), { style: 'boom', size: 46, life: 1.6 });
+    if (k === 'blast') {
+      blast();
+    } else if (k === 'fly') {
+      // Sube y vuela por encima de todo, entre monedas.
+      stun = 0;
+      const f = front();
+      addItems(Array.from({ length: POWER.flyCoins }, (_, i) => ({
+        kind: 'coin', x: f + 420 + i * 150, alt: POWER.flyAlt + th * 0.45 + Math.sin(i * 0.9) * 40,
+      })));
+    } else if (k === 'shield') {
+      turboT = Math.max(turboT, POWER.shieldTime);
+      stun = 0;
+      if (superPower.style === 'water') spots = []; // la manguera también lo deja limpio
+    }
+  }
+
+  // Rompe o aparta una cosa de la vía con el superpoder (dando sus monedas).
+  function zapItem(it) {
+    if (it.done && it.kind !== 'barrier' && it.kind !== 'drawbridge') return false;
+    const st = superPower.style;
+    const colors = [superPower.color, '#ffffff', '#ffeb3b'];
+    let cx = it.x + itemWidth(it) / 2;
+    switch (it.kind) {
+      case 'box': breakBox(it); break;
+      case 'barrels': breakBarrels(it); break;
+      case 'rollbarrel':
+        breakRollBarrel(it);
+        if (!it.cleared) giveCoins(it.coins, cx, 60);
+        break;
+      case 'rock':
+        it.broken = true;
+        it.done = true;
+        explode(cx, SIZES.rock.h / 2, 0.9, [...world.rock, '#ffffff']);
+        giveCoins(1, cx, SIZES.rock.h);
+        break;
+      case 'fence':
+        it.broken = true;
+        it.done = true;
+        explode(cx, SIZES.fence.h / 2, 1.2, FENCE_COLORS);
+        giveCoins(it.coins, cx, SIZES.fence.h * 0.6);
+        tally('fence');
+        break;
+      case 'cars':
+        for (let i = 0; i < it.count; i++) if (it.cars[i] === 'ok') explodeCar(it, i);
+        it.done = true;
+        break;
+      case 'animal':
+        if (it.state === 'duck' || it.gone) return false;
+        cx = it.x + SPECIES[it.species].w / 2;
+        it.state = 'happy';
+        it.k = 0;
+        it.done = true;
+        animalSays(it);
+        giveCoins(it.coins, cx, SPECIES[it.species].h);
+        break;
+      case 'barrier':
+      case 'drawbridge':
+        if (it.state !== 'idle') return false;
+        openGate(it);
+        break;
+      case 'mud':
+        it.done = true;
+        break;
+      default:
+        return false;
+    }
+    // Lo que se ve, según el tren.
+    if (st === 'zap') zaps.push({ x: cx, t: 0 });
+    if (st === 'water') fx.burst(cx, -60, { count: 18, colors: ['#4fc3f7', '#e1f5fe', '#ffffff'], speed: 320, gravity: 900, life: 0.8, size: 16, up: 200 });
+    else fx.burst(cx, -60, { count: 10, colors, speed: 300, gravity: 400, life: 0.8, size: 18, shape: 'star' });
+    return true;
+  }
+
+  // Golpe de superpoder al jefe (cuenta como un pisotón).
+  function zapBoss() {
+    if (boss.state !== 'wait') return;
+    const res = stompBoss(boss);
+    shake = 0.5;
+    game.sound('boing');
+    fx.burst(boss.x + boss.w / 2, -(boss.h + 60), { count: 14, colors: ['#ffeb3b', '#ffffff'], speed: 320, gravity: 300, life: 0.9, size: 24, shape: 'star' });
+    if (res === 'defeated') bossDefeated();
+    else fx.text(boss.x + boss.w / 2, -(boss.h + 190), '¡ZAS!', { style: 'boom', size: 40 });
+  }
+
+  // ¡Pum! Todo lo que hay delante en la pantalla.
+  function blast() {
+    const f = front();
+    const reach = f + view.W * POWER.blastReach;
+    for (const it of items) {
+      if (it.x > reach) break;
+      if (it.x + itemWidth(it) > back() - 50) zapItem(it);
+    }
+    if (boss.x < reach) zapBoss();
+    shake = 0.7;
+    const st = superPower.style;
+    if (st === 'steam') {
+      for (let i = 0; i < 14; i++) fx.burst(f + i * 70, -80 - (i % 3) * 60, { count: 3, colors: ['#ffffff', '#eceff1', '#cfd8dc'], speed: 120, gravity: -120, life: 1.4, size: 60 });
+    } else if (st === 'quake') {
+      airborne = true;
+      vy = Math.max(vy, 500);
+      fx.burst(x, -4, { count: 30, colors: ['#a1887f', '#d7ccc8', '#8d6e63'], speed: 460, gravity: 1300, life: 1, size: 20, up: 320 });
+    } else if (st === 'roar') {
+      rings.push({ x: f, t: 0 });
+    }
+  }
+
+  function updatePower(dt) {
+    zaps = zaps.filter((z) => (z.t += dt) < 0.4);
+    rings = rings.filter((r) => (r.t += dt) < 1);
+    if (!power) return;
+    power.t += dt;
+    const k = superPower.kind;
+    if (k === 'fly' && (boss.x - front() < 700 || station.state !== 'ahead' && station.state !== 'done')) power.t = power.time;
+    if (k === 'magnet') {
+      // Las monedas, gemas y estrellas cercanas vuelan hacia el tren.
+      const cx = x + ((bb.minX + bb.maxX) / 2) * s;
+      const calt = alt + th / 2;
+      for (const it of items) {
+        if ((it.kind !== 'coin' && it.kind !== 'gem' && it.kind !== 'star') || it.done) continue;
+        if (it.x > front() + POWER.magnetRange) break;
+        if (it.x < back() - 300) continue;
+        it.fall = null;
+        it.x += (cx - it.x) * Math.min(1, dt * 5);
+        it.alt += (calt - it.alt) * Math.min(1, dt * 5);
+        if (Math.random() < 0.15) fx.burst(it.x, -it.alt, { count: 1, colors: [superPower.color, '#ffffff'], speed: 60, gravity: 0, life: 0.4, size: 10, shape: 'star' });
+      }
+    }
+    if (k === 'shield') {
+      // Rompe lo que tiene delante según avanza.
+      const f = front();
+      for (const it of items) {
+        if (it.x > f + POWER.shieldReach) break;
+        if (it.x + itemWidth(it) > back()) zapItem(it);
+      }
+      if (boss.x - f < POWER.shieldReach) zapBoss();
+      const st = superPower.style;
+      if (st === 'water' && Math.random() < 0.8) fx.burst(f + 20, -(alt + th * 0.55), { count: 3, colors: ['#4fc3f7', '#e1f5fe', '#ffffff'], speed: 120, gravity: 500, life: 0.6, size: 14, dx: speed + 520, up: 120 });
+      if (st === 'dig' && Math.random() < 0.6) fx.burst(f, -20, { count: 3, colors: ['#8d6e63', '#a1887f', '#ffb300'], speed: 300, gravity: 1200, life: 0.7, size: 14, up: 300 });
+      if (st === 'dash' && Math.random() < 0.8) fx.burst(back(), -(alt + th * (0.2 + Math.random() * 0.6)), { count: 1, colors: ['#29b6f6', '#e1f5fe'], speed: 40, gravity: 0, life: 0.4, size: 24 });
+    }
+    if (superPower.style === 'rocket') {
+      fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
+      fx.flame(back() + 10, -(alt + th * 0.6), speed * 0.2);
+    }
+    if (power.t >= power.time) power = null;
+  }
+
+  // Dibujo del poder en marcha, detrás del tren (globos, telaraña, imán).
+  function drawPowerBehind(ctx, base) {
+    const st = superPower.style;
+    const tx = trainScreenX();
+    const top = base - alt - th;
+    const mid = tx + ((bb.minX + bb.maxX) / 2) * s;
+    if (st === 'balloons') {
+      const colors = ['#ec407a', '#ffeb3b', '#29b6f6', '#66bb6a'];
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const bx = mid + (i - 1.5) * 60;
+        const by = top - 150 - (i % 2) * 40;
+        ctx.beginPath();
+        ctx.moveTo(mid + (i - 1.5) * 30, top + 10);
+        ctx.lineTo(bx, by + 40);
+        ctx.stroke();
+        drawBalloon(ctx, bx, by, 38, colors[i], t + i);
+      }
+    } else if (st === 'swing') {
+      // Telaraña colgada del cielo.
+      const ax = tx + bb.maxX * s * 0.3;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(ax, top + 20);
+      ctx.lineTo(ax + 160, -20);
+      ctx.stroke();
+    } else if (st === 'magnet' || st === 'vacuum') {
+      const k = (t * 2) % 1;
+      ctx.strokeStyle = st === 'magnet' ? 'rgba(229, 57, 53, 0.5)' : 'rgba(67, 160, 71, 0.5)';
+      ctx.lineWidth = 6;
+      for (let i = 0; i < 3; i++) {
+        const r = 80 + ((k + i / 3) % 1) * 260;
+        ctx.globalAlpha = 1 - ((k + i / 3) % 1);
+        ctx.beginPath();
+        ctx.arc(mid, base - alt - th / 2, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else if (st === 'dash') {
+      ctx.fillStyle = 'rgba(41, 182, 246, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(mid, base - alt - th / 2, bb.w * s * 0.65, th * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Delante del tren: sirena, llamas del cohete, rayos y ondas del rugido.
+  function drawPowerFront(ctx, camX, base) {
+    for (const z of zaps) {
+      // Rayo del cielo a lo que rompe.
+      const zx = z.x - camX;
+      ctx.globalAlpha = 1 - z.t / 0.4;
+      ctx.strokeStyle = '#fff176';
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(zx + 40, 0);
+      for (let i = 1; i <= 6; i++) ctx.lineTo(zx + (i % 2 ? -30 : 30), (base * i) / 6);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    for (const r of rings) {
+      ctx.strokeStyle = `rgba(118, 255, 3, ${1 - r.t})`;
+      ctx.lineWidth = 14;
+      for (let i = 0; i < 3; i++) {
+        const rr = 60 + r.t * 900 - i * 90;
+        if (rr <= 0) continue;
+        ctx.beginPath();
+        ctx.arc(r.x - camX, base - th * 0.6, rr, -0.8, 0.8);
+        ctx.stroke();
+      }
+    }
+    if (!power) return;
+    const st = superPower.style;
+    const tx = trainScreenX();
+    const top = base - alt - th;
+    if (st === 'siren') {
+      const on = Math.sin(t * 14) > 0;
+      const sx = tx + bb.maxX * s * 0.5;
+      circle(ctx, sx - 26, top - 24, 20, on ? '#ff1744' : '#b71c1c');
+      circle(ctx, sx + 26, top - 24, 20, on ? '#0d47a1' : '#448aff');
+      ctx.fillStyle = on ? 'rgba(255, 23, 68, 0.18)' : 'rgba(68, 138, 255, 0.18)';
+      ctx.beginPath();
+      ctx.arc(sx, top - 24, 260, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   // ---------- Trampolín, paso a nivel, puente levadizo y cañón ----------
   // Bocadillo con la bocina encima de lo que se abre o se dispara con ella.
   function drawHornBubble(ctx, cx, cy) {
@@ -721,6 +996,8 @@ export function createRun(game) {
           giveCoins(2, it.x, it.alt);
           fx.burst(it.x, -it.alt, { count: 12, colors: [it.color, '#ffffff'], speed: 300, gravity: 300, life: 0.8, size: 20, shape: 'star' });
         }
+      } else if (it.kind === 'star') {
+        if (it.x + 32 > cl && it.x - 32 < cr && it.alt + 32 > alt && it.alt - 32 < alt + th) takeStar(it);
       } else if (it.kind === 'egg') {
         if (it.x + EGG_R > cl && it.x - EGG_R < cr && it.alt + EGG_R > alt && it.alt - EGG_R < alt + th) {
           it.done = true;
@@ -735,13 +1012,15 @@ export function createRun(game) {
         if (x >= it.x - 10 && x <= it.x + GADGETS.trampoline.w && alt < 30 && vy <= 0) bounceTrampoline(it);
         else if (x > it.x + GADGETS.trampoline.w) it.done = true;
       } else if (it.kind === 'barrier' || it.kind === 'drawbridge') {
-        if (it.state !== 'open' && f > gateStop(it)) {
+        if (powerOn('fly') && it.state === 'idle' && gateStop(it) - f < 300) openGate(it);
+        if (it.state !== 'open' && f > gateStop(it) && !powerOn('fly')) {
           // Cortan el paso hasta que se abren (también saltando).
           x -= f - gateStop(it);
           speed = Math.min(speed, 0);
         } else if (it.state === 'open' && b > it.x + GADGETS[it.kind].w) it.done = true;
       } else if (it.kind === 'cannon') {
-        if (it.state === 'idle' && f >= it.x + 40) loadCannon(it);
+        if (it.state === 'idle' && f >= it.x + 40 && !powerOn('fly')) loadCannon(it);
+        else if (it.state === 'idle' && b > it.x + GADGETS.cannon.w) it.done = true;
         else if (it.state === 'fired') it.done = true;
       } else if (it.kind === 'box') {
         const size = SIZES.boxes[it.variant];
@@ -789,7 +1068,9 @@ export function createRun(game) {
         }
         if (b > it.x + SIZES.rock.w + 40) it.done = true;
       } else if (it.kind === 'fence') {
-        if (f >= it.x && b <= it.x + SIZES.fence.w) hitFence(it, f);
+        if (powerOn('fly') && alt > SIZES.fence.h) {
+          if (b > it.x + SIZES.fence.w) it.done = true;
+        } else if (f >= it.x && b <= it.x + SIZES.fence.w) hitFence(it, f);
         else if (b > it.x + SIZES.fence.w) it.done = true;
       } else if (it.kind === 'mud') {
         if (x >= it.x && x <= it.x + SIZES.mud.w && alt < 5) splashMud(it);
@@ -855,11 +1136,20 @@ export function createRun(game) {
       speed = speed > top ? Math.max(top, speed - RUN.decel * dt) : Math.min(top, speed + RUN.accel * dt);
     }
     // Barrera o puente cerrado delante: frena poco a poco hasta pararse justo antes.
-    const gate = !arrived && closedGate();
+    const gate = !arrived && !powerOn('fly') && closedGate();
     if (gate) speed = Math.min(speed, Math.sqrt(2 * 900 * Math.max(0, gateStop(gate) - front() - 2)));
     x = Math.max(0, x + speed * dt);
     wheelRot += (speed * dt) / (wheelR * s);
 
+    if (powerOn('fly')) {
+      // Superpoder de volar: arriba, por encima de todo, meciéndose un poco.
+      airborne = true;
+      onRamp = false;
+      vy = 0;
+      const sway = superPower.style === 'swing' ? Math.sin(t * 2.5) * 70 : Math.sin(t * 3) * 18;
+      alt += (POWER.flyAlt + sway - alt) * Math.min(1, dt * 3);
+      return;
+    }
     if (airborne) {
       vy -= gravity * dt;
       alt += vy * dt;
@@ -1194,6 +1484,13 @@ export function createRun(game) {
       dino = null;
       fork = { x: track.forkX, len: track.forkLen, state: 'ahead', route: null };
       // Huevo dorado: solo se alcanza saltando (más alto que el tren, por debajo de lo que salta).
+      superPower = powerOf(train.id);
+      charge = 0;
+      power = null;
+      zaps = [];
+      rings = [];
+      powerIds.clear();
+      addItems(placeStars(track, itemReach));
       cannon = null;
       trampT = 0;
       superUsed = false;
@@ -1207,6 +1504,7 @@ export function createRun(game) {
       if (station) station.held = null;
       jumpIds.clear();
       hornIds.clear();
+      powerIds.clear();
     },
     resize() {
       layout();
@@ -1216,9 +1514,12 @@ export function createRun(game) {
     debug: () => ({
       x, alt, speed, airborne, coins, turboT, party, boss, world: world.id, front: front(), back: back(), items,
       station, passengers: board.list, wagons: wagonRects(), cam: cam(), base: groundY() + camY,
-      mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound,
+      mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound, charge, power, superPower,
     }),
     chooseRoute,
+    fillPower: () => {
+      charge = POWER.charge;
+    },
     warp: (nx) => {
       x = nx;
       for (const it of items) if (it.x < nx) it.done = true;
@@ -1247,6 +1548,7 @@ export function createRun(game) {
       updateSurprises(dt);
       updateFork();
       updateGadgets(dt);
+      updatePower(dt);
       if (turboT > 0 && !cannon) {
         for (let i = 0; i < 2; i++) fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
       }
@@ -1400,8 +1702,10 @@ export function createRun(game) {
         ctx.stroke();
         ctx.restore();
       }
+      if (power) drawPowerBehind(ctx, base);
       if (!cannon) drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots, custom: game.store.state.custom[train.id], hat: game.store.state.hat });
       drawWalkers(ctx, camX, base);
+      drawPowerFront(ctx, camX, base);
       // Pista: la bocina abre la barrera / el puente y dispara el cañón.
       const waitIt = cannon || closedGate();
       if (waitIt && (cannon ? cannon.k > 0.5 : waitIt.state === 'idle' && waitIt.animT > 0.4)) drawHornBubble(ctx, waitIt.x + GADGETS[waitIt.kind].w / 2 - camX, base - GADGETS[waitIt.kind].h - 150);
@@ -1421,10 +1725,11 @@ export function createRun(game) {
         if (!inCave) drawNightSky(ctx, view.W, view.H, dark, t);
       }
       for (const it of items) {
-        if ((it.kind !== 'gem' && it.kind !== 'egg') || it.done) continue;
+        if ((it.kind !== 'gem' && it.kind !== 'egg' && it.kind !== 'star') || it.done) continue;
         const ix = it.x - camX;
         if (ix < -100 || ix > view.W + 100) continue;
         if (it.kind === 'gem') drawGem(ctx, ix, base - it.alt, GEM_R, t, it.color);
+        else if (it.kind === 'star') drawPowerStar(ctx, ix, base - it.alt - Math.sin(t * 4 + it.x) * 6, 30, t + it.x);
         else drawEgg(ctx, ix, base - it.alt + Math.sin(t * 3) * 6, EGG_R, t);
       }
 
@@ -1467,6 +1772,8 @@ export function createRun(game) {
         jumpBtn.pulse = boss.state !== 'defeated' && boss.x - front() < 900;
         drawButton(ctx, jumpBtn, t);
         drawButton(ctx, hornBtn, t);
+        powerBtn.pressed = powerIds.size > 0;
+        drawPowerButton(ctx, powerBtn, superPower.style, charge, power ? 1 - power.t / power.time : 0, t);
         // Lleva rato esperando delante de la barrera o dentro del cañón: la mano señala la bocina.
         const gate = closedGate();
         if ((cannon && cannon.k > 1.2) || (gate && gate.state === 'idle' && gate.animT > 2)) {
@@ -1512,6 +1819,9 @@ export function createRun(game) {
       } else if (hitButton(hornBtn, p)) {
         hornIds.add(p.id);
         honk();
+      } else if (hitButton(powerBtn, p)) {
+        powerIds.add(p.id);
+        usePower();
       }
     },
     move(p) {
@@ -1529,10 +1839,12 @@ export function createRun(game) {
       }
       jumpIds.delete(p.id);
       hornIds.delete(p.id);
+      powerIds.delete(p.id);
     },
     key(code, isDown) {
       if (isDown && (code === 'Space' || code === 'ArrowUp' || code === 'KeyW')) doJump();
       if (isDown && (code === 'KeyH' || code === 'KeyB')) honk();
+      if (isDown && (code === 'KeyP' || code === 'KeyS')) usePower();
     },
   };
 }
