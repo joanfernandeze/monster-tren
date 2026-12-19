@@ -1,5 +1,5 @@
 // Fase B: el tren recorre la vía. Avanzar (mantener pulsado), Saltar (tocar) y Bocina (tocar).
-import { RUN, SIZES, DIRT } from '../config.js';
+import { RUN, SIZES, DIRT, BOSS } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { generateTrack, barrelGroupSize, CAR_STEP } from '../track.js';
 import { addSpots } from '../dirt.js';
@@ -13,10 +13,12 @@ import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
 import { SPECIES, drawAnimal } from '../animals.js';
 import { createParty } from '../party.js';
+import { worldAt } from '../worlds.js';
+import {
+  createBoss, bossContact, stompBoss, updateBoss, jumpInFront, drawBoss,
+} from '../boss.js';
 
-const ROCK_COLORS = ['#90a4ae', '#607d8b', '#cfd8dc'];
 const BARREL_COLORS = ['#e53935', '#eeeeee', '#b71c1c'];
-const FIELD_ANIMALS = ['vaca', 'oveja', 'cerdo'];
 const FIREWORK_COLORS = [['#ff1744', '#ffeb3b'], ['#00e5ff', '#ffffff'], ['#76ff03', '#ffeb3b'], ['#d500f9', '#ff80ab'], ['#ff9100', '#ffffff']];
 
 export function createRun(game) {
@@ -32,6 +34,7 @@ export function createRun(game) {
   let train, bb, s, th, wheelR, track, items, rng, fx, uiFx;
   let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT;
   let party, partyEndT, fireworkT, crunchTextAt;
+  let world, gravity, boss, laughAt, booms;
   let coins, spots, camY, shake, arrived, arriveT, t, flying;
 
   const groundY = () => view.H - 120;
@@ -127,7 +130,7 @@ export function createRun(game) {
     if (it.hits >= RUN.rockHitsToBreak) {
       it.broken = true;
       it.done = true;
-      explode(it.x + SIZES.rock.w / 2, SIZES.rock.h / 2, 0.9, ROCK_COLORS);
+      explode(it.x + SIZES.rock.w / 2, SIZES.rock.h / 2, 0.9, [...world.rock, '#ffffff']);
       return;
     }
     x -= f - it.x + 4; // sacar el morro de la roca
@@ -176,6 +179,55 @@ export function createRun(game) {
     game.sound('turbo');
     fx.text(x + 60, -(alt + th + 80), '¡TURBO!', { style: 'boom', size: 44, vx: RUN.turboSpeed * 0.9 });
     fx.burst(it.x, -it.alt, { count: 16, colors: ['#ffeb3b', '#ffffff', '#ff9800'], speed: 360, gravity: 200, life: 0.8, size: 22, shape: 'star' });
+  }
+
+  // ---------- Jefe final ----------
+  function bossInteract() {
+    const c = bossContact(boss, { front: front(), back: back(), alt });
+    if (c === 'block') {
+      // Le corta el paso: el tren rebota y el jefe se ríe. El botón de saltar da la pista.
+      x -= front() - (boss.x - 6);
+      speed = RUN.bounceSpeed;
+      stun = RUN.stunTime;
+      turboT = 0;
+      boss.laugh = 1.2;
+      shake = 0.3;
+      game.sound('bonk');
+      if (t - laughAt > 1.2) {
+        laughAt = t;
+        game.sound('laugh');
+        fx.text(boss.x + boss.w * 0.3, -(boss.h + 170), '¡JA, JA!', { color: '#6a1b9a' });
+      }
+    } else if (c === 'stomp') {
+      const res = stompBoss(boss);
+      airborne = true;
+      vy = 760;
+      speed = -160;
+      stun = 0.25;
+      turboT = 0;
+      shake = 0.4;
+      game.sound('boing');
+      fx.burst(boss.x + boss.w / 2, -(boss.h + 60), { count: 14, colors: ['#ffeb3b', '#ffffff'], speed: 320, gravity: 300, life: 0.9, size: 24, shape: 'star' });
+      if (res === 'defeated') bossDefeated();
+      else fx.text(boss.x + boss.w / 2, -(boss.h + 190), '¡BOING!', { style: 'boom', size: 40 });
+    } else if (c === 'over') {
+      jumpInFront(boss, front());
+      game.sound('laugh');
+    }
+  }
+
+  function bossDefeated() {
+    const cx = boss.x + boss.w / 2;
+    const debris = ['#7b1fa2', '#e040fb', '#212121', '#ff9800'];
+    explode(cx, boss.h * 0.6, 2.2, debris);
+    booms = [
+      { at: t + 0.3, x: cx - 90, alt: boss.h * 0.9, debris },
+      { at: t + 0.6, x: cx + 80, alt: boss.h * 0.4, debris },
+    ];
+    shake = 0.8;
+    uiFx.confetti(view.W, 120);
+    game.sound('fanfare');
+    giveCoins(BOSS.coins, cx, boss.h);
   }
 
   function splashMud(it) {
@@ -383,7 +435,7 @@ export function createRun(game) {
     wheelRot += (speed * dt) / (wheelR * s);
 
     if (airborne) {
-      vy -= RUN.gravity * dt;
+      vy -= gravity * dt;
       alt += vy * dt;
       const g = groundAt(x);
       if (vy <= 0 && alt <= g.h) {
@@ -456,6 +508,11 @@ export function createRun(game) {
       wheelR = train.pieces.find((p) => p.type === 'wheel').w / 2;
       rng = createRng(Date.now() >>> 0);
       track = generateTrack(rng);
+      world = worldAt(game.store.nextWorld());
+      gravity = RUN.gravity * world.gravity; // en la luna se salta más alto
+      boss = createBoss(track.bossX);
+      laughAt = -9;
+      booms = [];
       items = track.items.map((it) => ({
         ...it,
         done: false,
@@ -467,7 +524,7 @@ export function createRun(game) {
         animT: 0,
         k: 0,
         rot: 0,
-        species: it.kind === 'animal' ? FIELD_ANIMALS[it.variant % FIELD_ANIMALS.length] : null,
+        species: it.kind === 'animal' ? world.animals[it.variant % world.animals.length] : null,
         cars: it.kind === 'cars' ? Array(it.count).fill('ok') : null,
       }));
       x = 0;
@@ -508,7 +565,7 @@ export function createRun(game) {
     },
     resize: layout,
     // Para las pruebas en el ordenador (ver main.js).
-    debug: () => ({ x, alt, speed, airborne, coins, turboT, party, front: front(), back: back(), items }),
+    debug: () => ({ x, alt, speed, airborne, coins, turboT, party, boss, world: world.id, front: front(), back: back(), items }),
     warp: (nx) => {
       x = nx;
       for (const it of items) if (it.x < nx) it.done = true;
@@ -525,7 +582,20 @@ export function createRun(game) {
         for (let i = 0; i < 2; i++) fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
       }
       updateMovers(dt);
-      if (!arrived) collide();
+      updateBoss(boss, dt);
+      for (const bm of booms) {
+        if (t >= bm.at) {
+          bm.done = true;
+          fx.explode(bm.x, -bm.alt, { scale: 1.4, debris: bm.debris, word: false });
+          game.sound('boom');
+          shake = 0.5;
+        }
+      }
+      booms = booms.filter((bm) => !bm.done);
+      if (!arrived) {
+        collide();
+        bossInteract();
+      }
       if (!arrived && x >= track.length) arrived = true;
       if (arrived && arriveT === 0 && track.length + 200 - x < 4) {
         arriveT = 0.001;
@@ -575,7 +645,7 @@ export function createRun(game) {
 
       ctx.save();
       ctx.translate(sx, sy);
-      drawScenery(ctx, view.W, view.H, base, camX);
+      drawScenery(ctx, view.W, view.H, base, camX, world, t);
       drawStation(ctx, track.length + 200 - camX, base, t);
       for (const it of items) {
         const ix = it.x - camX;
@@ -598,13 +668,14 @@ export function createRun(game) {
         } else if (it.kind === 'turbo') {
           if (!it.taken) drawTurbo(ctx, ix, base - it.alt - Math.sin(t * 3 + it.x) * 8, SIZES.turbo.r, t);
         } else if (it.kind === 'rock') {
-          if (!it.broken) drawRock(ctx, ix, base, SIZES.rock.w, SIZES.rock.h);
+          if (!it.broken) drawRock(ctx, ix, base, SIZES.rock.w, SIZES.rock.h, world.rock);
         } else if (it.kind === 'ramp') {
           drawRamp(ctx, ix, base, SIZES.ramp.w, SIZES.ramp.h);
         } else if (it.kind === 'mud') {
           drawMud(ctx, ix, base, SIZES.mud.w);
         }
       }
+      if (boss.state !== 'defeated' && boss.x - camX < view.W + 200) drawBoss(ctx, boss, boss.x - camX, base);
       const bounce = !airborne && speed > 20 ? Math.abs(Math.sin(t * 14)) * 4 : 0;
       drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots });
       fx.draw(ctx, -camX, base);
@@ -631,6 +702,7 @@ export function createRun(game) {
         jumpBtn.pressed = jumpIds.size > 0;
         hornBtn.pressed = hornIds.size > 0;
         hornBtn.pulse = animalAhead();
+        jumpBtn.pulse = boss.state !== 'defeated' && boss.x - front() < 900;
         drawButton(ctx, goBtn, t);
         drawButton(ctx, jumpBtn, t);
         drawButton(ctx, hornBtn, t);

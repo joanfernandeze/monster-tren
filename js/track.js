@@ -54,7 +54,7 @@ function allowed(kind, last, full, turbos, cfg) {
 
 export function generateTrack(rng, cfg = TRACK) {
   const items = [];
-  const end = cfg.length - cfg.endMargin;
+  const end = cfg.length - cfg.bossZone;
   let x = cfg.start;
   let last = null;
   let coins = 0;
@@ -68,7 +68,7 @@ export function generateTrack(rng, cfg = TRACK) {
     return i >= 0 ? bag.splice(i, 1)[0] : 'mud';
   }
 
-  while (x < end) {
+  while (x < end - 900) {
     const full = coins >= cfg.coinBudget;
     const kind = next(full);
     let width = 0;
@@ -135,5 +135,5 @@ export function generateTrack(rng, cfg = TRACK) {
   }
 
   items.sort((a, b) => a.x - b.x);
-  return { length: cfg.length, items };
+  return { length: cfg.length, items, bossX: cfg.length - cfg.bossFromEnd };
 }

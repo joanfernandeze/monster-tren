@@ -163,6 +163,8 @@ const SOUNDS = {
     tone(500, 0.3, { type: 'sine', to: 1500, vol: 0.05 });
     noise(0.5, { vol: 0.18, freq: 3000, type: 'bandpass', delay: 0.28 });
   },
+  laugh: () => [0, 0.18, 0.36].forEach((d) => tone(330 - d * 100, 0.14, { type: 'square', to: 250, vol: 0.14, lp: 1400, delay: d })),
+  boing: () => tone(180, 0.45, { type: 'sine', to: 620, vol: 0.3, vib: { rate: 18, depth: 40 } }),
   beep: () => [880, 660, 990].forEach((f, i) => tone(f, 0.1, { type: 'sine', vol: 0.2, delay: i * 0.12, vib: { rate: 30, depth: 40 } })),
 };
 

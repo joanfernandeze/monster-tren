@@ -129,3 +129,11 @@ test('cada partida trae 1 o 2 turbos, nunca en el aire', () => {
     for (const tb of turbos) assert.ok(tb.alt > 0 && tb.alt < 150);
   }
 });
+
+test('el final de la vía queda libre para el jefe', () => {
+  for (const seed of SEEDS) {
+    const { items, bossX, length } = generateTrack(createRng(seed));
+    assert.ok(bossX > length - 2600 && bossX < length - 1200, `semilla ${seed}: ${bossX}`);
+    for (const it of items) assert.ok(it.x + itemWidth(it) < bossX - 600, `semilla ${seed}: ${it.kind} en ${it.x}`);
+  }
+});

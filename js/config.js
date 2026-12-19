@@ -56,6 +56,18 @@ export const TRACK = {
   carGap: 260, // distancia desde el final de la rampa hasta los coches (donde aterriza el tren)
   turboAlt: 90,
   maxTurbos: 2,
+  bossZone: 3200, // los últimos metros sin obstáculos: ahí espera el jefe
+  bossFromEnd: 1900, // el jefe empieza aquí antes del final
+};
+
+export const BOSS = {
+  w: 300,
+  h: 190,
+  stompAlt: 0.45, // si el tren le llega por encima de esta fracción de su altura, es pisotón
+  retreat: 450, // tras cada pisotón retrocede esto
+  retreatTime: 0.8,
+  hitsToWin: 3,
+  coins: 10, // lluvia de monedas al ganarle
 };
 
 export const SIZES = {

@@ -1,4 +1,6 @@
 // Utilidades de dibujo compartidas. Todo en coordenadas lógicas (alto 720).
+import { WORLDS } from './worlds.js';
+
 export const FONT = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
 export const MUD = '#6d4c2f';
 
@@ -52,10 +54,11 @@ export function blobPath(ctx, spot) {
 }
 
 // ---------- Paisaje ----------
-export function drawSky(ctx, W, H) {
+// Sin mundo se usa el campo (pantallas de menú). Ver worlds.js.
+export function drawSky(ctx, W, H, world = WORLDS[0]) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#4fc3f7');
-  g.addColorStop(1, '#e1f5fe');
+  g.addColorStop(0, world.sky[0]);
+  g.addColorStop(1, world.sky[1]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 }
@@ -82,10 +85,36 @@ export function drawClouds(ctx, W, scroll) {
   }
 }
 
-export function drawHills(ctx, W, groundY, scroll) {
+// Sol (desierto), estrellas y la Tierra (luna).
+function drawSkyExtras(ctx, W, H, scroll, world, t) {
+  if (world.sun) {
+    circle(ctx, W * 0.78, 130, 90, 'rgba(255, 241, 118, 0.4)');
+    circle(ctx, W * 0.78, 130, 64, '#fff176');
+  }
+  if (world.stars) {
+    for (let i = 0; i < 60; i++) {
+      const sx = (((i * 977) % 1000) / 1000) * W;
+      const sy = (((i * 613) % 1000) / 1000) * H * 0.55;
+      const tw = 0.5 + 0.5 * Math.sin(t * 2 + i);
+      circle(ctx, sx, sy, 1.5 + (i % 3), `rgba(255, 255, 255, ${0.4 + tw * 0.6})`);
+    }
+  }
+  if (world.earth) {
+    const ex = W * 0.8 - (scroll * 0.01) % 200;
+    circle(ctx, ex, 140, 56, '#1e88e5');
+    ctx.fillStyle = '#43a047';
+    ctx.beginPath();
+    ctx.ellipse(ex - 16, 128, 22, 15, 0.5, 0, Math.PI * 2);
+    ctx.ellipse(ex + 22, 158, 16, 11, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    circle(ctx, ex + 10, 112, 9, 'rgba(255, 255, 255, 0.8)');
+  }
+}
+
+export function drawHills(ctx, W, groundY, scroll, colors = WORLDS[0].hills) {
   const layers = [
-    { color: '#a5d6a7', f: 0.2, h: 150, a: 50 },
-    { color: '#81c784', f: 0.45, h: 90, a: 35 },
+    { color: colors[0], f: 0.2, h: 150, a: 50 },
+    { color: colors[1], f: 0.45, h: 90, a: 35 },
   ];
   for (const L of layers) {
     ctx.fillStyle = L.color;
@@ -101,23 +130,138 @@ export function drawHills(ctx, W, groundY, scroll) {
   }
 }
 
-export function drawGround(ctx, W, H, groundY, scroll) {
-  ctx.fillStyle = '#8d6e63';
+// Decorado de cada mundo, junto a la vía (se mueve algo más despacio que el tren).
+const DECO = {
+  tree(ctx, x, y, s) {
+    ctx.fillStyle = '#6d4c41';
+    ctx.fillRect(x - 8 * s, y - 60 * s, 16 * s, 60 * s);
+    circle(ctx, x, y - 80 * s, 38 * s, '#43a047');
+    circle(ctx, x - 26 * s, y - 62 * s, 26 * s, '#4caf50');
+    circle(ctx, x + 26 * s, y - 62 * s, 26 * s, '#388e3c');
+  },
+  cactus(ctx, x, y, s) {
+    fillRoundRect(ctx, x - 13 * s, y - 100 * s, 26 * s, 100 * s, 13 * s, '#43a047');
+    fillRoundRect(ctx, x - 40 * s, y - 70 * s, 18 * s, 40 * s, 9 * s, '#43a047');
+    fillRoundRect(ctx, x - 40 * s, y - 40 * s, 36 * s, 14 * s, 7 * s, '#43a047');
+    fillRoundRect(ctx, x + 22 * s, y - 84 * s, 18 * s, 34 * s, 9 * s, '#388e3c');
+    fillRoundRect(ctx, x + 4 * s, y - 56 * s, 36 * s, 14 * s, 7 * s, '#388e3c');
+  },
+  pine(ctx, x, y, s, k) {
+    if (k % 4 === 0) {
+      // Muñeco de nieve
+      circle(ctx, x, y - 24 * s, 26 * s, '#ffffff');
+      circle(ctx, x, y - 64 * s, 18 * s, '#ffffff');
+      circle(ctx, x - 6 * s, y - 68 * s, 3 * s, '#212121');
+      circle(ctx, x + 6 * s, y - 68 * s, 3 * s, '#212121');
+      ctx.fillStyle = '#ff7043';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 63 * s);
+      ctx.lineTo(x - 16 * s, y - 60 * s);
+      ctx.lineTo(x, y - 58 * s);
+      ctx.fill();
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(x - 14 * s, y - 84 * s, 28 * s, 6 * s);
+      ctx.fillRect(x - 9 * s, y - 104 * s, 18 * s, 22 * s);
+      return;
+    }
+    ctx.fillStyle = '#5d4037';
+    ctx.fillRect(x - 7 * s, y - 24 * s, 14 * s, 24 * s);
+    for (let i = 0; i < 3; i++) {
+      const ty = y - 20 * s - i * 32 * s;
+      const tw = (52 - i * 12) * s;
+      ctx.fillStyle = '#2e7d32';
+      ctx.beginPath();
+      ctx.moveTo(x - tw, ty);
+      ctx.lineTo(x, ty - 50 * s);
+      ctx.lineTo(x + tw, ty);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(x - tw * 0.4, ty - 30 * s);
+      ctx.lineTo(x, ty - 50 * s);
+      ctx.lineTo(x + tw * 0.4, ty - 30 * s);
+      ctx.closePath();
+      ctx.fill();
+    }
+  },
+  palm(ctx, x, y, s) {
+    ctx.strokeStyle = '#8d6e63';
+    ctx.lineWidth = 14 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 10 * s, y - 70 * s, x + 30 * s, y - 120 * s);
+    ctx.stroke();
+    const tx = x + 30 * s;
+    const ty = y - 120 * s;
+    ctx.fillStyle = '#2e7d32';
+    for (const a of [-2.6, -1.9, -1.2, -0.5, 0.2]) {
+      ctx.beginPath();
+      ctx.ellipse(tx + Math.cos(a) * 34 * s, ty + Math.sin(a) * 20 * s + 10 * s, 40 * s, 11 * s, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    circle(ctx, tx - 6 * s, ty + 8 * s, 7 * s, '#6d4c41');
+    circle(ctx, tx + 8 * s, ty + 10 * s, 7 * s, '#795548');
+  },
+  crater(ctx, x, y, s) {
+    ctx.fillStyle = '#8d8d8d';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 6 * s, 64 * s, 18 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#6d6d6d';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 4 * s, 46 * s, 11 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+  },
+};
+
+function drawDeco(ctx, W, groundY, scroll, kind) {
+  const draw = DECO[kind];
+  if (!draw) return;
+  const spacing = 320;
+  const base = scroll * 0.7;
+  const first = Math.floor(base / spacing) - 1;
+  for (let k = first; k < first + W / spacing + 3; k++) {
+    const h = (((k * 9301 + 49297) % 233280) + 233280) % 233280;
+    if (h % 3 === 0) continue; // huecos sueltos, para que no parezca una fila
+    const s = 0.75 + (h % 5) * 0.1;
+    draw(ctx, k * spacing - base + (h % 120), groundY - 6, s, ((k % 97) + 97) % 97);
+  }
+}
+
+function drawSnow(ctx, W, H, t) {
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  for (let i = 0; i < 50; i++) {
+    const speed = 40 + (i % 4) * 18;
+    const fx = ((i * 211 + Math.sin(t + i) * 30) % W + W) % W;
+    const fy = ((i * 97 + t * speed) % (H + 20)) - 10;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 3 + (i % 3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+export function drawGround(ctx, W, H, groundY, scroll, world = WORLDS[0]) {
+  ctx.fillStyle = world.ground;
   ctx.fillRect(0, groundY, W, Math.max(0, H - groundY));
-  ctx.fillStyle = '#7cb342';
+  ctx.fillStyle = world.top;
   ctx.fillRect(0, groundY - 4, W, 16);
-  ctx.fillStyle = '#5d4037';
+  ctx.fillStyle = world.sleepers;
   const off = ((scroll % 56) + 56) % 56;
   for (let x = -off; x < W + 56; x += 56) ctx.fillRect(x, groundY + 2, 22, 14);
   ctx.fillStyle = '#90a4ae';
   ctx.fillRect(0, groundY - 2, W, 7);
 }
 
-export function drawScenery(ctx, W, H, groundY, scroll = 0) {
-  drawSky(ctx, W, H);
-  drawClouds(ctx, W, scroll);
-  drawHills(ctx, W, groundY, scroll);
-  drawGround(ctx, W, H, groundY, scroll);
+export function drawScenery(ctx, W, H, groundY, scroll = 0, world = WORLDS[0], t = 0) {
+  drawSky(ctx, W, H, world);
+  drawSkyExtras(ctx, W, H, scroll, world, t);
+  if (world.clouds) drawClouds(ctx, W, scroll);
+  drawHills(ctx, W, groundY, scroll, world.hills);
+  if (t > 0) drawDeco(ctx, W, groundY, scroll, world.deco); // solo en la vía, no en los menús
+  drawGround(ctx, W, H, groundY, scroll, world);
+  if (world.snow) drawSnow(ctx, W, H, t);
 }
 
 // ---------- Monedas ----------
@@ -460,8 +604,8 @@ export function drawBalloon(ctx, x, y, r, color, t = 0) {
   ctx.fill();
 }
 
-export function drawRock(ctx, x, base, w, h) {
-  ctx.fillStyle = '#90a4ae';
+export function drawRock(ctx, x, base, w, h, colors = ['#90a4ae', '#607d8b']) {
+  ctx.fillStyle = colors[0];
   ctx.beginPath();
   ctx.moveTo(x, base);
   ctx.lineTo(x + w * 0.08, base - h * 0.55);
@@ -471,7 +615,7 @@ export function drawRock(ctx, x, base, w, h) {
   ctx.lineTo(x + w, base);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#607d8b';
+  ctx.fillStyle = colors[1];
   ctx.beginPath();
   ctx.moveTo(x + w * 0.35, base - h);
   ctx.lineTo(x + w * 0.5, base);

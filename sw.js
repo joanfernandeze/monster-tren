@@ -20,6 +20,8 @@ const FILES = [
   'js/fx.js',
   'js/animals.js',
   'js/party.js',
+  'js/boss.js',
+  'js/worlds.js',
   'js/audio.js',
   'js/input.js',
   'js/scenes/index.js',

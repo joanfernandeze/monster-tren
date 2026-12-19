@@ -4,7 +4,7 @@ const KEY = 'monstertren.v1';
 const FIRST_TRAIN = 'vapor';
 
 export function defaultState() {
-  return { coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN };
+  return { coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN, world: 0 };
 }
 
 export function sanitize(raw, knownIds) {
@@ -13,7 +13,8 @@ export function sanitize(raw, knownIds) {
   const list = Array.isArray(raw.unlocked) ? raw.unlocked : [];
   const unlocked = [...new Set([FIRST_TRAIN, ...list.filter((id) => knownIds.includes(id))])];
   const selected = unlocked.includes(raw.selected) ? raw.selected : FIRST_TRAIN;
-  return { coins, unlocked, selected };
+  const world = Number.isInteger(raw.world) && raw.world >= 0 ? raw.world : 0;
+  return { coins, unlocked, selected, world };
 }
 
 export function loadState(storage, knownIds) {
@@ -43,7 +44,12 @@ export function canBuy(state, train) {
 
 export function buy(state, train) {
   if (!canBuy(state, train)) return state;
-  return { coins: state.coins - train.price, unlocked: [...state.unlocked, train.id], selected: train.id };
+  return { ...state, coins: state.coins - train.price, unlocked: [...state.unlocked, train.id], selected: train.id };
+}
+
+// Cada partida va a un mundo distinto, en orden: se guarda cuál toca la próxima vez.
+export function advanceWorld(state) {
+  return { ...state, world: state.world + 1 };
 }
 
 export function select(state, id) {
@@ -67,5 +73,11 @@ export function createStore(storage, knownIds) {
       return commit(buy(state, train)) !== before;
     },
     select: (id) => commit(select(state, id)),
+    // Devuelve el mundo que toca ahora y deja guardado el siguiente.
+    nextWorld: () => {
+      const w = state.world;
+      commit(advanceWorld(state));
+      return w;
+    },
   };
 }

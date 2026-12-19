@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  defaultState, sanitize, loadState, saveState, addCoins, canBuy, buy, select, createStore,
+  defaultState, sanitize, loadState, saveState, addCoins, canBuy, buy, select, createStore, advanceWorld,
 } from '../js/save.js';
 
 const IDS = ['vapor', 'bala', 'mercancias', 'bomberos', 'monstruo'];
@@ -17,7 +17,7 @@ function fakeStorage(initial = {}) {
 }
 
 test('estado inicial: 0 monedas y solo el tren de vapor', () => {
-  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor' });
+  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0 });
 });
 
 test('sin almacenamiento se usa el estado inicial', () => {
@@ -39,7 +39,7 @@ test('un almacenamiento que lanza errores no rompe nada', () => {
 
 test('sanitize limpia valores raros', () => {
   const s = sanitize({ coins: -5, unlocked: ['bala', 'inventado', 'bala'], selected: 'inventado' }, IDS);
-  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor' });
+  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0 });
 });
 
 test('addCoins suma monedas enteras', () => {
@@ -54,7 +54,7 @@ test('no se puede comprar sin monedas suficientes', () => {
 
 test('comprar descuenta monedas, desbloquea y selecciona', () => {
   const s = buy({ ...defaultState(), coins: 45 }, bala);
-  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala' });
+  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0 });
 });
 
 test('no se compra dos veces el mismo tren', () => {
@@ -76,5 +76,23 @@ test('la tienda guarda y recupera el progreso', () => {
   assert.equal(store.buy(bala), true);
   assert.equal(store.buy(bala), false);
   const again = createStore(storage, IDS);
-  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala' });
+  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0 });
+});
+
+test('el mundo avanza en cada partida y se guarda', () => {
+  assert.equal(advanceWorld(defaultState()).world, 1);
+  assert.equal(sanitize({ world: 3 }, IDS).world, 3);
+  assert.equal(sanitize({ world: -2 }, IDS).world, 0);
+  assert.equal(sanitize({ world: 'luna' }, IDS).world, 0);
+  const storage = fakeStorage();
+  const store = createStore(storage, IDS);
+  assert.equal(store.nextWorld(), 0);
+  assert.equal(store.nextWorld(), 1);
+  assert.equal(createStore(storage, IDS).nextWorld(), 2);
+});
+
+test('comprar o elegir tren no pierde el mundo', () => {
+  const s = { ...defaultState(), coins: 45, world: 4 };
+  assert.equal(buy(s, bala).world, 4);
+  assert.equal(select(buy(s, bala), 'vapor').world, 4);
 });
