@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateTrack, potentialCoins, itemWidth, EGG } from '../js/track.js';
+import { generateTrack, potentialCoins, itemWidth, itemReach, EGG, GADGET_KINDS } from '../js/track.js';
 import { createRng } from '../js/rng.js';
 import { TRACK, RUN, SIZES } from '../js/config.js';
 
@@ -217,4 +217,30 @@ test('fácil o difícil, los obstáculos que se mueven siempre tienen sitio', ()
       }
     }
   }
+});
+
+test('las cosas nuevas del mapa solo salen si la vía las trae, y con sitio para volar detrás', () => {
+  for (const seed of SEEDS.slice(0, 40)) {
+    assert.ok(!generateTrack(createRng(seed)).items.some((it) => GADGET_KINDS.includes(it.kind)), `semilla ${seed}`);
+  }
+  const seen = new Set();
+  for (const seed of SEEDS) {
+    const { items } = generateTrack(createRng(seed), TRACK, { difficulty: 1, kinds: GADGET_KINDS });
+    const solid = items.filter((it) => it.kind !== 'coin');
+    for (let i = 0; i < solid.length; i++) {
+      const it = solid[i];
+      if (!GADGET_KINDS.includes(it.kind)) continue;
+      seen.add(it.kind);
+      const next = solid[i + 1];
+      if (next) {
+        const walk = next.kind === 'animal' ? RUN.animalWalkMax : next.kind === 'rollbarrel' ? RUN.rollMax : 0;
+        assert.ok(next.x - walk >= it.x + itemReach(it), `semilla ${seed}: ${next.kind} dentro del ${it.kind}`);
+      }
+      const prev = solid[i - 1];
+      // Justo detrás de una rampa no (ahí aterriza el tren); después de una estación o un desvío, sí.
+      if (prev && prev.kind === 'ramp') assert.ok(it.x - prev.x > 2000, `semilla ${seed}: ${it.kind} donde aterriza el tren`);
+      assert.ok(it.x + itemReach(it) < TRACK.length - TRACK.bossFromEnd, `semilla ${seed}: ${it.kind} en el jefe`);
+    }
+  }
+  assert.deepEqual([...seen].sort(), [...GADGET_KINDS].sort());
 });

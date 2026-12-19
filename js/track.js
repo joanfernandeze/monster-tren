@@ -7,12 +7,15 @@
 //            { kind: 'cars', x, count, coins }      fila de coches tras una rampa (moneda por coche aplastado)
 //            { kind: 'turbo', x, alt }              rayo: unos segundos de supervelocidad
 //            { kind: 'fence', x, coins }            valla que corta el paso: dos golpes para romperla
+//            { kind: 'trampoline' | 'barrier' | 'drawbridge' | 'cannon', x }   solo si opts.kinds los
+//            trae (se estrenan en el mapa); detrás de trampolín y cañón queda sitio libre para volar
 // Además deja libres dos tramos: la estación de mitad de vía (stopX) y el desvío (forkX, forkLen),
 // donde el niño elige ir por el puente o por la cueva.
 // Y esconde un huevo dorado (egg): flotando en el aire en un hueco ('air', hay que saltar a tiempo)
 // o en uno de los dos caminos del desvío ('fork': solo está si se elige ese camino).
 // opts.difficulty (0 → 1, vías del mapa): más o menos sitio entre obstáculo y obstáculo.
-import { TRACK, SIZES, RUN } from './config.js';
+// opts.kinds: cosas nuevas que ya pueden salir (levelKinds de levels.js).
+import { TRACK, SIZES, RUN, GADGETS } from './config.js';
 import { randInt, shuffle } from './rng.js';
 
 // Bolsa de patrones: se sacan en orden aleatorio y, al vaciarse, se rellena. Así cada partida
@@ -22,6 +25,7 @@ const BAG = [
   'animal', 'animal', 'rock', 'rock', 'mud', 'turbo', 'fence',
 ];
 const COIN_PATTERNS = new Set(['coins', 'aircoins']);
+export const GADGET_KINDS = Object.keys(GADGETS);
 const ANIMAL_W = 150; // el animal más ancho
 export const CAR_STEP = SIZES.car.w + 4; // de un coche al siguiente en una fila
 
@@ -43,8 +47,13 @@ export function itemWidth(it) {
     case 'ramp': return SIZES.ramp.w;
     case 'mud': return SIZES.mud.w;
     case 'fence': return SIZES.fence.w;
-    default: return 0;
+    default: return GADGETS[it.kind] ? GADGETS[it.kind].w : 0;
   }
+}
+
+// Hasta dónde llega un elemento (con el sitio para volar del trampolín y del cañón).
+export function itemReach(it) {
+  return itemWidth(it) + ((GADGETS[it.kind] && GADGETS[it.kind].tail) || 0);
 }
 
 export function potentialCoins(items) {
@@ -55,7 +64,7 @@ function allowed(kind, last, full, turbos, cfg) {
   if (full && COIN_PATTERNS.has(kind)) return false;
   if (kind === 'turbo' && turbos >= cfg.maxTurbos) return false;
   if (kind === 'rock' && (last === 'rock' || last === 'ramp')) return false;
-  if ((kind === 'animal' || kind === 'fence') && last === 'ramp') return false; // ahí aterriza el tren
+  if ((kind === 'animal' || kind === 'fence' || GADGETS[kind]) && last === 'ramp') return false; // ahí aterriza el tren
   return true;
 }
 
@@ -64,7 +73,8 @@ function allowed(kind, last, full, turbos, cfg) {
 export const EGG = { forkOffset: 2435, minGap: 520 };
 
 export function generateTrack(rng, cfg = TRACK, opts = {}) {
-  const { difficulty = 0.5 } = opts;
+  const { difficulty = 0.5, kinds = [] } = opts;
+  const pool = [...BAG, ...kinds.filter((k) => GADGET_KINDS.includes(k))];
   const gapMin = Math.round(cfg.gapMin * (1.18 - 0.36 * difficulty));
   const gapMax = Math.round(cfg.gapMax * (1.18 - 0.36 * difficulty));
   const items = [];
@@ -86,11 +96,11 @@ export function generateTrack(rng, cfg = TRACK, opts = {}) {
     { start: forkX - cfg.forkClearBefore, end: forkX + cfg.forkLen + cfg.forkClearAfter },
   ];
   const walk = { animal: RUN.animalWalkMax, rollbarrel: RUN.rollMax };
-  const hits = (it, z) => it.x + itemWidth(it) >= z.start && it.x - (walk[it.kind] || 0) <= z.end;
+  const hits = (it, z) => it.x + itemReach(it) >= z.start && it.x - (walk[it.kind] || 0) <= z.end;
 
   function next(full) {
     const ok = (k) => allowed(k, last, full, turbos, cfg);
-    if (!bag.some(ok)) bag = shuffle(rng, BAG);
+    if (!bag.some(ok)) bag = shuffle(rng, pool);
     const i = bag.findIndex(ok);
     return i >= 0 ? bag.splice(i, 1)[0] : 'mud';
   }
@@ -157,6 +167,11 @@ export function generateTrack(rng, cfg = TRACK, opts = {}) {
       items.push({ kind: 'fence', x, coins: c });
       coins += c;
       width = SIZES.fence.w;
+    } else if (GADGETS[kind]) {
+      const c = GADGETS[kind].coins && !full ? GADGETS[kind].coins : 0;
+      items.push({ kind, x, coins: c });
+      coins += c;
+      width = GADGETS[kind].w + (GADGETS[kind].tail || 0);
     } else if (kind === 'turbo') {
       items.push({ kind: 'turbo', x, alt: cfg.turboAlt });
       turbos += 1;
@@ -193,7 +208,7 @@ function placeEgg(rng, items, zones, forkX, end) {
   const gaps = [];
   let reach = -Infinity; // hasta dónde llega lo de antes (una fila de coches va más allá de su moneda)
   for (let i = 1; i < items.length; i++) {
-    reach = Math.max(reach, items[i - 1].x + itemWidth(items[i - 1]));
+    reach = Math.max(reach, items[i - 1].x + itemReach(items[i - 1]));
     const a = reach;
     const b = items[i].x - (walk[items[i].kind] || 0);
     const mid = Math.round((a + b) / 2);

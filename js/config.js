@@ -116,6 +116,19 @@ export const SIZES = {
   fence: { w: 120, h: 210 },
 };
 
+// Cosas de la vía que se estrenan en el mapa (ver levels.js, NEW_AT). tail: sitio libre detrás
+// (por donde vuela el tren). Las velocidades se ajustan a la gravedad de cada mundo.
+export const GADGETS = {
+  // Trampolín: el tren bota muy alto; si salta justo al botar, ¡súper bote!
+  trampoline: { w: 170, h: 40, vel: 1300, superVel: 1650, superWindow: 0.4, tail: 900 },
+  // Paso a nivel: la barrera se abre tocando la bocina (si no, se abre sola al rato).
+  barrier: { w: 200, h: 230, open: 0.5, auto: 7, coins: 2 },
+  // Puente levadizo sobre un río: baja tocando la bocina.
+  drawbridge: { w: 400, pillar: 44, h: 250, open: 0.9, auto: 7, coins: 2 },
+  // Cañón: el tren se mete dentro y, al tocar la bocina, ¡sale disparado por el aire!
+  cannon: { w: 290, h: 210, wait: 3, vel: 1250, alt: 185, mouth: 262, tail: 1550 },
+};
+
 export const DIRT = {
   base: 3, // manchas que siempre trae del viaje
   perCrash: 1,
