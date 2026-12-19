@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateTrack, potentialCoins, itemWidth } from '../js/track.js';
+import { generateTrack, potentialCoins, itemWidth, EGG } from '../js/track.js';
 import { createRng } from '../js/rng.js';
 import { TRACK, RUN, SIZES } from '../js/config.js';
 
@@ -174,6 +174,47 @@ test('el desvío es un tramo libre, lejos de la estación y del jefe', () => {
     for (const it of items) {
       const clear = it.x + itemWidth(it) < forkX - TRACK.forkClearBefore || it.x - (walk[it.kind] || 0) > forkX + forkLen;
       assert.ok(clear, `semilla ${seed}: ${it.kind} en ${it.x} (desvío en ${forkX})`);
+    }
+  }
+});
+
+test('cada vía esconde un huevo dorado: en el aire en un hueco libre o en un camino del desvío', () => {
+  const walk = { animal: RUN.animalWalkMax, rollbarrel: RUN.rollMax };
+  const where = new Set();
+  for (const seed of SEEDS) {
+    const { items, egg, forkX, stopX, bossX } = generateTrack(createRng(seed));
+    where.add(egg.where);
+    if (egg.where === 'fork') {
+      assert.ok(['puente', 'cueva'].includes(egg.route));
+      assert.equal(egg.x, forkX + EGG.forkOffset);
+      continue;
+    }
+    assert.ok(egg.x > 4000 && egg.x < bossX, `semilla ${seed}`);
+    assert.ok(Math.abs(egg.x - stopX) > 1500, `semilla ${seed}`);
+    for (const it of items) {
+      const near = it.x - (walk[it.kind] || 0) < egg.x + EGG.minGap / 2 - 1 && it.x + itemWidth(it) > egg.x - EGG.minGap / 2 + 1;
+      assert.ok(!near, `semilla ${seed}: ${it.kind} en ${it.x} junto al huevo en ${egg.x}`);
+    }
+  }
+  assert.deepEqual([...where].sort(), ['air', 'fork']);
+});
+
+test('las vías difíciles tienen más obstáculos que las fáciles', () => {
+  const count = (d) => SEEDS.slice(0, 30).reduce((n, seed) => n + generateTrack(createRng(seed), TRACK, { difficulty: d }).items.filter((it) => it.kind !== 'coin').length, 0);
+  assert.ok(count(1) > count(0) * 1.15, `${count(0)} → ${count(1)}`);
+});
+
+test('fácil o difícil, los obstáculos que se mueven siempre tienen sitio', () => {
+  const MOVERS = { animal: RUN.animalWalkMax, rollbarrel: RUN.rollMax };
+  for (const d of [0, 1]) {
+    for (const seed of SEEDS.slice(0, 40)) {
+      const solid = generateTrack(createRng(seed), TRACK, { difficulty: d }).items.filter((it) => it.kind !== 'coin');
+      for (let i = 1; i < solid.length; i++) {
+        const it = solid[i];
+        if (!(it.kind in MOVERS)) continue;
+        const prev = solid[i - 1];
+        assert.ok(it.x - MOVERS[it.kind] - (prev.x + itemWidth(prev)) >= 150, `dificultad ${d}, semilla ${seed}`);
+      }
     }
   }
 });

@@ -9,6 +9,7 @@ import { createCatch } from './catch.js';
 import { createWheels } from './wheels.js';
 import { createChest } from './chest.js';
 import { createReward } from './reward.js';
+import { createMap } from './map.js';
 
 export function createScenes(game) {
   return {
@@ -23,5 +24,6 @@ export function createScenes(game) {
     wheels: createWheels(game),
     chest: createChest(game),
     reward: createReward(game),
+    map: createMap(game),
   };
 }

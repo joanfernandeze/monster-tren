@@ -60,7 +60,7 @@ export function createReward(game) {
           fx.confetti(view.W, 100);
         }
         endT += dt;
-        if (endT > 3) game.go('home');
+        if (endT > 3) game.go('map');
       }
     },
     draw(ctx) {
@@ -88,7 +88,7 @@ export function createReward(game) {
     },
     down() {
       if (dropped < earned || falling.length) skip();
-      else game.go('home');
+      else game.go('map');
     },
   };
 }

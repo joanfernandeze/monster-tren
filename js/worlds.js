@@ -2,7 +2,6 @@
 // el paisaje se dibuja en draw.js.
 // Estilo de la vía: rail ('steel' | 'neon' | 'candy') y sleeperStyle ('plank' | 'log' | 'choco').
 // tune: cómo suena la canción de la vía en ese mundo (semitonos y timbre).
-import { bagAt } from './rng.js';
 
 export const WORLDS = [
   {
@@ -66,8 +65,6 @@ export const WORLDS = [
   },
 ];
 
-// Mundo de la partida número i: van saliendo al azar y no se repite ninguno hasta que han
-// salido todos (ni dos veces seguidas).
-export function worldAt(i) {
-  return WORLDS[bagAt(i, WORLDS.length, 13)];
+export function worldById(id) {
+  return WORLDS.find((w) => w.id === id) || WORLDS[0];
 }

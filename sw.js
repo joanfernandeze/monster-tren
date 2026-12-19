@@ -24,6 +24,7 @@ const FILES = [
   'js/worlds.js',
   'js/passengers.js',
   'js/minigames.js',
+  'js/levels.js',
   'js/missions.js',
   'js/surprises.js',
   'js/drawExtras.js',
@@ -42,6 +43,7 @@ const FILES = [
   'js/scenes/catch.js',
   'js/scenes/wheels.js',
   'js/scenes/chest.js',
+  'js/scenes/map.js',
   'js/scenes/reward.js',
 ];
 

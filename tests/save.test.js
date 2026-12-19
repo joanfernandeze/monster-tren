@@ -18,7 +18,7 @@ function fakeStorage(initial = {}) {
 }
 
 test('estado inicial: 0 monedas y solo el tren de vapor', () => {
-  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null });
+  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {} });
 });
 
 test('sin almacenamiento se usa el estado inicial', () => {
@@ -40,7 +40,7 @@ test('un almacenamiento que lanza errores no rompe nada', () => {
 
 test('sanitize limpia valores raros', () => {
   const s = sanitize({ coins: -5, unlocked: ['bala', 'inventado', 'bala'], selected: 'inventado' }, IDS);
-  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null });
+  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {} });
 });
 
 test('addCoins suma monedas enteras', () => {
@@ -55,7 +55,7 @@ test('no se puede comprar sin monedas suficientes', () => {
 
 test('comprar descuenta monedas, desbloquea y selecciona', () => {
   const s = buy({ ...defaultState(), coins: 45 }, bala);
-  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null });
+  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {} });
 });
 
 test('no se compra dos veces el mismo tren', () => {
@@ -77,7 +77,7 @@ test('la tienda guarda y recupera el progreso', () => {
   assert.equal(store.buy(bala), true);
   assert.equal(store.buy(bala), false);
   const again = createStore(storage, IDS);
-  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null });
+  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {} });
 });
 
 test('el mundo avanza en cada partida y se guarda', () => {

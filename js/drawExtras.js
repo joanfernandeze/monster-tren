@@ -1,7 +1,7 @@
 // Dibujos de las misiones, sorpresas y desvíos de la vía (los usa run.js).
 import { SIZES } from './config.js';
 import {
-  FONT, fillRoundRect, circle, roundRectPath, drawBox, drawCar, drawCoin, drawFence, drawIcon,
+  FONT, fillRoundRect, circle, roundRectPath, starPath, drawBox, drawCar, drawCoin, drawFence, drawIcon,
 } from './draw.js';
 import { drawAnimal } from './animals.js';
 
@@ -405,3 +405,185 @@ export function drawGem(ctx, x, y, r, t, color) {
 }
 
 export const GEM_R = SIZES.coinR + 6;
+
+// ---------- Mapa de vías ----------
+// Huevo dorado escondido en cada vía (y en el mapa, la tercera estrella). found=false: solo la silueta.
+export function drawEgg(ctx, x, y, r, t = 0, found = true) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin(t * 3) * 0.12);
+  const egg = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 1.25);
+    ctx.bezierCurveTo(r * 0.95, -r * 1.2, r * 1.05, r * 0.95, 0, r);
+    ctx.bezierCurveTo(-r * 1.05, r * 0.95, -r * 0.95, -r * 1.2, 0, -r * 1.25);
+  };
+  if (!found) {
+    egg();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(2, r * 0.12);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  const g = ctx.createRadialGradient(-r * 0.35, -r * 0.5, r * 0.1, 0, 0, r * 1.3);
+  g.addColorStop(0, '#fffde7');
+  g.addColorStop(0.35, '#ffd54f');
+  g.addColorStop(1, '#ff8f00');
+  egg();
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = Math.max(2, r * 0.1);
+  ctx.strokeStyle = '#e65100';
+  ctx.stroke();
+  // Zigzag de huevo de pascua.
+  ctx.beginPath();
+  for (let i = 0; i <= 6; i++) ctx.lineTo(-r * 0.85 + i * r * 0.283, (i % 2 ? -r * 0.05 : r * 0.2));
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = Math.max(2, r * 0.14);
+  ctx.stroke();
+  circle(ctx, -r * 0.3, -r * 0.6, r * 0.16, 'rgba(255, 255, 255, 0.85)');
+  ctx.restore();
+  // Destellos alrededor.
+  for (let i = 0; i < 3; i++) {
+    const a = t * 2 + (i * Math.PI * 2) / 3;
+    const k = 0.5 + 0.5 * Math.sin(t * 6 + i * 2);
+    starPath(ctx, x + Math.cos(a) * r * 1.7, y + Math.sin(a) * r * 1.5, r * 0.28 * (0.5 + k));
+    ctx.fillStyle = `rgba(255, 249, 196, ${0.5 + 0.5 * k})`;
+    ctx.fill();
+  }
+}
+
+// Copa de un mundo: kind 'none' (hueco), 'silver' o 'gold'.
+export function drawTrophy(ctx, x, y, s, kind, t = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  const colors = {
+    none: ['rgba(0, 0, 0, 0.18)', 'rgba(0, 0, 0, 0.12)'],
+    silver: ['#eceff1', '#90a4ae'],
+    gold: ['#ffe082', '#ff8f00'],
+  }[kind];
+  if (kind !== 'none') {
+    // Brillo detrás.
+    ctx.save();
+    ctx.rotate(t * 0.6);
+    ctx.fillStyle = kind === 'gold' ? 'rgba(255, 235, 59, 0.35)' : 'rgba(255, 255, 255, 0.35)';
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-12, -78);
+      ctx.lineTo(12, -78);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  const g = ctx.createLinearGradient(-40, 0, 40, 0);
+  g.addColorStop(0, colors[0]);
+  g.addColorStop(1, colors[1]);
+  ctx.fillStyle = g;
+  ctx.strokeStyle = kind === 'none' ? 'rgba(255, 255, 255, 0.7)' : 'rgba(0, 0, 0, 0.25)';
+  ctx.lineWidth = 4;
+  // Asas
+  ctx.beginPath();
+  ctx.arc(-34, -30, 16, Math.PI * 0.5, Math.PI * 1.5);
+  ctx.moveTo(34, -46);
+  ctx.arc(34, -30, 16, -Math.PI * 0.5, Math.PI * 0.5);
+  ctx.stroke();
+  // Copa, pie y base
+  ctx.beginPath();
+  ctx.moveTo(-36, -52);
+  ctx.lineTo(36, -52);
+  ctx.quadraticCurveTo(34, -4, 6, 4);
+  ctx.lineTo(6, 22);
+  ctx.lineTo(-6, 22);
+  ctx.lineTo(-6, 4);
+  ctx.quadraticCurveTo(-34, -4, -36, -52);
+  ctx.fill();
+  ctx.stroke();
+  roundRectPath(ctx, -26, 20, 52, 16, 5);
+  ctx.fill();
+  ctx.stroke();
+  if (kind !== 'none') {
+    starPath(ctx, 0, -28, 14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Las 3 estrellas de una vía (bits: 1 llegar, 2 misión, 4 huevo). La tercera es un huevo.
+export function drawLevelStars(ctx, cx, y, bits, r = 16, t = 0) {
+  for (let i = 0; i < 3; i++) {
+    const sx = cx + (i - 1) * r * 2.3;
+    const on = bits & (1 << i);
+    if (i === 2) {
+      drawEgg(ctx, sx, y + r * 0.1, r * 0.8, on ? t : 0, !!on);
+      continue;
+    }
+    starPath(ctx, sx, y, r);
+    ctx.fillStyle = on ? '#ffeb3b' : 'rgba(0, 0, 0, 0.22)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = on ? '#f57f17' : 'rgba(255, 255, 255, 0.8)';
+    ctx.stroke();
+  }
+}
+
+// Icono de una cosa nueva de la vía (para el mapa): trampolín, barrera, cañón o puente levadizo.
+export function drawNewThing(ctx, kind, x, y, s, t = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (kind === 'trampoline') {
+    const k = Math.abs(Math.sin(t * 5)) * 0.25;
+    ctx.strokeStyle = '#616161';
+    ctx.lineWidth = s * 0.14;
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) ctx.lineTo((i % 2 ? -1 : 1) * s * 0.35, s * 0.6 - i * s * (0.13 + k * 0.05));
+    ctx.stroke();
+    fillRoundRect(ctx, -s * 0.85, -s * 0.35 - k * s * 0.4, s * 1.7, s * 0.3, s * 0.15, '#e53935');
+    fillRoundRect(ctx, -s * 0.7, s * 0.55, s * 1.4, s * 0.22, s * 0.1, '#1e88e5');
+  } else if (kind === 'barrier') {
+    fillRoundRect(ctx, -s * 0.8, -s * 0.3, s * 0.3, s * 1.1, s * 0.08, '#455a64');
+    ctx.save();
+    ctx.translate(-s * 0.65, -s * 0.15);
+    ctx.rotate(-0.25 - Math.max(0, Math.sin(t * 2)) * 0.6);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 ? '#ffffff' : '#e53935';
+      ctx.fillRect(i * s * 0.32, -s * 0.12, s * 0.32, s * 0.24);
+    }
+    ctx.restore();
+    circle(ctx, -s * 0.65, -s * 0.45, s * 0.16, Math.sin(t * 8) > 0 ? '#ff1744' : '#b71c1c');
+  } else if (kind === 'cannon') {
+    ctx.save();
+    ctx.rotate(-0.6);
+    fillRoundRect(ctx, -s * 0.3, -s * 0.28, s * 1.1, s * 0.56, s * 0.2, '#37474f');
+    fillRoundRect(ctx, s * 0.7, -s * 0.34, s * 0.18, s * 0.68, s * 0.06, '#263238');
+    ctx.restore();
+    circle(ctx, -s * 0.1, s * 0.45, s * 0.32, '#8d6e63');
+    circle(ctx, -s * 0.1, s * 0.45, s * 0.12, '#5d4037');
+    if (Math.sin(t * 3) > 0.6) circle(ctx, s * 0.75, -s * 0.75, s * 0.2, '#ff9800');
+  } else if (kind === 'drawbridge') {
+    ctx.fillStyle = '#4fc3f7';
+    ctx.fillRect(-s * 0.9, s * 0.4, s * 1.8, s * 0.4);
+    fillRoundRect(ctx, -s * 0.95, -s * 0.1, s * 0.4, s * 0.9, s * 0.06, '#8d6e63');
+    fillRoundRect(ctx, s * 0.55, -s * 0.1, s * 0.4, s * 0.9, s * 0.06, '#8d6e63');
+    const a = 0.35 + Math.max(0, Math.sin(t * 2)) * 0.6;
+    ctx.save();
+    ctx.translate(-s * 0.55, 0);
+    ctx.rotate(-a);
+    fillRoundRect(ctx, 0, -s * 0.1, s * 0.6, s * 0.2, s * 0.05, '#a1887f');
+    ctx.restore();
+    ctx.save();
+    ctx.translate(s * 0.55, 0);
+    ctx.rotate(a);
+    fillRoundRect(ctx, -s * 0.6, -s * 0.1, s * 0.6, s * 0.2, s * 0.05, '#a1887f');
+    ctx.restore();
+  }
+  ctx.restore();
+}

@@ -19,9 +19,10 @@ export function createHome(game) {
     musicBtn.y = 100;
   }
 
+  // Jugar lleva al mapa de vías, donde se elige qué vía.
   function startGame() {
     game.sound('click');
-    game.go('build', { trainId: game.store.state.selected });
+    game.go('map');
   }
 
   return {

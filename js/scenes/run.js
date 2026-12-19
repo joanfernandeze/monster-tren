@@ -1,5 +1,5 @@
 // Fase B: el tren recorre la vía. Avanza solo; el niño salta y toca la bocina.
-import { RUN, SIZES, DIRT, BOSS, EXTRAS } from '../config.js';
+import { RUN, SIZES, DIRT, BOSS, EXTRAS, TRACK } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { generateTrack, barrelGroupSize, CAR_STEP } from '../track.js';
 import { addSpots } from '../dirt.js';
@@ -7,7 +7,7 @@ import { createRng, shuffle } from '../rng.js';
 import {
   drawScenery, drawButton, hitButton, drawCoin, drawCoinCounter, coinCounterTarget,
   drawStation, drawBox, drawRock, drawRamp, drawMud, drawProgress, drawBarrels, drawRollBarrel, BOX_COLORS,
-  drawCar, CAR_COLORS, drawTurbo, drawBalloon, drawPlatform, drawHand, drawFence, FENCE_COLORS,
+  drawCar, CAR_COLORS, drawTurbo, drawBalloon, drawPlatform, drawHand, drawFence, FENCE_COLORS, fillRoundRect,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
@@ -16,7 +16,8 @@ import {
   createBoarding, grabPassenger, dropPassenger, allBoarded, platformSlots, seatSpot, PLATFORM_H,
 } from '../passengers.js';
 import { createParty } from '../party.js';
-import { worldAt } from '../worlds.js';
+import { worldById } from '../worlds.js';
+import { LEVELS, firstOpen, STAR } from '../levels.js';
 import {
   createBoss, bossContact, stompBoss, updateBoss, jumpInFront, drawBoss,
 } from '../boss.js';
@@ -24,8 +25,10 @@ import { pickMission, missionEvent } from '../missions.js';
 import { planSurprises } from '../surprises.js';
 import {
   drawMissionHud, drawMissionCard, drawGiantDino, createDarkness, drawNightSky, drawRouteButton, drawForkSign,
-  drawBridgeZone, drawCaveBack, drawCaveMouths, drawGem, GEM_COLORS, GEM_R,
+  drawBridgeZone, drawCaveBack, drawCaveMouths, drawGem, GEM_COLORS, GEM_R, drawEgg,
 } from '../drawExtras.js';
+
+const EGG_R = 30;
 
 const BARREL_COLORS = ['#e53935', '#eeeeee', '#b71c1c'];
 const FIREWORK_COLORS = [['#ff1744', '#ffeb3b'], ['#00e5ff', '#ffffff'], ['#76ff03', '#ffeb3b'], ['#d500f9', '#ff80ab'], ['#ff9100', '#ffffff']];
@@ -46,6 +49,7 @@ export function createRun(game) {
   let coins, spots, camY, shake, arrived, arriveT, t, flying;
   let station, board;
   let mission, cardT, surprises, chaseT, dino, camShift, fork;
+  let level, eggFound, eggAlt;
 
   const groundY = () => view.H - 120;
   // El tren se ve entero aunque la pantalla sea estrecha (tablet) o el tren largo.
@@ -190,6 +194,8 @@ export function createRun(game) {
       })));
       uiFx.text(view.W / 2, 200, '¡A LA CUEVA!', { style: 'boom', size: 48, life: 1.4 });
     }
+    // El huevo dorado de esta vía estaba escondido en este camino.
+    if (track.egg.where === 'fork' && track.egg.route === route) addItems([{ kind: 'egg', x: track.egg.x, alt: eggAlt }]);
     game.sound('yay');
   }
 
@@ -560,6 +566,16 @@ export function createRun(game) {
           it.done = true;
           giveCoins(2, it.x, it.alt);
           fx.burst(it.x, -it.alt, { count: 12, colors: [it.color, '#ffffff'], speed: 300, gravity: 300, life: 0.8, size: 20, shape: 'star' });
+        }
+      } else if (it.kind === 'egg') {
+        if (it.x + EGG_R > cl && it.x - EGG_R < cr && it.alt + EGG_R > alt && it.alt - EGG_R < alt + th) {
+          it.done = true;
+          eggFound = true;
+          giveCoins(5, it.x, it.alt);
+          fx.burst(it.x, -it.alt, { count: 30, colors: ['#ffd54f', '#ffffff', '#ff8f00'], speed: 420, gravity: 300, life: 1.2, size: 22, shape: 'star' });
+          uiFx.text(view.W / 2, 220, '¡HUEVO DORADO!', { style: 'boom', size: 52, life: 1.8 });
+          game.sound('yay');
+          game.speak('¡Huevo dorado!');
         }
       } else if (it.kind === 'box') {
         const size = SIZES.boxes[it.variant];
@@ -941,8 +957,11 @@ export function createRun(game) {
       th = bb.h * s;
       wheelR = train.pieces.find((p) => p.type === 'wheel').w / 2;
       rng = createRng(Date.now() >>> 0);
-      track = generateTrack(rng);
-      world = worldAt(game.store.nextWorld());
+      // La vía del mapa que toca (sin elegir: la primera sin terminar).
+      level = LEVELS[Math.min(game.level ?? firstOpen(game.store.state.stars), LEVELS.length - 1)];
+      track = generateTrack(rng, TRACK, { difficulty: level.difficulty });
+      world = worldById(level.world);
+      game.store.nextWorld(); // cuenta la partida (para el minijuego del final)
       gravity = RUN.gravity * world.gravity; // en el espacio y bajo el mar se salta más alto
       game.music('run', world.tune);
       boss = createBoss(track.bossX);
@@ -1001,6 +1020,10 @@ export function createRun(game) {
       chaseT = 0;
       dino = null;
       fork = { x: track.forkX, len: track.forkLen, state: 'ahead', route: null };
+      // Huevo dorado: solo se alcanza saltando (más alto que el tren, por debajo de lo que salta).
+      eggFound = false;
+      eggAlt = th + EGG_R + 0.5 * (RUN.jumpVel ** 2 / (2 * gravity));
+      if (track.egg.where === 'air') addItems([{ kind: 'egg', x: track.egg.x, alt: eggAlt }]);
       layout();
     },
     exit() {
@@ -1016,7 +1039,7 @@ export function createRun(game) {
     debug: () => ({
       x, alt, speed, airborne, coins, turboT, party, boss, world: world.id, front: front(), back: back(), items,
       station, passengers: board.list, wagons: wagonRects(), cam: cam(), base: groundY() + camY,
-      mission, surprises, fork, chaseT, dino, night: nightAmount(),
+      mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound,
     }),
     chooseRoute,
     warp: (nx) => {
@@ -1074,6 +1097,10 @@ export function createRun(game) {
       if (!arrived && x >= track.length) arrived = true;
       if (arrived && arriveT === 0 && track.length + 200 - x < 4) {
         arriveT = 0.001;
+        // Estrellas de la vía: llegar, misión cumplida y huevo dorado.
+        const before = game.store.state.stars[level.index] || 0;
+        game.store.completeLevel(level.index, STAR.arrive | (mission.complete ? STAR.mission : 0) | (eggFound ? STAR.egg : 0));
+        game.lastResult = { level: level.index, before, after: game.store.state.stars[level.index] || 0 };
         addDirt(DIRT.base);
         game.sound('fanfare');
         uiFx.confetti(view.W, 90);
@@ -1205,9 +1232,11 @@ export function createRun(game) {
         if (!inCave) drawNightSky(ctx, view.W, view.H, dark, t);
       }
       for (const it of items) {
-        if (it.kind !== 'gem' || it.done) continue;
+        if ((it.kind !== 'gem' && it.kind !== 'egg') || it.done) continue;
         const ix = it.x - camX;
-        if (ix > -100 && ix < view.W + 100) drawGem(ctx, ix, base - it.alt, GEM_R, t, it.color);
+        if (ix < -100 || ix > view.W + 100) continue;
+        if (it.kind === 'gem') drawGem(ctx, ix, base - it.alt, GEM_R, t, it.color);
+        else drawEgg(ctx, ix, base - it.alt + Math.sin(t * 3) * 6, EGG_R, t);
       }
 
       // Interfaz
@@ -1234,6 +1263,9 @@ export function createRun(game) {
       } else {
         const h = hudPos();
         drawMissionHud(ctx, mission, h.x, h.y, world, t);
+        // Hueco del huevo dorado, debajo de la misión.
+        fillRoundRect(ctx, h.x, h.y + 86, 76, 76, 38, eggFound ? 'rgba(255, 193, 7, 0.9)' : 'rgba(255, 255, 255, 0.6)');
+        drawEgg(ctx, h.x + 38, h.y + 126, 22, eggFound ? t : 0, eggFound);
       }
       if (fork.state === 'choose') {
         drawRouteButton(ctx, routeBtns.puente, 'puente', t);

@@ -37,6 +37,8 @@ const game = {
   },
   setMusicEnabled,
   speak,
+  level: null, // vía del mapa que se está jugando (la elige el mapa)
+  lastResult: null, // estrellas de la última vía, para la animación del mapa
   go(name, params = {}) {
     if (!scenes[name]) console.warn(`La pantalla "${name}" todavía no existe; vuelvo al inicio.`);
     const next = scenes[name] || scenes.home;

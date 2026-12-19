@@ -2,13 +2,19 @@
 // Las funciones puras devuelven un estado nuevo; createStore las envuelve y guarda.
 import { sanitizeCustom } from './custom.js';
 import { GIFT_IDS, giftKind } from './gifts.js';
+import { LEVELS, isUnlocked } from './levels.js';
 
 const KEY = 'monstertren.v1';
 const FIRST_TRAIN = 'vapor';
 
 export function defaultState() {
-  // music: música encendida; gifts: regalos del cofre; hat/horn: el gorro y la bocina que lleva.
-  return { coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN, world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null };
+  // world: partidas jugadas (para ir cambiando de minijuego); music: música encendida;
+  // gifts: regalos del cofre; hat/horn: el gorro y la bocina que lleva;
+  // stars: estrellas de cada vía del mapa ({ índice: 1 llegar + 2 misión + 4 huevo }).
+  return {
+    coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN, world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null,
+    stars: {},
+  };
 }
 
 // trains: la lista de trenes, para validar los colores y pegatinas de cada uno.
@@ -28,7 +34,13 @@ export function sanitize(raw, knownIds, trains = []) {
   const gifts = [...new Set(Array.isArray(raw.gifts) ? raw.gifts.filter((id) => GIFT_IDS.includes(id)) : [])];
   const hat = gifts.includes(raw.hat) && giftKind(raw.hat) === 'hat' ? raw.hat : null;
   const horn = gifts.includes(raw.horn) && giftKind(raw.horn) === 'horn' ? raw.horn : null;
-  return { coins, unlocked, selected, world, custom, music, gifts, hat, horn };
+  const stars = {};
+  const rawStars = raw.stars && typeof raw.stars === 'object' ? raw.stars : {};
+  for (const [k, v] of Object.entries(rawStars)) {
+    const i = Number(k);
+    if (Number.isInteger(i) && i >= 0 && i < LEVELS.length && Number.isInteger(v) && v >= 1 && v <= 7 && (v & 1)) stars[i] = v;
+  }
+  return { coins, unlocked, selected, world, custom, music, gifts, hat, horn, stars };
 }
 
 export function loadState(storage, knownIds, trains = []) {
@@ -61,7 +73,7 @@ export function buy(state, train) {
   return { ...state, coins: state.coins - train.price, unlocked: [...state.unlocked, train.id], selected: train.id };
 }
 
-// Cada partida va a un mundo distinto, en orden: se guarda cuál toca la próxima vez.
+// Cuenta una partida más.
 export function advanceWorld(state) {
   return { ...state, world: state.world + 1 };
 }
@@ -91,6 +103,13 @@ export function equip(state, kind, id) {
   return kind === 'hat' ? { ...state, hat: id } : kind === 'horn' ? { ...state, horn: id } : state;
 }
 
+// Vía del mapa terminada: se suman las estrellas conseguidas (nunca se pierden las de antes).
+export function completeLevel(state, index, bits) {
+  if (!isUnlocked(state.stars, index)) return state;
+  const b = ((state.stars[index] || 0) | bits | 1) & 7;
+  return { ...state, stars: { ...state.stars, [index]: b } };
+}
+
 export function select(state, id) {
   return state.unlocked.includes(id) ? { ...state, selected: id } : state;
 }
@@ -116,7 +135,8 @@ export function createStore(storage, knownIds, trains = []) {
     setMusic: (on) => commit(setMusic(state, on)),
     addGift: (id) => commit(addGift(state, id)),
     equip: (kind, id) => commit(equip(state, kind, id)),
-    // Devuelve el mundo que toca ahora y deja guardado el siguiente.
+    completeLevel: (index, bits) => commit(completeLevel(state, index, bits)),
+    // Cuenta una partida; devuelve cuántas se habían jugado antes.
     nextWorld: () => {
       const w = state.world;
       commit(advanceWorld(state));
