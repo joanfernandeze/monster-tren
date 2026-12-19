@@ -184,6 +184,20 @@ const SOUNDS = {
     tone(95, 0.6, { type: 'sawtooth', to: 75, vol: 0.25, attack: 0.06, lp: 420, vib: { rate: 22, depth: 10 } });
   },
   hop: () => [0, 0.16].forEach((d) => tone(420, 0.12, { type: 'sine', to: 980, vol: 0.2, delay: d })),
+  glug: () => {
+    tone(240, 0.14, { type: 'sine', to: 130, vol: 0.28 });
+    noise(0.1, { vol: 0.1, freq: 500, type: 'lowpass' });
+  },
+  burp: () => tone(120, 0.8, { type: 'sawtooth', to: 70, vol: 0.4, lp: 650, attack: 0.03, hold: 0.5, vib: { rate: 26, depth: 16 } }),
+  drill: () => {
+    tone(520, 0.4, { type: 'sawtooth', to: 700, vol: 0.1, lp: 2600, vib: { rate: 45, depth: 90 } });
+    noise(0.4, { vol: 0.1, freq: 2500, type: 'bandpass' });
+  },
+  pssst: () => noise(0.7, { vol: 0.25, freq: 3200, type: 'highpass' }),
+  clac: () => {
+    tone(900, 0.06, { type: 'square', vol: 0.15 });
+    noise(0.05, { vol: 0.3, freq: 3000, type: 'highpass', delay: 0.02 });
+  },
 };
 
 // ---------- Música ----------

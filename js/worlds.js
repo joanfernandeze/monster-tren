@@ -2,7 +2,7 @@
 // el paisaje se dibuja en draw.js.
 // Estilo de la vía: rail ('steel' | 'neon' | 'candy') y sleeperStyle ('plank' | 'log' | 'choco').
 // tune: cómo suena la canción de la vía en ese mundo (semitonos y timbre).
-import { createRng, shuffle } from './rng.js';
+import { bagAt } from './rng.js';
 
 export const WORLDS = [
   {
@@ -66,21 +66,8 @@ export const WORLDS = [
   },
 ];
 
-// Orden al azar de los mundos en una tanda de partidas (siempre el mismo para la misma tanda).
-function rawOrder(cycle) {
-  return shuffle(createRng(cycle * 7919 + 13), WORLDS.map((_, i) => i));
-}
-
-function cycleOrder(cycle) {
-  const order = rawOrder(cycle);
-  // Que la tanda no empiece por el mismo mundo con el que acabó la anterior.
-  if (order[0] === rawOrder(cycle - 1)[order.length - 1]) [order[0], order[1]] = [order[1], order[0]];
-  return order;
-}
-
 // Mundo de la partida número i: van saliendo al azar y no se repite ninguno hasta que han
 // salido todos (ni dos veces seguidas).
 export function worldAt(i) {
-  const n = WORLDS.length;
-  return WORLDS[cycleOrder(Math.floor(i / n))[((i % n) + n) % n]];
+  return WORLDS[bagAt(i, WORLDS.length, 13)];
 }

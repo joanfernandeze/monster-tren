@@ -1,6 +1,7 @@
 // Fase C: túnel de lavado. Un cepillo giratorio cuelga de un raíl y se mueve a izquierda y derecha
 // con las flechas (o arrastrando el dedo por la pantalla). Por donde pasa frota el barro y saca espuma;
 // no hace falta apuntar: limpia el tren de arriba abajo.
+import { minigameAt } from '../minigames.js';
 import { WASH, ECONOMY, DIRT } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { addSpots, dirtAmount, cleanFraction } from '../dirt.js';
@@ -257,7 +258,8 @@ export function createWash(game) {
             count: 1, colors: ['#ffffff', '#fff59d'], speed: 40, gravity: 0, life: 0.7, size: 30, shape: 'star',
           });
         }
-        if (doneT > 2.8) game.go('reward', { coins });
+        // Y ahora, un minijuego distinto cada partida.
+        if (doneT > 2.8) game.go(minigameAt(game.store.state.world), { trainId: train.id, coins });
         return;
       }
 

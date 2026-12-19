@@ -643,6 +643,13 @@ export function drawIcon(ctx, icon, r) {
     ctx.fill();
     circle(ctx, 0, r * 0.18, r * 0.3, '#212121');
     circle(ctx, 0, r * 0.18, r * 0.13, '#ffd54f');
+  } else if (icon === 'drop') {
+    // Gota de gasolina.
+    ctx.moveTo(0, -r * 0.55);
+    ctx.bezierCurveTo(r * 0.15, -r * 0.3, r * 0.45, 0, r * 0.42, r * 0.18);
+    ctx.arc(0, r * 0.18, r * 0.42, 0, Math.PI);
+    ctx.bezierCurveTo(-r * 0.45, 0, -r * 0.15, -r * 0.3, 0, -r * 0.55);
+    ctx.fill();
   } else if (icon === 'music' || icon === 'musicoff') {
     // Dos corcheas unidas; tachadas si la música está apagada.
     const nx = [-r * 0.3, r * 0.3];

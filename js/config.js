@@ -108,6 +108,17 @@ export const DIRT = {
   max: 15,
 };
 
+// Minijuegos del final (después de la limpieza).
+export const MINI = {
+  fuelTime: 4, // segundos manteniendo el botón para llenar el depósito
+  fuelCoins: 5,
+  catchItems: 16, // cosas que suelta la tolva
+  catchEvery: 1.05, // segundos entre una y otra
+  catchFall: 360, // velocidad máxima de caída
+  wheelsCoins: 5,
+  hint: 4, // segundos sin hacer nada antes de enseñar qué hacer
+};
+
 // Túnel de lavado: un cepillo giratorio que se mueve a izquierda y derecha.
 export const WASH = {
   brushWidth: 150,

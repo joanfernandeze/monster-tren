@@ -1367,12 +1367,13 @@ export function drawPiece(ctx, train, piece, x, y, scale, opts = {}) {
 
 // Dibuja el tren completo. (x, y) es el punto del suelo bajo el centro de la locomotora.
 // opts: flat, wheelRot, bounce (la carrocería sube sobre las ruedas), spots (manchas de barro),
-//       custom (colores y pegatinas del taller).
+//       custom (colores y pegatinas del taller), skip (tipos de pieza que no se dibujan).
 export function drawTrain(ctx, train, x, y, scale, opts = {}) {
   const lift = opts.bounce || 0;
   const custom = opts.flat ? null : opts.custom;
   const liftOf = (p) => (p.type === 'wheel' || p.type === 'wagon' ? 0 : -lift); // ruedas y vagón no botan
   for (const p of train.pieces) {
+    if (opts.skip && opts.skip.includes(p.type)) continue;
     const paint = custom ? custom.colors[p.id] : undefined;
     drawPiece(ctx, train, p, x + p.x * scale, y + (p.y + liftOf(p)) * scale, scale, { flat: opts.flat, wheelRot: opts.wheelRot, paint });
   }

@@ -12,6 +12,10 @@ Cada partida tiene estas fases:
    - Al final espera el jefe, y en la estación hay fiesta de globos.
    - Cada partida sale un mundo al azar, cada uno con su vía: campo, desierto, nieve, selva, bajo el mar, el espacio, el bosque y el mundo de caramelo.
 4. **Túnel de lavado:** un cepillo gigante que se mueve con las flechas (o arrastrando el dedo) y frota el barro.
+5. **Un minijuego** (cada partida uno distinto):
+   - **Gasolinera:** arrastrar una manguera (rosa, azul o verde) al depósito y mantener el botón; al llenarse, el tren eructa anillos de humo de ese color.
+   - **Carga el vagón:** una tolva suelta cosas desde arriba y hay que cazarlas con el vagón (las estrellas valen más).
+   - **Cambio de ruedas:** un gato levanta el tren, las ruedas pinchadas se van rodando y hay que poner las nuevas.
 
 Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión de bomberos con escalera, uno de la basura, una excavadora y tres de superhéroes inventados (araña, gigante verde y rayo, con poderes en la vía).
 
