@@ -503,7 +503,7 @@ export function createRun(game) {
     enter({ trainId, coins: startCoins = 0 } = {}) {
       train = getTrain(trainId);
       bb = trainBounds(train);
-      s = RUN.scale;
+      s = Math.min(RUN.scale, (view.W * 0.55) / bb.w); // los trenes largos, algo más pequeños en pantallas estrechas
       th = bb.h * s;
       wheelR = train.pieces.find((p) => p.type === 'wheel').w / 2;
       rng = createRng(Date.now() >>> 0);

@@ -12,8 +12,12 @@ function wheels({ r, xs }) {
 function wagon6(cargo) {
   return { id: 'vagon', type: 'wagon', shape: 'wagon', cargo, r: 72, x: -375, y: -140, w: 310, h: 280 };
 }
-function wagon8(cargo) {
-  return { id: 'vagon', type: 'wagon', shape: 'wagon', cargo, r: 62, x: -410, y: -130, w: 280, h: 260 };
+function wagon8(cargo, id = 'vagon', x = -410) {
+  return { id, type: 'wagon', shape: 'wagon', cargo, r: 62, x, y: -130, w: 280, h: 260 };
+}
+// Dos vagones iguales en fila (trenes de 12 piezas): se pueden poner en cualquiera de los dos huecos.
+function twoWagons8(cargo) {
+  return [wagon8(cargo, 'vagon2', -700), wagon8(cargo, 'vagon1', -410)];
 }
 
 const CHASSIS_6 = { id: 'chasis', type: 'chassis', shape: 'chassis', x: 0, y: -150, w: 420, h: 34 };
@@ -82,6 +86,68 @@ export const TRAINS = [
       { id: 'cuerpo', type: 'body', shape: 'monster', x: 40, y: -217, w: 300, h: 140 },
       { id: 'cabina', type: 'cabin', shape: 'cabin', x: -180, y: -222, w: 140, h: 150 },
       { id: 'accesorio', type: 'accessory', shape: 'teeth', x: 225, y: -190, w: 70, h: 80 },
+      ...wheels(WHEELS_8),
+    ],
+  },
+  {
+    id: 'dinosaurio',
+    price: 200,
+    colors: { main: '#7cb342', accent: '#ff9800', dark: '#33691e' },
+    pieces: [
+      wagon8('bones'),
+      CHASSIS_8,
+      { id: 'cabina', type: 'cabin', shape: 'cabin', x: -175, y: -222, w: 140, h: 150 },
+      { id: 'cuerpo', type: 'body', shape: 'dinobody', x: 25, y: -207, w: 260, h: 120 },
+      { id: 'accesorio', type: 'accessory', shape: 'plates', x: 20, y: -289, w: 220, h: 44 },
+      { id: 'brazo', type: 'arm', shape: 'arm', x: 150, y: -165, w: 54, h: 44 },
+      { id: 'cabeza', type: 'head', shape: 'trexhead', x: 225, y: -252, w: 140, h: 112 },
+      ...wheels(WHEELS_8),
+    ],
+  },
+  {
+    id: 'policia',
+    price: 250,
+    colors: { main: '#1565c0', accent: '#ffffff', dark: '#0d47a1' },
+    pieces: [
+      wagon8('windows'),
+      CHASSIS_8,
+      { id: 'cuerpo', type: 'body', shape: 'policebody', x: -80, y: -212, w: 330, h: 130 },
+      { id: 'cabina', type: 'cabin', shape: 'cabin', x: 170, y: -222, w: 160, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'siren', x: 170, y: -315, w: 110, h: 36 },
+      { id: 'foco', type: 'light', shape: 'searchlight', x: -140, y: -301, w: 76, h: 48 },
+      { id: 'parachoques', type: 'bumper', shape: 'bumper', x: 285, y: -168, w: 56, h: 76 },
+      ...wheels(WHEELS_8),
+    ],
+  },
+  {
+    id: 'cohete',
+    price: 350,
+    colors: { main: '#5c6bc0', accent: '#ff7043', dark: '#283593' },
+    pieces: [
+      ...twoWagons8('stars'),
+      CHASSIS_8,
+      { id: 'cabina', type: 'cabin', shape: 'cabin', x: -175, y: -222, w: 140, h: 150 },
+      { id: 'cuerpo', type: 'body', shape: 'rocket', x: 60, y: -212, w: 300, h: 120 },
+      { id: 'aletas', type: 'fins', shape: 'fins', x: -50, y: -296, w: 84, h: 56 },
+      { id: 'propulsor', type: 'booster', shape: 'booster', x: 70, y: -297, w: 150, h: 46 },
+      { id: 'antena', type: 'antenna', shape: 'antenna', x: 185, y: -300, w: 36, h: 64 },
+      { id: 'accesorio', type: 'accessory', shape: 'dish', x: -175, y: -322, w: 84, h: 50 },
+      ...wheels(WHEELS_8),
+    ],
+  },
+  {
+    id: 'circo',
+    price: 450,
+    colors: { main: '#e53935', accent: '#fdd835', dark: '#b71c1c' },
+    pieces: [
+      ...twoWagons8('cage'),
+      CHASSIS_8,
+      { id: 'cuerpo', type: 'body', shape: 'circus', x: -80, y: -212, w: 330, h: 130 },
+      { id: 'cabina', type: 'cabin', shape: 'cabin', x: 170, y: -222, w: 160, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'flags', x: -20, y: -295, w: 210, h: 40 },
+      { id: 'trompeta', type: 'trumpet', shape: 'trumpet', x: -180, y: -303, w: 96, h: 52 },
+      { id: 'globos', type: 'balloons', shape: 'balloons', x: 195, y: -352, w: 100, h: 110 },
+      { id: 'estrella', type: 'star', shape: 'bigstar', x: 290, y: -220, w: 76, h: 76 },
       ...wheels(WHEELS_8),
     ],
   },

@@ -25,9 +25,13 @@ export function createBuild(game) {
     train = getTrain(trainId);
     const b = trainBounds(train);
     const groundY = view.H - 100;
-    const areaW = view.W * 0.44;
+    // Bandejas a los lados (hasta 6 piezas cada una) y el tren en medio, tan grande como quepa.
+    const trayW = Math.max(200, view.W * 0.17);
+    const leftEdge = view.safe.left + 16;
+    const rightEdge = view.W - view.safe.right - 16;
+    const areaW = rightEdge - leftEdge - 2 * trayW - 30;
     scale = Math.min(areaW / b.w, (groundY - 80) / b.h);
-    origin = { x: view.W / 2 - ((b.minX + b.maxX) / 2) * scale, y: groundY };
+    origin = { x: (leftEdge + rightEdge) / 2 - ((b.minX + b.maxX) / 2) * scale, y: groundY };
     slots = train.pieces.map((p) => ({
       piece: p,
       type: p.type,
@@ -52,8 +56,8 @@ export function createBuild(game) {
     const bottom = view.H - 20;
     const cellH = (bottom - top) / perSide;
     const sides = [
-      [view.safe.left + 20, view.W / 2 - areaW / 2 - 10],
-      [view.W / 2 + areaW / 2 + 10, view.W - view.safe.right - 20],
+      [leftEdge, leftEdge + trayW],
+      [rightEdge - trayW, rightEdge],
     ];
     pieces = order.map((p, i) => {
       const side = i < perSide ? 0 : 1;
@@ -95,6 +99,8 @@ export function createBuild(game) {
     enter({ trainId } = {}) {
       setup(trainId);
     },
+    // Para las pruebas en el ordenador (ver main.js).
+    debug: () => ({ pieces, slots, done }),
     update(dt) {
       fx.update(dt);
       for (const pc of pieces) {

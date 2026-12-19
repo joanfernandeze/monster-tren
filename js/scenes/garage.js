@@ -16,16 +16,23 @@ export function createGarage(game) {
   let fx = createFx();
   let t = 0;
 
+  // Tarjetas en filas de 5 (con 9 trenes: 5 arriba y 4 abajo, centradas).
   function layout() {
     const left = view.safe.left + 40;
     const right = view.W - view.safe.right - 40;
     const gap = 24;
-    const n = TRAINS.length;
-    const w = Math.min(300, (right - left - gap * (n - 1)) / n);
-    const h = Math.min(300, w);
-    const x0 = (left + right) / 2 - (w * n + gap * (n - 1)) / 2;
-    const y = view.H * 0.58 - h / 2;
-    cards = TRAINS.map((train, i) => ({ train, x: x0 + i * (w + gap), y, w, h }));
+    const perRow = 5;
+    const top = 170;
+    const bottom = view.H - 20;
+    const rows = Math.ceil(TRAINS.length / perRow);
+    const w = Math.min(300, (right - left - gap * (perRow - 1)) / perRow);
+    const h = Math.min(w, (bottom - top - gap * (rows - 1)) / rows);
+    cards = TRAINS.map((train, i) => {
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, TRAINS.length - row * perRow);
+      const x0 = (left + right) / 2 - (w * inRow + gap * (inRow - 1)) / 2;
+      return { train, x: x0 + (i % perRow) * (w + gap), y: top + row * (h + gap), w, h };
+    });
     back.x = view.safe.left + 90;
     back.y = 90;
   }
