@@ -1,5 +1,5 @@
 // Fase B: el tren recorre la vía. Avanza solo; el niño salta y toca la bocina.
-import { RUN, SIZES, DIRT, BOSS } from '../config.js';
+import { RUN, SIZES, DIRT, BOSS, EXTRAS } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { generateTrack, barrelGroupSize, CAR_STEP } from '../track.js';
 import { addSpots } from '../dirt.js';
@@ -20,6 +20,12 @@ import { worldAt } from '../worlds.js';
 import {
   createBoss, bossContact, stompBoss, updateBoss, jumpInFront, drawBoss,
 } from '../boss.js';
+import { pickMission, missionEvent } from '../missions.js';
+import { planSurprises } from '../surprises.js';
+import {
+  drawMissionHud, drawMissionCard, drawGiantDino, createDarkness, drawNightSky, drawRouteButton, drawForkSign,
+  drawBridgeZone, drawCaveBack, drawCaveMouths, drawGem, GEM_COLORS, GEM_R,
+} from '../drawExtras.js';
 
 const BARREL_COLORS = ['#e53935', '#eeeeee', '#b71c1c'];
 const FIREWORK_COLORS = [['#ff1744', '#ffeb3b'], ['#00e5ff', '#ffffff'], ['#76ff03', '#ffeb3b'], ['#d500f9', '#ff80ab'], ['#ff9100', '#ffffff']];
@@ -30,6 +36,8 @@ export function createRun(game) {
   const hornBtn = { x: 0, y: 0, r: 100, color: '#fdd835', icon: 'horn', pressed: false };
   const jumpIds = new Set();
   const hornIds = new Set();
+  const routeBtns = { puente: { x: 0, y: 0, r: 95, pressed: false }, cueva: { x: 0, y: 0, r: 95, pressed: false } };
+  const darkness = createDarkness();
 
   let train, bb, s, th, wheelR, track, items, rng, fx, uiFx;
   let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT, startT, webT;
@@ -37,10 +45,12 @@ export function createRun(game) {
   let world, gravity, boss, laughAt, booms;
   let coins, spots, camY, shake, arrived, arriveT, t, flying;
   let station, board;
+  let mission, cardT, surprises, chaseT, dino, camShift, fork;
 
   const groundY = () => view.H - 120;
   // El tren se ve entero aunque la pantalla sea estrecha (tablet) o el tren largo.
-  const trainScreenX = () => Math.max(view.safe.left + view.W * 0.26, view.safe.left + 20 - bb.minX * s);
+  // camShift: durante la persecución del dinosaurio la cámara deja sitio detrás del tren.
+  const trainScreenX = () => Math.max(view.safe.left + view.W * 0.26, view.safe.left + 20 - bb.minX * s) + camShift;
   const counterX = () => view.W - view.safe.right - 30;
   const front = () => x + bb.maxX * s;
   const back = () => x + bb.minX * s;
@@ -51,6 +61,157 @@ export function createRun(game) {
     hornBtn.y = y;
     jumpBtn.x = view.W - view.safe.right - 130;
     jumpBtn.y = y;
+    routeBtns.puente.x = view.W / 2 - 170;
+    routeBtns.cueva.x = view.W / 2 + 170;
+    routeBtns.puente.y = 250;
+    routeBtns.cueva.y = 250;
+  }
+
+  // ---------- Misión ----------
+  const hudPos = () => ({ x: view.safe.left + 20, y: 16 });
+
+  function tally(event, n = 1) {
+    if (!missionEvent(mission, event, n)) return;
+    // ¡Misión cumplida! Premio de monedas que salen del marcador.
+    const h = hudPos();
+    for (let i = 0; i < EXTRAS.missionCoins; i++) {
+      coins += 1;
+      flying.push({ x: h.x + 40, y: h.y + 38, t: -i * 0.08, sound: true, arrived: false });
+    }
+    uiFx.text(view.W / 2, 210, '¡MISIÓN CUMPLIDA!', { style: 'boom', size: 50, life: 1.8 });
+    uiFx.confetti(view.W, 40);
+    game.sound('yay');
+    game.speak('¡Misión cumplida!');
+  }
+
+  // ---------- Sorpresas ----------
+  function startSurprise(sp) {
+    sp.state = 'on';
+    if (sp.kind === 'lluvia') {
+      // ¡Llueven monedas delante del tren!
+      const alts = [SIZES.coinR + 25, 150, SIZES.coinR + 25, 260];
+      const f = front();
+      addItems(Array.from({ length: EXTRAS.rainCoins }, (_, i) => ({
+        kind: 'coin', x: f + 700 + i * 110, alt: 760 + (i % 3) * 110, fall: alts[i % 4], vy: 0,
+      })));
+      uiFx.text(view.W / 2, 200, '¡LLUVIA DE MONEDAS!', { style: 'boom', size: 46, life: 1.6 });
+      game.sound('yay');
+    } else if (sp.kind === 'dino') {
+      // Un dinosaurio gigante (y simpático) persigue al tren: ¡a toda velocidad!
+      chaseT = EXTRAS.chaseTime;
+      turboT = chaseT;
+      stun = 0;
+      dino = { x: back() - 700, state: 'chase', roarT: 0.3, t: 0 };
+      uiFx.text(view.W / 2, 200, '¡CORRE, CORRE!', { style: 'boom', size: 46, life: 1.6 });
+    } else {
+      uiFx.text(view.W / 2, 200, '¡SE HACE DE NOCHE!', { color: '#1a237e', size: 44, life: 1.8 });
+      game.sound('whoosh');
+    }
+  }
+
+  function updateSurprises(dt) {
+    for (const sp of surprises) {
+      if (sp.state === 'wait' && x >= sp.x && !arrived) startSurprise(sp);
+      if (sp.state === 'on' && x > sp.x + sp.len) sp.state = 'done';
+    }
+    // Monedas de la lluvia cayendo.
+    for (const it of items) {
+      if (it.fall === undefined || it.fall === null) continue;
+      it.vy = Math.max(-700, it.vy - 1200 * dt);
+      it.alt += it.vy * dt;
+      if (it.alt <= it.fall) {
+        it.alt = it.fall;
+        it.fall = null;
+      }
+    }
+    if (dino) {
+      dino.t += dt;
+      if (dino.state === 'chase') {
+        chaseT -= dt;
+        dino.x += (back() - 150 - Math.sin(dino.t * 2) * 40 - dino.x) * Math.min(1, dt * 8);
+        dino.roarT -= dt;
+        if (dino.roarT <= 0) {
+          dino.roarT = 1.7;
+          game.sound('roar');
+          fx.text(dino.x, -330, '¡GRRR!', { color: '#2e7d32', size: 40, vx: speed });
+        }
+        if (chaseT <= 0 || station.state === 'braking' || arrived) {
+          // Se cansa y se sienta; el tren ha escapado.
+          dino.state = 'tired';
+          chaseT = 0;
+          turboT = Math.min(turboT, 0.5);
+          fx.text(dino.x, -300, '¡UF!', { color: '#2e7d32', size: 38 });
+          uiFx.text(view.W / 2, 200, '¡QUÉ CARRERA!', { style: 'boom', size: 46, life: 1.4 });
+          giveCoins(3, x, th);
+        }
+      }
+      if (dino.state === 'tired' && dino.x - cam() < -500) dino = null;
+    }
+    const wantShift = dino && dino.state === 'chase' ? 340 : 0;
+    camShift += (wantShift - camShift) * Math.min(1, dt * 2);
+  }
+
+  function nightAmount() {
+    let a = 0;
+    for (const sp of surprises) {
+      if (sp.kind !== 'noche' || x < sp.x || x > sp.x + sp.len) continue;
+      a = Math.max(a, Math.min(1, (x - sp.x) / 600, (sp.x + sp.len - x) / 600));
+    }
+    if (fork.route === 'cueva') {
+      const x0 = fork.x + 150;
+      const x1 = fork.x + fork.len - 150;
+      if (x > x0 - 350 && x < x1 + 350) a = Math.max(a, Math.min(1, (x - x0 + 350) / 500, (x1 + 350 - x) / 500));
+    }
+    return a;
+  }
+
+  // ---------- Desvío: puente o cueva ----------
+  function chooseRoute(route) {
+    if (fork.state !== 'choose') return;
+    fork.state = 'chosen';
+    fork.route = route;
+    routeBtns.puente.pressed = false;
+    routeBtns.cueva.pressed = false;
+    const x0 = fork.x;
+    if (route === 'puente') {
+      // Arcos de monedas sobre el puente (las de arriba, saltando).
+      const list = [];
+      for (let k = 0; k < 3; k++) {
+        for (let i = 0; i < 5; i++) {
+          list.push({ kind: 'coin', x: x0 + 600 + k * 1250 + i * 90, alt: 110 + Math.sin((i / 4) * Math.PI) * 230 });
+        }
+      }
+      addItems(list);
+      uiFx.text(view.W / 2, 200, '¡AL PUENTE!', { style: 'boom', size: 48, life: 1.4 });
+    } else {
+      // Gemas que brillan en la oscuridad: cada una, 2 monedas.
+      addItems(Array.from({ length: 8 }, (_, i) => ({
+        kind: 'gem', x: x0 + 500 + i * 430, alt: i % 2 ? 250 : 70, color: GEM_COLORS[i % GEM_COLORS.length],
+      })));
+      uiFx.text(view.W / 2, 200, '¡A LA CUEVA!', { style: 'boom', size: 48, life: 1.4 });
+    }
+    game.sound('yay');
+  }
+
+  function updateFork() {
+    if (fork.state === 'ahead' && x >= fork.x - EXTRAS.forkSign && !arrived) {
+      fork.state = 'choose';
+      game.sound('beep');
+      game.speak('¿Por dónde vamos? ¿Por el puente o por la cueva?');
+    }
+    // Si no elige, al llegar elige el tren solo.
+    if (fork.state === 'choose' && front() >= fork.x - 1300) chooseRoute(rng() < 0.5 ? 'puente' : 'cueva');
+  }
+
+  // Añade cosas a la vía (lluvia, desvío) manteniéndola ordenada.
+  function addItems(list) {
+    for (const it of list) {
+      items.push({
+        done: false, broken: false, passing: false, hits: 0, wobble: 0, ox: it.x, state: 'idle', animT: 0, k: 0, rot: 0,
+        species: null, cars: null, ...it,
+      });
+    }
+    items.sort((a, b) => a.x - b.x);
   }
 
   function addDirt(n) {
@@ -67,6 +228,7 @@ export function createRun(game) {
       coins += 1;
       flyCoin(wx, walt, i * 0.12, true);
     }
+    if (n > 0) tally('coin', n);
   }
 
   // Altura del suelo bajo el centro del tren: rampas y rocas ya superadas.
@@ -119,6 +281,7 @@ export function createRun(game) {
     it.broken = true;
     explode(it.x + size.w / 2, size.h / 2, 0.9, BOX_COLORS[it.variant]);
     giveCoins(it.coins, it.x + size.w / 2, size.h * 0.6);
+    tally('box');
   }
 
   function breakBarrels(it) {
@@ -127,6 +290,7 @@ export function createRun(game) {
     it.broken = true;
     explode(it.x + size.w / 2, size.h / 2, it.count === 3 ? 1.35 : 1.1, BARREL_COLORS);
     giveCoins(it.coins, it.x + size.w / 2, size.h * 0.7);
+    tally('box');
   }
 
   function breakRollBarrel(it) {
@@ -165,6 +329,7 @@ export function createRun(game) {
       it.done = true;
       explode(it.x + w / 2, h / 2, 1.3, FENCE_COLORS);
       giveCoins(it.coins, it.x + w / 2, h * 0.6);
+      tally('fence');
       return;
     }
     x -= f - it.x + 4; // sacar el morro de la valla
@@ -190,6 +355,7 @@ export function createRun(game) {
     const cx = it.x + i * CAR_STEP + w / 2;
     it.cars[i] = 'flat';
     if (it.coins > 0) giveCoins(1, cx, h);
+    tally('car');
     game.sound('crunch');
     if (t - crunchTextAt > 0.6) {
       crunchTextAt = t; // un solo ¡CRUNCH! por aterrizaje, para no tapar el tren
@@ -209,6 +375,7 @@ export function createRun(game) {
     it.cars[i] = 'gone';
     explode(cx, h / 2, 0.9, [carColor(it, i), '#e3f2fd', '#212121']);
     if (it.coins > 0) giveCoins(1, cx, h);
+    tally('car');
   }
 
   function startTurbo(it) {
@@ -293,6 +460,7 @@ export function createRun(game) {
     game.sound('yay');
     fx.burst(it.x + sp.w / 2, -sp.h, { count: 12, colors: ['#fff59d', '#ffffff', '#ffeb3b'], speed: 300, gravity: 300, life: 0.9, size: 22, shape: 'star' });
     giveCoins(it.coins, it.x + sp.w / 2, sp.h);
+    tally('jump');
   }
 
   function bumpAnimal(it) {
@@ -327,6 +495,7 @@ export function createRun(game) {
     const top = -(alt + th);
     fx.burst(x + bb.maxX * s * 0.4, top, { count: 8, colors: ['#ffffff', '#eceff1'], speed: 90, gravity: -160, life: 1, size: 44, up: 140, dx: speed * 0.8 });
     fx.text(x + bb.maxX * s * 0.4, top - 70, '¡CHU-CHUUU!', { color: '#1565c0', size: 36, vx: speed });
+    tally('horn');
     const f = front();
     for (const it of items) {
       if (it.kind !== 'animal' || it.done || it.state === 'duck') continue;
@@ -384,6 +553,13 @@ export function createRun(game) {
           coins += 1;
           game.sound('coin');
           flyCoin(it.x, it.alt);
+          tally('coin');
+        }
+      } else if (it.kind === 'gem') {
+        if (it.x + GEM_R > cl && it.x - GEM_R < cr && it.alt + GEM_R > alt && it.alt - GEM_R < alt + th) {
+          it.done = true;
+          giveCoins(2, it.x, it.alt);
+          fx.burst(it.x, -it.alt, { count: 12, colors: [it.color, '#ffffff'], speed: 300, gravity: 300, life: 0.8, size: 20, shape: 'star' });
         }
       } else if (it.kind === 'box') {
         const size = SIZES.boxes[it.variant];
@@ -487,8 +663,10 @@ export function createRun(game) {
       stun -= dt;
       speed += (0 - speed) * Math.min(1, dt * 5);
     } else {
-      // Avanza solo. Al acabar el turbo baja poco a poco a la velocidad normal.
-      speed = speed > RUN.maxSpeed ? Math.max(RUN.maxSpeed, speed - RUN.decel * dt) : Math.min(RUN.maxSpeed, speed + RUN.accel * dt);
+      // Avanza solo. Al acabar el turbo baja poco a poco a la velocidad normal; mientras se
+      // elige el camino del desvío, va más despacio.
+      const top = fork.state === 'choose' ? EXTRAS.forkChooseSpeed : RUN.maxSpeed;
+      speed = speed > top ? Math.max(top, speed - RUN.decel * dt) : Math.min(top, speed + RUN.accel * dt);
     }
     x = Math.max(0, x + speed * dt);
     wheelRot += (speed * dt) / (wheelR * s);
@@ -768,6 +946,7 @@ export function createRun(game) {
       gravity = RUN.gravity * world.gravity; // en el espacio y bajo el mar se salta más alto
       game.music('run', world.tune);
       boss = createBoss(track.bossX);
+      camShift = 0;
       setupStation();
       laughAt = -9;
       booms = [];
@@ -814,6 +993,14 @@ export function createRun(game) {
       uiFx = createFx();
       jumpIds.clear();
       hornIds.clear();
+      // Misión (se dice en alto), sorpresas y desvío de esta partida.
+      mission = pickMission(rng, track.items);
+      cardT = 0;
+      game.speak(`Misión: ${mission.text}`);
+      surprises = planSurprises(rng, track).map((sp) => ({ ...sp, state: 'wait' }));
+      chaseT = 0;
+      dino = null;
+      fork = { x: track.forkX, len: track.forkLen, state: 'ahead', route: null };
       layout();
     },
     exit() {
@@ -829,10 +1016,14 @@ export function createRun(game) {
     debug: () => ({
       x, alt, speed, airborne, coins, turboT, party, boss, world: world.id, front: front(), back: back(), items,
       station, passengers: board.list, wagons: wagonRects(), cam: cam(), base: groundY() + camY,
+      mission, surprises, fork, chaseT, dino, night: nightAmount(),
     }),
+    chooseRoute,
     warp: (nx) => {
       x = nx;
       for (const it of items) if (it.x < nx) it.done = true;
+      for (const sp of surprises) if (sp.x < nx) sp.state = 'done';
+      cardT = Math.max(cardT, EXTRAS.missionCard + 1);
       if (nx > station.stopX && station.state !== 'done') {
         board.list.forEach((p, i) => Object.assign(p, { state: 'boarded', seat: i, k: 1 }));
         station.state = 'done';
@@ -850,8 +1041,11 @@ export function createRun(game) {
         station.state = 'braking';
         turboT = 0;
       }
+      cardT += dt;
       updatePhysics(dt);
       updatePassengers(dt);
+      updateSurprises(dt);
+      updateFork();
       if (turboT > 0) {
         for (let i = 0; i < 2; i++) fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
       }
@@ -929,6 +1123,13 @@ export function createRun(game) {
       ctx.translate(sx, sy);
       drawScenery(ctx, view.W, view.H, base, camX, world, t);
       drawStation(ctx, track.length + 200 - camX, base, t);
+      const fx0 = fork.x - camX;
+      const fx1 = fork.x + fork.len - camX;
+      const forkOnScreen = fx1 > -200 && fx0 < view.W + 200;
+      if (forkOnScreen && fork.route === 'puente') drawBridgeZone(ctx, fx0, fx1, base, view.H + camY, t);
+      if (forkOnScreen && fork.route === 'cueva') drawCaveBack(ctx, fx0 + 60, fx1 - 60, base);
+      const signX = fork.x - 2400 - camX;
+      if (signX > -200 && signX < view.W + 200) drawForkSign(ctx, signX, base, t);
       if (station.x1 - camX > -50 && station.x0 - camX < view.W + 50) drawPlatform(ctx, station.x0 - camX, station.x1 - camX, base, PLATFORM_H);
       for (const it of items) {
         const ix = it.x - camX;
@@ -960,6 +1161,7 @@ export function createRun(game) {
           drawMud(ctx, ix, base, SIZES.mud.w);
         }
       }
+      if (dino) drawGiantDino(ctx, dino.x - camX, base, dino.t, { running: dino.state === 'chase' });
       if (boss.state !== 'defeated' && boss.x - camX < view.W + 200) drawBoss(ctx, boss, boss.x - camX, base);
       const bounce = !airborne && speed > 20 ? Math.abs(Math.sin(t * 14)) * 4 : 0;
       drawRiders(ctx, camX, base, bounce);
@@ -987,9 +1189,26 @@ export function createRun(game) {
       }
       drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots, custom: game.store.state.custom[train.id] });
       drawWalkers(ctx, camX, base);
+      if (forkOnScreen && fork.route === 'cueva') drawCaveMouths(ctx, fx0, fx1, base);
       fx.draw(ctx, -camX, base);
       drawBoardingHint(ctx, camX, base);
       ctx.restore();
+
+      // Noche o cueva: oscuro, con los faros del tren encendidos. Las gemas brillan encima.
+      const dark = nightAmount();
+      if (dark > 0) {
+        const tx = trainScreenX();
+        darkness.draw(ctx, view.W, view.H, dark,
+          { x: tx + bb.maxX * s - 6, y: base - alt - th * 0.45 },
+          { x: tx + ((bb.minX + bb.maxX) / 2) * s, y: base - alt - th / 2, r: Math.max(260, bb.w * s * 0.7) }, t);
+        const inCave = fork.route === 'cueva' && x > fork.x - 300 && x < fork.x + fork.len + 300;
+        if (!inCave) drawNightSky(ctx, view.W, view.H, dark, t);
+      }
+      for (const it of items) {
+        if (it.kind !== 'gem' || it.done) continue;
+        const ix = it.x - camX;
+        if (ix > -100 && ix < view.W + 100) drawGem(ctx, ix, base - it.alt, GEM_R, t, it.color);
+      }
 
       // Interfaz
       const total = game.store.state.coins + coins;
@@ -1007,6 +1226,19 @@ export function createRun(game) {
       }
       drawProgress(ctx, view.W / 2, 50, view.W * 0.36, Math.min(1, x / track.length), train.colors.main, station.stopX / track.length);
       drawCoinCounter(ctx, counterX(), 24, total);
+      // Misión: primero en grande; luego, en el marcador de arriba a la izquierda.
+      const cardIn = Math.min(1, cardT / 0.25);
+      const cardOut = Math.max(0, (cardT - EXTRAS.missionCard) / 0.35);
+      if (cardOut < 1) {
+        drawMissionCard(ctx, mission, view.W / 2, view.H * 0.4, world, (0.6 + 0.4 * cardIn) * (1 - cardOut));
+      } else {
+        const h = hudPos();
+        drawMissionHud(ctx, mission, h.x, h.y, world, t);
+      }
+      if (fork.state === 'choose') {
+        drawRouteButton(ctx, routeBtns.puente, 'puente', t);
+        drawRouteButton(ctx, routeBtns.cueva, 'cueva', t);
+      }
       if (!arrived && station.state !== 'boarding') {
         jumpBtn.pressed = jumpIds.size > 0;
         hornBtn.pressed = hornIds.size > 0;
@@ -1037,6 +1269,16 @@ export function createRun(game) {
           game.sound(SPECIES[pas.species].sound);
         }
         return;
+      }
+      if (fork.state === 'choose') {
+        if (hitButton(routeBtns.puente, p)) {
+          chooseRoute('puente');
+          return;
+        }
+        if (hitButton(routeBtns.cueva, p)) {
+          chooseRoute('cueva');
+          return;
+        }
       }
       if (hitButton(jumpBtn, p)) {
         jumpIds.add(p.id);

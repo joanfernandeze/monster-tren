@@ -11,6 +11,9 @@ Cada partida tiene estas fases:
    - A mitad de vía, se suben viajeros al vagón.
    - Al final espera el jefe, y en la estación hay fiesta de globos.
    - Cada partida sale un mundo al azar, cada uno con su vía: campo, desierto, nieve, selva, bajo el mar, el espacio, el bosque y el mundo de caramelo.
+   - Al empezar, una **misión** que se dice en voz alta (romper cajas, saltar animales, aplastar coches, tocar la bocina...): si se cumple, 10 monedas más.
+   - Dos **sorpresas** al azar: lluvia de monedas, un dinosaurio gigante que persigue al tren o un rato de noche con los faros encendidos.
+   - Un **desvío**: el niño elige ir por el puente (sobre un río con peces y arcos de monedas) o por la cueva (oscura, con gemas que brillan).
 4. **Túnel de lavado:** un cepillo gigante que se mueve con las flechas (o arrastrando el dedo) y frota el barro.
 5. **Un minijuego** (cada partida uno distinto):
    - **Gasolinera:** arrastrar una manguera (rosa, azul o verde) al depósito y mantener el botón; al llenarse, el tren eructa anillos de humo de ese color.

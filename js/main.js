@@ -3,7 +3,7 @@ import { H } from './config.js';
 import { createStore } from './save.js';
 import { TRAIN_IDS, TRAINS } from './trains.js';
 import { attachInput } from './input.js';
-import { unlockAudio, playSound, setMusic, setMusicEnabled } from './audio.js';
+import { unlockAudio, playSound, setMusic, setMusicEnabled, speak } from './audio.js';
 import { drawRotateHint } from './draw.js';
 import { createScenes } from './scenes/index.js';
 
@@ -31,6 +31,7 @@ const game = {
   sound: playSound,
   music: setMusic, // qué canción suena en cada pantalla (empieza con el primer toque)
   setMusicEnabled,
+  speak,
   go(name, params = {}) {
     if (!scenes[name]) console.warn(`La pantalla "${name}" todavía no existe; vuelvo al inicio.`);
     const next = scenes[name] || scenes.home;

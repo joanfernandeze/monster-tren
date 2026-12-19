@@ -53,7 +53,7 @@ export const RUN = {
 };
 
 export const TRACK = {
-  length: 40000, // 1 min 35 s a velocidad máxima; con obstáculos, cerca de 1 min 45 s
+  length: 45000, // 1 min 47 s a velocidad máxima; con obstáculos y el desvío, unos 2 min
   start: 900,
   endMargin: 800,
   gapMin: 800,
@@ -72,6 +72,21 @@ export const TRACK = {
   // Estación de mitad de vía (viajeros): sin obstáculos un poco antes y un poco después.
   stopClearBefore: 1500,
   stopClearAfter: 1300, // el jefe empieza aquí antes del final
+  // Desvío (puente o cueva): un tramo sin obstáculos donde el niño elige por dónde ir.
+  forkLen: 4200,
+  forkClearBefore: 1500,
+  forkClearAfter: 300,
+};
+
+// Misiones, sorpresas y desvíos de la vía.
+export const EXTRAS = {
+  missionCoins: 10, // premio por cumplir la misión
+  missionCard: 3, // segundos que se ve la misión en grande al empezar
+  rainCoins: 14, // monedas que caen en la lluvia de monedas
+  chaseTime: 5, // segundos que persigue el dinosaurio gigante
+  nightLen: 4200, // tramo de noche
+  forkSign: 3500, // a esta distancia del desvío salen los botones para elegir (y el tren va más despacio)
+  forkChooseSpeed: 260,
 };
 
 export const BOSS = {

@@ -200,6 +200,24 @@ const SOUNDS = {
   },
 };
 
+// Voz: dice en alto la misión (para quien aún no sabe leer). Si el aparato no tiene voz, nada.
+export function speak(text) {
+  try {
+    const ss = window.speechSynthesis;
+    if (!ss) return;
+    ss.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-ES';
+    const voice = ss.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('es'));
+    if (voice) u.voice = voice;
+    u.rate = 0.95;
+    u.pitch = 1.15;
+    ss.speak(u);
+  } catch {
+    // Sin voz: el juego sigue igual.
+  }
+}
+
 // ---------- Música ----------
 // Canciones propias y sencillas: melodía, bajo y batería, sintetizadas (sin archivos).
 // Pistas: una nota por corchea ('C5', 'A#4'); '-' alarga la anterior; '.' silencio; '|' solo separa

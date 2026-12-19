@@ -67,10 +67,11 @@ test('lo que se mueve hacia el tren tiene sitio y no se mete en lo de atrás', (
   }
 });
 
-test('hay entre 40 y 56 monedas posibles por partida', () => {
+// (Aparte, la lluvia de monedas, el desvío y la misión dan más.)
+test('hay entre 36 y 56 monedas posibles por partida en la vía', () => {
   for (const seed of SEEDS) {
     const n = potentialCoins(generateTrack(createRng(seed)).items);
-    assert.ok(n >= 40 && n <= 56, `semilla ${seed}: ${n}`);
+    assert.ok(n >= 36 && n <= 56, `semilla ${seed}: ${n}`);
   }
 });
 
@@ -159,6 +160,20 @@ test('cada partida trae alguna valla, nunca donde aterriza el tren', () => {
       assert.ok(fe.coins === 0 || fe.coins === RUN.fenceCoins);
       const ramp = items.some((it) => it.kind === 'ramp' && it.x < fe.x && fe.x - it.x < 1100);
       assert.ok(!ramp, `semilla ${seed}: valla tras una rampa`);
+    }
+  }
+});
+
+test('el desvío es un tramo libre, lejos de la estación y del jefe', () => {
+  const walk = { animal: RUN.animalWalkMax, rollbarrel: RUN.rollMax };
+  for (const seed of SEEDS) {
+    const { items, stopX, forkX, forkLen, bossX } = generateTrack(createRng(seed));
+    assert.ok(forkX > 5000, `semilla ${seed}`);
+    assert.ok(forkX + forkLen < stopX - TRACK.stopClearBefore || forkX > stopX + TRACK.stopClearAfter, `semilla ${seed}`);
+    assert.ok(forkX + forkLen < bossX - 2500, `semilla ${seed}`);
+    for (const it of items) {
+      const clear = it.x + itemWidth(it) < forkX - TRACK.forkClearBefore || it.x - (walk[it.kind] || 0) > forkX + forkLen;
+      assert.ok(clear, `semilla ${seed}: ${it.kind} en ${it.x} (desvío en ${forkX})`);
     }
   }
 });

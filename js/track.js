@@ -7,6 +7,8 @@
 //            { kind: 'cars', x, count, coins }      fila de coches tras una rampa (moneda por coche aplastado)
 //            { kind: 'turbo', x, alt }              rayo: unos segundos de supervelocidad
 //            { kind: 'fence', x, coins }            valla que corta el paso: dos golpes para romperla
+// Además deja libres dos tramos: la estación de mitad de vía (stopX) y el desvío (forkX, forkLen),
+// donde el niño elige ir por el puente o por la cueva.
 import { TRACK, SIZES, RUN } from './config.js';
 import { randInt, shuffle } from './rng.js';
 
@@ -64,10 +66,16 @@ export function generateTrack(rng, cfg = TRACK) {
   let bag = [];
   // Parada de la estación de viajeros, a mitad de vía; alrededor no se pone nada.
   const stopX = Math.round(cfg.length / 2);
-  const zoneStart = stopX - cfg.stopClearBefore;
-  const zoneEnd = stopX + cfg.stopClearAfter;
+  // Desvío: unas veces antes de la estación y otras después.
+  const forkX = rng() < 0.5
+    ? randInt(rng, 7000, stopX - cfg.stopClearBefore - cfg.forkLen - 1800)
+    : randInt(rng, stopX + cfg.stopClearAfter + 2000, end - cfg.forkLen - 1500);
+  const zones = [
+    { start: stopX - cfg.stopClearBefore, end: stopX + cfg.stopClearAfter },
+    { start: forkX - cfg.forkClearBefore, end: forkX + cfg.forkLen + cfg.forkClearAfter },
+  ];
   const walk = { animal: RUN.animalWalkMax, rollbarrel: RUN.rollMax };
-  const inZone = (it) => it.x + itemWidth(it) >= zoneStart && it.x - (walk[it.kind] || 0) <= zoneEnd;
+  const hits = (it, z) => it.x + itemWidth(it) >= z.start && it.x - (walk[it.kind] || 0) <= z.end;
 
   function next(full) {
     const ok = (k) => allowed(k, last, full, turbos, cfg);
@@ -145,11 +153,13 @@ export function generateTrack(rng, cfg = TRACK) {
       width = SIZES.mud.w;
     }
 
-    if (items.slice(before).some(inZone)) {
-      // Se metía en la estación: se quita y se sigue después de ella.
+    const zone = zones.find((z) => items.slice(before).some((it) => hits(it, z)));
+    if (zone) {
+      // Se metía en la estación o en el desvío: se quita y se pone justo después (no se pierde).
       items.length = before;
       coins = coinsBefore;
-      x = zoneEnd + RUN.rollMax + 50;
+      bag.unshift(kind);
+      x = zone.end + RUN.rollMax + 50;
       last = null;
       continue;
     }
@@ -158,5 +168,5 @@ export function generateTrack(rng, cfg = TRACK) {
   }
 
   items.sort((a, b) => a.x - b.x);
-  return { length: cfg.length, items, bossX: cfg.length - cfg.bossFromEnd, stopX };
+  return { length: cfg.length, items, bossX: cfg.length - cfg.bossFromEnd, stopX, forkX, forkLen: cfg.forkLen };
 }
