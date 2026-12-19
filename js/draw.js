@@ -643,6 +643,21 @@ export function drawIcon(ctx, icon, r) {
     ctx.fill();
     circle(ctx, 0, r * 0.18, r * 0.3, '#212121');
     circle(ctx, 0, r * 0.18, r * 0.13, '#ffd54f');
+  } else if (icon === 'album') {
+    // Libro abierto con una estrella.
+    ctx.moveTo(0, -r * 0.3);
+    ctx.quadraticCurveTo(-r * 0.3, -r * 0.48, -r * 0.62, -r * 0.38);
+    ctx.lineTo(-r * 0.62, r * 0.4);
+    ctx.quadraticCurveTo(-r * 0.3, r * 0.3, 0, r * 0.48);
+    ctx.quadraticCurveTo(r * 0.3, r * 0.3, r * 0.62, r * 0.4);
+    ctx.lineTo(r * 0.62, -r * 0.38);
+    ctx.quadraticCurveTo(r * 0.3, -r * 0.48, 0, -r * 0.3);
+    ctx.fill();
+    starPath(ctx, -r * 0.3, r * 0.02, r * 0.17);
+    ctx.fillStyle = '#ffb300';
+    ctx.fill();
+    starPath(ctx, r * 0.3, r * 0.02, r * 0.17);
+    ctx.fill();
   } else if (icon === 'drop') {
     // Gota de gasolina.
     ctx.moveTo(0, -r * 0.55);

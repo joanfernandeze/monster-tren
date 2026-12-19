@@ -2,7 +2,9 @@
 // Las funciones puras devuelven un estado nuevo; createStore las envuelve y guarda.
 import { sanitizeCustom } from './custom.js';
 import { GIFT_IDS, giftKind } from './gifts.js';
-import { LEVELS, isUnlocked } from './levels.js';
+import { LEVELS, isUnlocked, MAP_WORLDS } from './levels.js';
+import { emptyStats, earnedStickers, STICKER_IDS } from './album.js';
+import { BOSS_OF } from './boss.js';
 
 const KEY = 'monstertren.v1';
 const FIRST_TRAIN = 'vapor';
@@ -10,10 +12,11 @@ const FIRST_TRAIN = 'vapor';
 export function defaultState() {
   // world: partidas jugadas (para ir cambiando de minijuego); music: música encendida;
   // gifts: regalos del cofre; hat/horn: el gorro y la bocina que lleva;
-  // stars: estrellas de cada vía del mapa ({ índice: 1 llegar + 2 misión + 4 huevo }).
+  // stars: estrellas de cada vía del mapa ({ índice: 1 llegar + 2 misión + 4 huevo });
+  // stats: lo que se lleva hecho (para el álbum); album: cromos pegados.
   return {
     coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN, world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null,
-    stars: {},
+    stars: {}, stats: emptyStats(), album: [],
   };
 }
 
@@ -40,7 +43,17 @@ export function sanitize(raw, knownIds, trains = []) {
     const i = Number(k);
     if (Number.isInteger(i) && i >= 0 && i < LEVELS.length && Number.isInteger(v) && v >= 1 && v <= 7 && (v & 1)) stars[i] = v;
   }
-  return { coins, unlocked, selected, world, custom, music, gifts, hat, horn, stars };
+  const stats = emptyStats();
+  const rawStats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
+  for (const k of Object.keys(stats)) {
+    if (Array.isArray(stats[k])) continue;
+    if (Number.isInteger(rawStats[k]) && rawStats[k] >= 0) stats[k] = rawStats[k];
+  }
+  const bossKinds = Object.values(BOSS_OF);
+  stats.bosses = [...new Set(Array.isArray(rawStats.bosses) ? rawStats.bosses.filter((b) => bossKinds.includes(b)) : [])];
+  stats.worlds = [...new Set(Array.isArray(rawStats.worlds) ? rawStats.worlds.filter((w) => MAP_WORLDS.includes(w)) : [])];
+  const album = [...new Set(Array.isArray(raw.album) ? raw.album.filter((id) => STICKER_IDS.includes(id)) : [])];
+  return { coins, unlocked, selected, world, custom, music, gifts, hat, horn, stars, stats, album };
 }
 
 export function loadState(storage, knownIds, trains = []) {
@@ -110,6 +123,22 @@ export function completeLevel(state, index, bits) {
   return { ...state, stars: { ...state.stars, [index]: b } };
 }
 
+// Suma lo hecho en una partida: números que se suman y listas (jefes, mundos) que se juntan.
+export function addStats(state, run) {
+  const stats = { ...state.stats };
+  for (const [k, v] of Object.entries(run || {})) {
+    if (Array.isArray(stats[k])) stats[k] = [...new Set([...stats[k], ...(Array.isArray(v) ? v : [v])])];
+    else if (typeof stats[k] === 'number' && Number.isFinite(v) && v > 0) stats[k] += Math.round(v);
+  }
+  return { ...state, stats };
+}
+
+// Pega en el álbum los cromos ganados que aún no estaban. Devuelve el estado y los nuevos.
+export function checkAlbum(state) {
+  const fresh = earnedStickers(state).filter((id) => !state.album.includes(id));
+  return { state: fresh.length ? { ...state, album: [...state.album, ...fresh] } : state, fresh };
+}
+
 export function select(state, id) {
   return state.unlocked.includes(id) ? { ...state, selected: id } : state;
 }
@@ -136,6 +165,13 @@ export function createStore(storage, knownIds, trains = []) {
     addGift: (id) => commit(addGift(state, id)),
     equip: (kind, id) => commit(equip(state, kind, id)),
     completeLevel: (index, bits) => commit(completeLevel(state, index, bits)),
+    addStats: (run) => commit(addStats(state, run)),
+    // Pega los cromos nuevos y los devuelve (para la fiesta del álbum).
+    checkAlbum: () => {
+      const res = checkAlbum(state);
+      commit(res.state);
+      return res.fresh;
+    },
     // Cuenta una partida; devuelve cuántas se habían jugado antes.
     nextWorld: () => {
       const w = state.world;

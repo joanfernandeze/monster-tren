@@ -14,6 +14,13 @@ export function createReward(game) {
     shown = game.store.state.coins;
   }
 
+  // Al mapa; si hay cromos nuevos para el álbum, antes la fiesta de pegarlos.
+  function toMap() {
+    const fresh = game.store.checkAlbum();
+    if (fresh.length) game.go('album', { fresh });
+    else game.go('map');
+  }
+
   return {
     enter({ coins = 0 } = {}) {
       game.music('mini');
@@ -60,7 +67,7 @@ export function createReward(game) {
           fx.confetti(view.W, 100);
         }
         endT += dt;
-        if (endT > 3) game.go('map');
+        if (endT > 3) toMap();
       }
     },
     draw(ctx) {
@@ -88,7 +95,7 @@ export function createReward(game) {
     },
     down() {
       if (dropped < earned || falling.length) skip();
-      else game.go('map');
+      else toMap();
     },
   };
 }

@@ -57,6 +57,7 @@ export function createRun(game) {
   let station, board;
   let mission, cardT, surprises, chaseT, dino, camShift, fork;
   let level, eggFound, eggAlt;
+  let runStats; // lo hecho en esta partida, para el álbum de cromos
   let race, rival, rivalBB, rivalS; // carrera contra el tren rival (solo en algunas vías)
   let zaps, rings; // rayos y ondas del superpoder (solo dibujo)
   let charge, power, superPower; // estrellas cogidas; poder en marcha { t, left }; el poder de este tren
@@ -87,7 +88,10 @@ export function createRun(game) {
   // ---------- Misión ----------
   const hudPos = () => ({ x: view.safe.left + 20, y: 16 });
 
+  const STAT_OF = { car: 'cars', box: 'boxes', jump: 'jumps', fence: 'fences' };
+
   function tally(event, n = 1) {
+    if (STAT_OF[event]) runStats[STAT_OF[event]] += n;
     if (!missionEvent(mission, event, n)) return;
     // ¡Misión cumplida! Premio de monedas que salen del marcador.
     const h = hudPos();
@@ -433,6 +437,7 @@ export function createRun(game) {
       uiFx.text(view.W / 2, 220, '¡CORRE, QUE TE GANA!', { color: '#c62828', size: 42, life: 1.4 });
       game.sound('horn');
     } else if (ev === 'won') {
+      runStats.races += 1;
       uiFx.text(view.W / 2, 220, '¡HAS GANADO LA CARRERA!', { style: 'boom', size: 50, life: 2.2 });
       uiFx.confetti(view.W, 80);
       game.sound('fanfare');
@@ -502,6 +507,7 @@ export function createRun(game) {
     if (charge < POWER.charge || power || arrived || cannon || startT > 0) return;
     if (station.state === 'braking' || station.state === 'boarding') return;
     charge = 0;
+    runStats.powers += 1;
     const k = superPower.kind;
     const time = k === 'fly' ? POWER.flyTime : k === 'magnet' ? POWER.magnetTime : k === 'shield' ? POWER.shieldTime : 1;
     power = { t: 0, time };
@@ -825,6 +831,7 @@ export function createRun(game) {
     const g = GADGETS.cannon;
     const m = cannonMouth(it.x);
     cannon = null;
+    runStats.cannons += 1;
     it.state = 'fired';
     it.k = 0;
     x = m.x - bb.maxX * s * 0.3;
@@ -962,6 +969,7 @@ export function createRun(game) {
   }
 
   function bossDefeated() {
+    runStats.bosses.push(boss.kind);
     const cx = boss.x + boss.w / 2;
     const debris = ['#7b1fa2', '#e040fb', '#212121', '#ff9800'];
     explode(cx, boss.h * 0.6, 2.2, debris);
@@ -1113,6 +1121,7 @@ export function createRun(game) {
         if (it.x + EGG_R > cl && it.x - EGG_R < cr && it.alt + EGG_R > alt && it.alt - EGG_R < alt + th) {
           it.done = true;
           eggFound = true;
+          runStats.eggs += 1;
           giveCoins(5, it.x, it.alt);
           fx.burst(it.x, -it.alt, { count: 30, colors: ['#ffd54f', '#ffffff', '#ff8f00'], speed: 420, gravity: 300, life: 1.2, size: 22, shape: 'star' });
           uiFx.text(view.W / 2, 220, '¡HUEVO DORADO!', { style: 'boom', size: 52, life: 1.8 });
@@ -1595,6 +1604,7 @@ export function createRun(game) {
       dino = null;
       fork = { x: track.forkX, len: track.forkLen, state: 'ahead', route: null };
       // Huevo dorado: solo se alcanza saltando (más alto que el tren, por debajo de lo que salta).
+      runStats = { cars: 0, boxes: 0, jumps: 0, fences: 0, eggs: 0, races: 0, powers: 0, cannons: 0, bosses: [], worlds: [world.id] };
       race = null;
       if (level.race) {
         const pool = TRAIN_IDS.filter((id) => id !== train.id);
@@ -1706,6 +1716,7 @@ export function createRun(game) {
         // Estrellas de la vía: llegar, misión cumplida y huevo dorado.
         const before = game.store.state.stars[level.index] || 0;
         game.store.completeLevel(level.index, STAR.arrive | (mission.complete ? STAR.mission : 0) | (eggFound ? STAR.egg : 0));
+        game.store.addStats(runStats);
         game.lastResult = { level: level.index, before, after: game.store.state.stars[level.index] || 0, race: race ? race.state : null, boss: boss.kind };
         addDirt(DIRT.base);
         game.sound('fanfare');

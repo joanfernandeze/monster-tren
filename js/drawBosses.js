@@ -373,6 +373,14 @@ function drawUfo(ctx, boss, w, h, stomped, laughing) {
 
 const DRAW = { truck: drawTruck, bear: drawBear, cactus: drawCactus, gorilla: drawGorilla, crab: drawCrab, snowman: drawSnowman, jelly: drawJelly, ufo: drawUfo };
 
+// Solo el jefe (sin las estrellas de encima): para el álbum de cromos.
+export function drawBossFigure(ctx, boss, x, base) {
+  ctx.save();
+  ctx.translate(x + boss.w / 2, base - boss.lift);
+  (DRAW[boss.kind] || drawTruck)(ctx, boss, boss.w, boss.h, false, false);
+  ctx.restore();
+}
+
 export function drawBoss(ctx, boss, x, base) {
   const { w, h, t } = boss;
   const stomped = boss.state === 'stomped';
