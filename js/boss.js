@@ -1,133 +1,173 @@
-// Jefe final: un monster truck gigante que corta la vía antes de la estación.
-// Hay que saltarle encima 3 veces. La lógica es pura (para las pruebas); el dibujo va al final.
+// Jefes finales: uno distinto en cada mundo, que corta la vía antes de la estación. A todos se les
+// gana igual, saltándoles encima 3 veces, pero cada uno tiene su truco:
+//   truck   (campo)    camión monstruo: sin trucos
+//   bear    (bosque)   oso: se tapa con las patas (guard) hasta que oye la bocina
+//   cactus  (desierto) cactus: saca y esconde los pinchos; hay que saltar cuando los esconde
+//   gorilla (selva)    gorila: tira cocos que ruedan hacia el tren (hay que saltarlos)
+//   crab    (mar)      cangrejo: anda de lado, adelante y atrás
+//   snowman (nieve)    muñeco de nieve: tira bolas de nieve y encoge con cada pisotón
+//   jelly   (caramelo) gominola: da botes
+//   ufo     (espacio)  platillo volante: sube y baja
+// La lógica es pura (para las pruebas); el dibujo está en drawBosses.js.
 import { BOSS } from './config.js';
-import { circle, fillRoundRect, starPath } from './draw.js';
 
-export function createBoss(x) {
-  return { x, w: BOSS.w, h: BOSS.h, hits: 0, state: 'wait', t: 0, k: 0, from: x, to: x, laugh: 0 };
+export const BOSS_OF = {
+  campo: 'truck', bosque: 'bear', desierto: 'cactus', selva: 'gorilla',
+  mar: 'crab', nieve: 'snowman', caramelo: 'jelly', espacio: 'ufo',
+};
+
+// name: se dice en alto al aparecer; hint: qué botón ayuda ('horn' o 'jump').
+export const BOSS_INFO = {
+  truck: { name: 'el camión monstruo', hint: 'jump' },
+  bear: { name: 'el oso gigante', hint: 'horn', say: '¡Toca la bocina y salta encima!' },
+  cactus: { name: 'el cactus pinchón', hint: 'jump', say: '¡Salta cuando esconda los pinchos!' },
+  gorilla: { name: 'el gorila de los cocos', hint: 'jump', say: '¡Salta los cocos!' },
+  crab: { name: 'el cangrejo gigante', hint: 'jump' },
+  snowman: { name: 'el muñeco de nieve', hint: 'jump', say: '¡Cuidado con las bolas de nieve!' },
+  jelly: { name: 'la gominola gigante', hint: 'jump' },
+  ufo: { name: 'el platillo volante', hint: 'jump' },
+};
+
+export const BOSS_TRICKS = {
+  bearOpen: 2.6, // segundos que el oso se queda con la cara destapada tras la bocina
+  hornRange: 1000,
+  spikesUp: 1.6,
+  spikesDown: 1.9,
+  crabWalk: 150, // cuánto anda a cada lado
+  shotEvery: { gorilla: 2.3, snowman: 2.5 },
+  shotRange: 1100, // empieza a tirar cuando el tren está así de cerca (ya se le ve)
+  shotGravity: 1300,
+  shotR: 26,
+};
+
+export function createBoss(x, kind = 'truck') {
+  return {
+    kind, x, w: BOSS.w, h: BOSS.h, hits: 0, state: 'wait', t: 0, k: 0, from: x, to: x, laugh: 0,
+    home: x, // centro de los paseos del cangrejo
+    guard: kind === 'bear' || kind === 'cactus', // tapado / con pinchos: no se le puede pisar
+    guardT: kind === 'cactus' ? BOSS_TRICKS.spikesUp : 0,
+    lift: kind === 'ufo' ? 90 : 0, // altura sobre la vía (platillo, gominola)
+    shots: [], // cocos y bolas de nieve
+    shotT: 1.2,
+    throwT: 0, // > 0 justo al tirar (para el dibujo)
+    seen: false, // ya se ha presentado
+  };
 }
 
-// Qué pasa entre el tren y el jefe: 'none' | 'block' (le corta el paso) | 'stomp' (pisotón) | 'over' (lo ha sobrevolado).
+// Altura del jefe ahora (el muñeco de nieve encoge con cada pisotón).
+export function bossHeight(boss) {
+  return boss.kind === 'snowman' ? boss.h * (1 - boss.hits * 0.2) : boss.h;
+}
+
+// Qué pasa entre el tren y el jefe: 'none' | 'block' (le corta el paso) | 'stomp' (pisotón) |
+// 'guard' (le cae encima pero está protegido: rebota) | 'over' (lo ha sobrevolado).
 export function bossContact(boss, { front, back, alt }) {
   if (boss.state === 'defeated') return 'none';
   if (back > boss.x + boss.w) return 'over';
   if (front < boss.x + 10 || boss.state === 'stomped') return 'none';
-  return alt >= boss.h * BOSS.stompAlt ? 'stomp' : 'block';
+  if (alt >= boss.lift + bossHeight(boss) * BOSS.stompAlt) return boss.guard ? 'guard' : 'stomp';
+  return 'block';
 }
 
 export function stompBoss(boss) {
   boss.hits += 1;
   if (boss.hits >= BOSS.hitsToWin) {
     boss.state = 'defeated';
+    boss.shots = [];
     return 'defeated';
   }
   boss.state = 'stomped';
   boss.from = boss.x;
   boss.to = boss.x + BOSS.retreat;
   boss.k = 0;
+  if (boss.kind === 'bear') boss.guard = true; // se vuelve a tapar
   return 'stomped';
 }
 
-export function updateBoss(boss, dt) {
+// La bocina: el oso se destapa la cara. Devuelve true si le ha hecho efecto.
+export function honkBoss(boss, front) {
+  if (boss.kind !== 'bear' || boss.state !== 'wait' || !boss.guard) return false;
+  if (boss.x - front > BOSS_TRICKS.hornRange) return false;
+  boss.guard = false;
+  boss.guardT = BOSS_TRICKS.bearOpen;
+  return true;
+}
+
+// front: morro del tren (para tirarle cosas solo cuando está cerca).
+// Devuelve los disparos que han caído al suelo en este paso (para el ¡plof!).
+export function updateBoss(boss, dt, front = -Infinity) {
   boss.t += dt;
   boss.laugh = Math.max(0, boss.laugh - dt);
+  boss.throwT = Math.max(0, boss.throwT - dt);
   if (boss.state === 'stomped') {
     boss.k = Math.min(1, boss.k + dt / BOSS.retreatTime);
     const e = 1 - (1 - boss.k) ** 2;
     boss.x = boss.from + (boss.to - boss.from) * e;
     if (boss.k >= 1) {
       boss.x = boss.to;
+      boss.home = boss.to;
       boss.state = 'wait';
     }
   }
+  const T = BOSS_TRICKS;
+  if (boss.state === 'wait') {
+    if (boss.kind === 'bear' && !boss.guard) {
+      boss.guardT -= dt;
+      if (boss.guardT <= 0) boss.guard = true;
+    }
+    if (boss.kind === 'cactus') {
+      boss.guardT -= dt;
+      if (boss.guardT <= 0) {
+        boss.guard = !boss.guard;
+        boss.guardT = boss.guard ? T.spikesUp : T.spikesDown;
+      }
+    }
+    if (boss.kind === 'crab') boss.x = boss.home + Math.sin(boss.t * 1.4) * T.crabWalk;
+    if (boss.kind === 'jelly') boss.lift = Math.abs(Math.sin(boss.t * 2.6)) * 80;
+    if (boss.kind === 'ufo') boss.lift = 90 + Math.sin(boss.t * 1.3) * 70;
+    const every = T.shotEvery[boss.kind];
+    const d = boss.x - front;
+    if (every && d < T.shotRange && d > 250) {
+      boss.shotT -= dt;
+      if (boss.shotT <= 0) {
+        boss.shotT = every;
+        boss.throwT = 0.35;
+        const h = bossHeight(boss);
+        if (boss.kind === 'gorilla') boss.shots.push({ kind: 'coconut', x: boss.x + 30, alt: h * 0.8, vx: -330, vy: 250, rot: 0 });
+        else boss.shots.push({ kind: 'snowball', x: boss.x + 30, alt: h * 0.95, vx: -Math.min(620, Math.max(300, d * 0.7)), vy: 560, rot: 0 });
+      }
+    }
+  }
+  const landed = [];
+  for (const sh of boss.shots) {
+    sh.vy -= T.shotGravity * dt;
+    sh.x += sh.vx * dt;
+    sh.alt += sh.vy * dt;
+    sh.rot += (sh.vx * dt) / T.shotR;
+    if (sh.alt <= T.shotR) {
+      if (sh.kind === 'coconut') {
+        // Rebota un poco y sigue rodando hacia el tren.
+        sh.alt = T.shotR;
+        sh.vy = Math.abs(sh.vy) > 200 ? Math.abs(sh.vy) * 0.35 : 0;
+      } else {
+        sh.gone = true;
+        landed.push(sh);
+      }
+    }
+  }
+  boss.shots = boss.shots.filter((sh) => !sh.gone && sh.x > boss.x - 4000);
+  return landed;
 }
 
 // Si el tren lo ha saltado entero, se vuelve a poner delante (y se ríe).
 export function jumpInFront(boss, front) {
   boss.x = front + 250;
+  boss.home = boss.x;
   boss.laugh = 1;
 }
 
-// ---------- Dibujo ----------
-// (x, base): esquina inferior izquierda. Mira a la izquierda, hacia el tren.
-export function drawBoss(ctx, boss, x, base) {
-  const { w, h, t } = boss;
-  const stomped = boss.state === 'stomped';
-  const squash = stomped ? Math.sin(boss.k * Math.PI) * 0.35 : 0;
-  const laughing = boss.laugh > 0;
-  const shakeX = laughing ? Math.sin(t * 40) * 4 : 0;
-  const bounce = stomped ? 0 : Math.abs(Math.sin(t * 3)) * 8;
-  const r = h * 0.3;
-
-  ctx.save();
-  ctx.translate(x + w / 2 + shakeX, base);
-  // Ruedas gigantes (no se aplastan).
-  for (const wx of [-w * 0.3, w * 0.3]) {
-    circle(ctx, wx, -r, r, '#212121');
-    circle(ctx, wx, -r, r * 0.55, '#e040fb');
-    circle(ctx, wx, -r, r * 0.22, '#212121');
-  }
-  ctx.translate(0, -r * 1.2 - bounce);
-  ctx.scale(1 + squash * 0.5, 1 - squash);
-  // Carrocería
-  fillRoundRect(ctx, -w / 2, -h * 0.42, w, h * 0.42, 26, '#7b1fa2');
-  fillRoundRect(ctx, -w * 0.05, -h * 0.75, w * 0.45, h * 0.38, 20, '#7b1fa2');
-  fillRoundRect(ctx, w * 0.03, -h * 0.68, w * 0.3, h * 0.22, 10, '#e1f5fe');
-  // Llamas pintadas
-  ctx.fillStyle = '#ff9800';
-  ctx.beginPath();
-  for (let i = 0; i < 4; i++) {
-    const fx0 = w * 0.05 + i * w * 0.1;
-    ctx.moveTo(fx0, -h * 0.08);
-    ctx.quadraticCurveTo(fx0 + w * 0.06, -h * 0.2, fx0 + w * 0.02, -h * 0.34);
-    ctx.quadraticCurveTo(fx0 + w * 0.1, -h * 0.2, fx0 + w * 0.09, -h * 0.08);
-  }
-  ctx.fill();
-  // Ojos (los faros) mirando al tren
-  for (const ex of [-w * 0.42, -w * 0.24]) {
-    circle(ctx, ex, -h * 0.28, h * 0.1, '#ffffff');
-    if (stomped) {
-      ctx.strokeStyle = '#212121';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(ex - 9, -h * 0.28 - 9);
-      ctx.lineTo(ex + 9, -h * 0.28 + 9);
-      ctx.moveTo(ex + 9, -h * 0.28 - 9);
-      ctx.lineTo(ex - 9, -h * 0.28 + 9);
-      ctx.stroke();
-    } else {
-      circle(ctx, ex - 5, -h * 0.27, h * 0.055, '#212121');
-      circle(ctx, ex - 8, -h * 0.3, h * 0.02, '#ffffff');
-    }
-  }
-  // Boca con dientes (se abre al reírse)
-  const mouth = laughing ? h * 0.13 : h * 0.07;
-  fillRoundRect(ctx, -w * 0.48, -h * 0.13, w * 0.3, mouth, 8, '#311b92');
-  ctx.fillStyle = '#ffffff';
-  for (let i = 0; i < 4; i++) {
-    const tx = -w * 0.46 + i * w * 0.07;
-    ctx.beginPath();
-    ctx.moveTo(tx, -h * 0.13);
-    ctx.lineTo(tx + w * 0.035, -h * 0.13 + mouth * 0.6);
-    ctx.lineTo(tx + w * 0.07, -h * 0.13);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // Estrellas encima: los pisotones que le quedan. Mareado: estrellitas girando.
-  const top = base - r * 1.2 - h * 0.9 - bounce;
-  for (let i = 0; i < BOSS.hitsToWin; i++) {
-    const sx = x + w / 2 + (i - 1) * 46;
-    starPath(ctx, sx, top - 30, 18);
-    ctx.fillStyle = i < BOSS.hitsToWin - boss.hits ? '#ffeb3b' : 'rgba(255, 255, 255, 0.35)';
-    ctx.fill();
-  }
-  if (stomped) {
-    for (let i = 0; i < 3; i++) {
-      const a = t * 8 + (i * Math.PI * 2) / 3;
-      starPath(ctx, x + w * 0.35 + Math.cos(a) * 60, top + 30 + Math.sin(a) * 16, 12);
-      ctx.fillStyle = '#fff59d';
-      ctx.fill();
-    }
-  }
+// ¿Le da al tren un disparo? (caja del tren: x0..x1, alt..alt+h)
+export function shotHits(sh, { x0, x1, alt, h }) {
+  const r = BOSS_TRICKS.shotR;
+  return sh.x + r > x0 && sh.x - r < x1 && sh.alt + r > alt && sh.alt - r < alt + h;
 }

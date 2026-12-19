@@ -21,8 +21,9 @@ import { worldById } from '../worlds.js';
 import { LEVELS, firstOpen, STAR, levelKinds } from '../levels.js';
 import { drawTrampoline, drawBarrier, drawDrawbridge, drawCannon, cannonMouth } from '../drawGadgets.js';
 import {
-  createBoss, bossContact, stompBoss, updateBoss, jumpInFront, drawBoss,
+  createBoss, bossContact, stompBoss, updateBoss, jumpInFront, BOSS_OF, BOSS_INFO, honkBoss, shotHits,
 } from '../boss.js';
+import { drawBoss, drawShot } from '../drawBosses.js';
 import { pickMission, missionEvent } from '../missions.js';
 import { planSurprises } from '../surprises.js';
 import {
@@ -517,6 +518,7 @@ export function createRun(game) {
 
   // Golpe de superpoder al jefe (cuenta como un pisotón).
   function zapBoss() {
+    boss.shots = [];
     if (boss.state !== 'wait') return;
     const res = stompBoss(boss);
     shake = 0.5;
@@ -836,10 +838,20 @@ export function createRun(game) {
         game.sound('laugh');
         fx.text(boss.x + boss.w * 0.3, -(boss.h + 170), '¡JA, JA!', { color: '#6a1b9a' });
       }
+    } else if (c === 'guard') {
+      // Le cae encima, pero está tapado (oso) o con los pinchos fuera (cactus): rebota sin daño.
+      airborne = true;
+      vy = 650;
+      speed = -200;
+      stun = 0.3;
+      turboT = 0;
+      boss.laugh = 1;
+      game.sound('boing');
+      fx.text(boss.x + boss.w * 0.3, -(boss.h + 170), boss.kind === 'cactus' ? '¡AY, QUE PINCHA!' : '¡NO, NO!', { color: '#5d4037', size: 38 });
     } else if (c === 'stomp') {
       const res = stompBoss(boss);
       airborne = true;
-      vy = 760;
+      vy = boss.kind === 'jelly' ? 1150 : 760; // la gominola lanza muy alto
       speed = -160;
       stun = 0.25;
       turboT = 0;
@@ -851,6 +863,36 @@ export function createRun(game) {
     } else if (c === 'over') {
       jumpInFront(boss, front());
       game.sound('laugh');
+    }
+  }
+
+  // El jefe se presenta al verse (y se dice su truco).
+  function bossIntro() {
+    if (boss.seen || boss.state !== 'wait' || boss.x - front() > 1050) return;
+    boss.seen = true;
+    const info = BOSS_INFO[boss.kind];
+    game.speak(`¡Cuidado, ${info.name}!${info.say ? ` ${info.say}` : ''}`);
+    uiFx.text(view.W / 2, 220, `¡${info.name.toUpperCase()}!`, { style: 'boom', size: 44, life: 2 });
+    game.sound(boss.kind === 'truck' ? 'laugh' : boss.kind === 'bear' || boss.kind === 'gorilla' ? 'growl' : 'boing');
+  }
+
+  // Cocos y bolas de nieve contra el tren: le hacen rebotar un poco.
+  function bossShots() {
+    for (const sh of boss.shots) {
+      if (sh.gone || !shotHits(sh, { x0: back(), x1: front(), alt, h: th })) continue;
+      sh.gone = true;
+      const colors = sh.kind === 'coconut' ? ['#6d4c41', '#8d6e63', '#ffffff'] : ['#ffffff', '#e3f2fd'];
+      fx.burst(sh.x, -sh.alt, { count: 16, colors, speed: 320, gravity: 800, life: 0.7, size: 16, up: 150 });
+      if (powerOn('shield') || powerOn('fly')) continue; // con superpoder, ni lo nota
+      speed = Math.min(speed, 0) - 160;
+      stun = 0.4;
+      turboT = 0;
+      if (!airborne) {
+        airborne = true;
+        vy = 320;
+      }
+      game.sound(sh.kind === 'coconut' ? 'bonk' : 'splash');
+      fx.text(x + 40, -(alt + th + 80), sh.kind === 'coconut' ? '¡TOC!' : '¡PLOF!', { style: 'boom', size: 36, vx: speed });
     }
   }
 
@@ -929,6 +971,10 @@ export function createRun(game) {
     tally('horn');
     const f = front();
     if (cannon && cannon.k > 0.4) fireCannon();
+    if (honkBoss(boss, f)) {
+      game.sound('squeak');
+      fx.text(boss.x + boss.w * 0.3, -(boss.h + 160), '¡OH!', { style: 'boom', size: 44 });
+    }
     for (const it of items) {
       if ((it.kind === 'barrier' || it.kind === 'drawbridge') && it.state === 'idle' && gateStop(it) - f < RUN.hornRange && gateStop(it) - f > -50) openGate(it);
     }
@@ -1427,7 +1473,7 @@ export function createRun(game) {
       game.store.nextWorld(); // cuenta la partida (para el minijuego del final)
       gravity = RUN.gravity * world.gravity; // en el espacio y bajo el mar se salta más alto
       game.music('run', world.tune);
-      boss = createBoss(track.bossX);
+      boss = createBoss(track.bossX, BOSS_OF[world.id] || 'truck');
       camShift = 0;
       setupStation();
       laughAt = -9;
@@ -1560,7 +1606,11 @@ export function createRun(game) {
       }
       updateMovers(dt);
       for (const it of items) if (it.wobble > 0) it.wobble = Math.max(0, it.wobble - dt * 2.5);
-      updateBoss(boss, dt);
+      for (const sh of updateBoss(boss, dt, front())) {
+        // Bola de nieve que cae en la vía: ¡plof!
+        fx.burst(sh.x, -10, { count: 12, colors: ['#ffffff', '#e3f2fd'], speed: 260, gravity: 900, life: 0.6, size: 14, up: 200 });
+      }
+      bossIntro();
       for (const bm of booms) {
         if (t >= bm.at) {
           bm.done = true;
@@ -1573,6 +1623,7 @@ export function createRun(game) {
       if (!arrived) {
         collide();
         bossInteract();
+        bossShots();
       }
       if (!arrived && x >= track.length) arrived = true;
       if (arrived && arriveT === 0 && track.length + 200 - x < 4) {
@@ -1678,6 +1729,7 @@ export function createRun(game) {
       }
       if (dino) drawGiantDino(ctx, dino.x - camX, base, dino.t, { running: dino.state === 'chase' });
       if (boss.state !== 'defeated' && boss.x - camX < view.W + 200) drawBoss(ctx, boss, boss.x - camX, base);
+      for (const sh of boss.shots) drawShot(ctx, sh, sh.x - camX, base - sh.alt);
       const bounce = !airborne && speed > 20 ? Math.abs(Math.sin(t * 14)) * 4 : 0;
       if (!cannon) drawRiders(ctx, camX, base, bounce);
       if (webT > 0) {
@@ -1707,6 +1759,9 @@ export function createRun(game) {
       drawWalkers(ctx, camX, base);
       drawPowerFront(ctx, camX, base);
       // Pista: la bocina abre la barrera / el puente y dispara el cañón.
+      if (boss.kind === 'bear' && boss.guard && boss.state === 'wait' && boss.x - front() < 1000) {
+        drawHornBubble(ctx, boss.x + boss.w / 2 - camX, base - boss.h - 200);
+      }
       const waitIt = cannon || closedGate();
       if (waitIt && (cannon ? cannon.k > 0.5 : waitIt.state === 'idle' && waitIt.animT > 0.4)) drawHornBubble(ctx, waitIt.x + GADGETS[waitIt.kind].w / 2 - camX, base - GADGETS[waitIt.kind].h - 150);
       if (forkOnScreen && fork.route === 'cueva') drawCaveMouths(ctx, fx0, fx1, base);
@@ -1768,7 +1823,7 @@ export function createRun(game) {
       if (!arrived && station.state !== 'boarding') {
         jumpBtn.pressed = jumpIds.size > 0;
         hornBtn.pressed = hornIds.size > 0;
-        hornBtn.pulse = animalAhead() || !!cannon || !!closedGate();
+        hornBtn.pulse = animalAhead() || !!cannon || !!closedGate() || (boss.kind === 'bear' && boss.guard && boss.state === 'wait' && boss.x - front() < 1000);
         jumpBtn.pulse = boss.state !== 'defeated' && boss.x - front() < 900;
         drawButton(ctx, jumpBtn, t);
         drawButton(ctx, hornBtn, t);
