@@ -17,6 +17,7 @@
 import { drawTrain } from '../js/drawTrain.js';
 import { getTrain, trainBounds } from '../js/trains.js';
 import { drawAnimal } from '../js/animals.js';
+import { drawCar } from '../js/draw.js';
 
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
@@ -402,7 +403,241 @@ function depth(c, t) {
   label(c, 3, 'Profundidad y atardecer', 'capas que se mueven, luz cálida y bichos');
 }
 
-const panels = [storybook, toy, depth];
+
+// ---------- 4. Cómic: tinta negra gruesa, tramas de puntos, líneas de velocidad y onomatopeyas ----------
+const BLACK = '#121212';
+const COMIC_FONT = '"Chalkboard SE", "Comic Sans MS", "Marker Felt", system-ui, sans-serif';
+
+// Trama de puntos (como en los tebeos impresos): el tamaño del punto lo da size(x, y) entre 0 y 1.
+function halftone(c, x0, y0, w, h, color, size, step = 16) {
+  c.fillStyle = color;
+  for (let y = y0; y < y0 + h; y += step) {
+    const odd = Math.round((y - y0) / step) % 2;
+    for (let x = x0 + (odd ? step / 2 : 0); x < x0 + w; x += step) {
+      const r = size(x, y) * step * 0.48;
+      if (r < 0.6) continue;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+}
+
+// Explosión de cómic con su palabra.
+function burst(c, x, y, rx, ry, word, t, rot = -0.12, fill = '#ffeb3b', text = '#e53935') {
+  const spikes = 14;
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot + Math.sin(t * 6) * 0.02);
+  const pulse = 1 + Math.sin(t * 8) * 0.03;
+  c.scale(pulse, pulse);
+  c.beginPath();
+  for (let i = 0; i < spikes * 2; i++) {
+    const a = (i / (spikes * 2)) * Math.PI * 2;
+    const k = i % 2 ? 0.62 + ((i * 37) % 7) * 0.025 : 1;
+    c.lineTo(Math.cos(a) * rx * k, Math.sin(a) * ry * k);
+  }
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+  c.lineWidth = 8;
+  c.lineJoin = 'round';
+  c.strokeStyle = BLACK;
+  c.stroke();
+  let fs = ry * 0.62;
+  c.font = `italic 900 ${fs}px ${COMIC_FONT}`;
+  const tw = c.measureText(word).width;
+  if (tw > rx * 1.25) {
+    fs *= (rx * 1.25) / tw;
+    c.font = `italic 900 ${fs}px ${COMIC_FONT}`;
+  }
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.lineWidth = 12;
+  c.strokeStyle = BLACK;
+  c.strokeText(word, 0, 4);
+  c.fillStyle = text;
+  c.fillText(word, 0, 4);
+  c.restore();
+}
+
+// Tren en estilo cómic: sombra plana con trama abajo, brillos blancos duros y contorno de tinta.
+function comicTrain(t, bounce = 0) {
+  const layer = trainLayer(t, { bounce });
+  const l = off.getContext('2d');
+  l.save();
+  l.globalCompositeOperation = 'source-atop';
+  l.fillStyle = 'rgba(20, 0, 60, 0.28)';
+  l.fillRect(0, 262, off.width, off.height);
+  halftone(l, 0, 262, off.width, 80, 'rgba(20, 0, 60, 0.35)', () => 0.45, 10);
+  l.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  l.beginPath();
+  l.roundRect(330, 166, 150, 9, 5);
+  l.roundRect(500, 166, 40, 9, 5);
+  l.roundRect(175, 214, 110, 8, 4);
+  l.fill();
+  l.restore();
+  return layer;
+}
+
+function comicFrame(c, pts, draw) {
+  c.save();
+  c.beginPath();
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  c.closePath();
+  c.save();
+  c.clip();
+  draw();
+  c.restore();
+  c.lineWidth = 10;
+  c.lineJoin = 'round';
+  c.strokeStyle = BLACK;
+  c.stroke();
+  c.restore();
+}
+
+function comic(c, t) {
+  c.fillStyle = '#ffffff';
+  c.fillRect(0, 0, PW, PH);
+  const base = 400;
+  // Viñeta 1: el tren a toda velocidad
+  comicFrame(c, [[14, 14], [930, 14], [880, PH - 14], [14, PH - 14]], () => {
+    const g = c.createLinearGradient(0, 0, 0, base);
+    g.addColorStop(0, '#29b6f6');
+    g.addColorStop(1, '#81d4fa');
+    c.fillStyle = g;
+    c.fillRect(0, 0, PW, PH);
+    halftone(c, 0, 0, 940, base, 'rgba(255, 255, 255, 0.55)', (x, y) => y / base);
+    // Montañas planas con tinta y trama de sombra
+    hills(c, 300, 44, 220, t * 40, '#66bb6a', BLACK, 7);
+    c.save();
+    hills(c, 300, 44, 220, t * 40, 'rgba(0,0,0,0)');
+    c.clip();
+    halftone(c, 0, 250, 940, 160, 'rgba(27, 94, 32, 0.5)', (x, y) => Math.max(0, (y - 290) / 110));
+    c.restore();
+    // Suelo y vía
+    c.fillStyle = '#ffcc80';
+    c.fillRect(0, base, PW, PH);
+    halftone(c, 0, base + 10, 940, 100, 'rgba(191, 120, 40, 0.45)', () => 0.35);
+    c.lineWidth = 7;
+    c.strokeStyle = BLACK;
+    c.beginPath();
+    c.moveTo(0, base);
+    c.lineTo(PW, base);
+    c.stroke();
+    for (let x = -((t * 500) % 70); x < 940; x += 70) {
+      c.fillStyle = '#8d6e63';
+      c.fillRect(x, base + 14, 40, 12);
+      c.lineWidth = 4;
+      c.strokeRect(x, base + 14, 40, 12);
+    }
+    // Líneas de velocidad detrás del tren
+    for (let i = 0; i < 12; i++) {
+      const ly = 170 + ((i * 53) % 210);
+      const len = 120 + ((i * 71) % 160);
+      const lx = ((i * 97 - t * 900) % 300 + 300) % 300 - 260;
+      c.fillStyle = i % 3 ? BLACK : '#ffffff';
+      c.beginPath();
+      c.moveTo(lx, ly);
+      c.lineTo(lx + len, ly - 3);
+      c.lineTo(lx + len, ly + 3);
+      c.closePath();
+      c.fill();
+    }
+    // Nubes de polvo con contorno
+    for (let i = 0; i < 3; i++) {
+      const px = 60 - i * 50 - ((t * 200) % 40);
+      c.fillStyle = '#fff3e0';
+      c.beginPath();
+      c.arc(px, base - 18 - i * 8, 26 - i * 5, 0, Math.PI * 2);
+      c.fill();
+      c.lineWidth = 5;
+      c.stroke();
+    }
+    const layer = comicTrain(t, Math.abs(Math.sin(t * 14)) * 3);
+    withOutline(c, layer, 110, base - 330, 10, BLACK);
+    burst(c, 720, 150, 175, 95, '¡CHU-CHU!', t);
+    // Cartela de narrador
+    c.save();
+    c.rotate(-0.015);
+    c.font = `italic 900 30px ${COMIC_FONT}`;
+    const capW = c.measureText('MIENTRAS TANTO, EN LA VÍA...').width + 36;
+    c.fillStyle = '#fff59d';
+    c.fillRect(250, PH - 92, capW, 58);
+    c.lineWidth = 6;
+    c.strokeStyle = BLACK;
+    c.strokeRect(250, PH - 92, capW, 58);
+    c.fillStyle = BLACK;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText('MIENTRAS TANTO, EN LA VÍA...', 268, PH - 62);
+    c.restore();
+  });
+  // Viñeta 2: ¡aplasta un coche!
+  comicFrame(c, [[950, 14], [PW - 14, 14], [PW - 14, PH - 14], [900, PH - 14]], () => {
+    const cx = 1200;
+    const cy = 260;
+    c.fillStyle = '#ff7043';
+    c.fillRect(880, 0, 640, PH);
+    halftone(c, 880, 0, 640, PH, '#e64a19', (x, y) => Math.min(1, Math.hypot(x - cx, y - cy) / 380));
+    // Líneas de enfoque hacia el centro
+    c.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2 + 0.1;
+      const r0 = 190 + (i % 3) * 25;
+      c.beginPath();
+      c.moveTo(cx + Math.cos(a - 0.03) * 600, cy + Math.sin(a - 0.03) * 600);
+      c.lineTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      c.lineTo(cx + Math.cos(a + 0.03) * 600, cy + Math.sin(a + 0.03) * 600);
+      c.fill();
+    }
+    const gb = 430;
+    c.fillStyle = '#8d6e63';
+    c.fillRect(880, gb, 640, PH);
+    c.lineWidth = 7;
+    c.strokeStyle = BLACK;
+    c.beginPath();
+    c.moveTo(880, gb);
+    c.lineTo(PW, gb);
+    c.stroke();
+    // Coche chafado con tinta
+    const car = document.createElement('canvas');
+    car.width = 320;
+    car.height = 160;
+    const cc = car.getContext('2d');
+    drawCar(cc, 40, 150, 230, 120, '#1e88e5', true);
+    withOutline(c, car, 1150, gb - 150 + 6, 7, BLACK);
+    // El tren cayendo de morro encima
+    const layer = comicTrain(t);
+    c.save();
+    c.translate(1150, gb - 34);
+    c.rotate(0.16);
+    c.scale(0.78, 0.78);
+    withOutline(c, layer, -380, -300, 12, BLACK);
+    c.restore();
+    // Trozos que saltan
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI * (0.15 + i * 0.14);
+      const d = 120 + ((t * 120 + i * 30) % 60);
+      c.save();
+      c.translate(1200 + Math.cos(a) * d, gb - 20 + Math.sin(a) * d * 0.6);
+      c.rotate(t * 4 + i);
+      c.fillStyle = i % 2 ? '#1e88e5' : '#ffeb3b';
+      c.fillRect(-10, -6, 20, 12);
+      c.lineWidth = 4;
+      c.strokeRect(-10, -6, 20, 12);
+      c.restore();
+    }
+    burst(c, 1240, 110, 210, 90, '¡CRUNCH!', t, 0.1, '#ffffff', '#1565c0');
+  });
+  label(c, 4, 'Cómic', 'tinta negra, tramas de puntos y onomatopeyas');
+}
+
+// ?solo=4 dibuja solo esa prueba (para verla en grande).
+const solo = Number(new URLSearchParams(location.search).get('solo')) || 0;
+const all = [storybook, toy, depth, comic];
+const panels = solo ? [all[solo - 1]] : all;
+cv.height = panels.length * PH + (panels.length - 1) * GAP;
 const pc = document.createElement('canvas');
 pc.width = PW;
 pc.height = PH;
