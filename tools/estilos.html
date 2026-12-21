@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monster Tren: prueba de estilos</title>
+<style>
+  html, body { margin: 0; background: #263238; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  canvas { display: block; width: 100vw; height: auto; }
+</style>
+</head>
+<body>
+<!-- Prueba de 3 estilos con el mismo tren, para elegir antes de cambiar la estética del juego.
+     No se publica (está en tools/). Se abre con el servidor de desarrollo: /tools/estilos.html -->
+<canvas id="c" width="1500" height="1530"></canvas>
+<script type="module">
+import { drawTrain } from '../js/drawTrain.js';
+import { getTrain, trainBounds } from '../js/trains.js';
+import { drawAnimal } from '../js/animals.js';
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const PW = 1500;
+const PH = 500;
+const GAP = 15;
+const train = getTrain('vapor');
+const bb = trainBounds(train);
+const TS = 400 / bb.w; // el tren mide 400 px de ancho en las tres
+const off = document.createElement('canvas');
+off.width = 700;
+off.height = 420;
+const octx = off.getContext('2d');
+
+// Dibuja el tren en el lienzo de apoyo (para poder ponerle contorno, brillos o luz).
+function trainLayer(t, opts = {}) {
+  octx.setTransform(1, 0, 0, 1, 0, 0);
+  octx.clearRect(0, 0, off.width, off.height);
+  drawTrain(octx, train, 150 - bb.minX * TS, 330, TS, { wheelRot: t * 6, bounce: opts.bounce || 0 });
+  return off;
+}
+
+// Silueta de un lienzo en un color (para contornos y sombras).
+const sil = document.createElement('canvas');
+sil.width = off.width;
+sil.height = off.height;
+const sctx = sil.getContext('2d');
+function silhouette(src, color) {
+  sctx.globalCompositeOperation = 'source-over';
+  sctx.clearRect(0, 0, sil.width, sil.height);
+  sctx.drawImage(src, 0, 0);
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = color;
+  sctx.fillRect(0, 0, sil.width, sil.height);
+  return sil;
+}
+
+function withOutline(c, src, x, y, w, color) {
+  const s = silhouette(src, color);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    c.drawImage(s, x + Math.cos(a) * w, y + Math.sin(a) * w);
+  }
+  c.drawImage(src, x, y);
+}
+
+function label(c, n, text, sub) {
+  c.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  c.beginPath();
+  c.roundRect(24, 22, 560, 92, 22);
+  c.fill();
+  c.fillStyle = '#ffeb3b';
+  c.font = 'bold 54px -apple-system, system-ui, sans-serif';
+  c.textBaseline = 'middle';
+  c.fillText(`${n}`, 50, 62);
+  c.fillStyle = '#ffffff';
+  c.font = 'bold 40px -apple-system, system-ui, sans-serif';
+  c.fillText(text, 100, 52);
+  c.font = '24px -apple-system, system-ui, sans-serif';
+  c.fillStyle = '#eceff1';
+  c.fillText(sub, 100, 90);
+}
+
+function hills(c, y, amp, len, phase, fill, stroke = null, lw = 0) {
+  c.beginPath();
+  c.moveTo(-10, PH);
+  for (let x = -10; x <= PW + 10; x += 10) c.lineTo(x, y - Math.sin((x + phase) / len) * amp - Math.sin((x + phase) / (len * 0.37)) * amp * 0.3);
+  c.lineTo(PW + 10, PH);
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+  if (stroke) {
+    c.lineWidth = lw;
+    c.strokeStyle = stroke;
+    c.stroke();
+  }
+}
+
+// ---------- 1. Cuento: contorno oscuro, colores suaves, sombra debajo ----------
+const INK = '#3e2f2a';
+function storybook(c, t) {
+  const g = c.createLinearGradient(0, 0, 0, PH);
+  g.addColorStop(0, '#bfe3ec');
+  g.addColorStop(1, '#f7f0dc');
+  c.fillStyle = g;
+  c.fillRect(0, 0, PW, PH);
+  // Sol y nubes con contorno
+  c.lineWidth = 6;
+  c.strokeStyle = INK;
+  c.fillStyle = '#ffe28a';
+  c.beginPath();
+  c.arc(1280, 110, 58, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  for (const [cx, cy] of [[300 + (t * 12) % 200, 120], [900, 90]]) {
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    c.arc(cx, cy, 34, Math.PI * 0.9, Math.PI * 1.95);
+    c.arc(cx + 50, cy - 10, 42, Math.PI * 1.1, Math.PI * 1.95);
+    c.arc(cx + 100, cy, 32, Math.PI * 1.2, Math.PI * 0.1);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  }
+  // Textura de papel
+  for (let i = 0; i < 900; i++) {
+    const v = Math.sin(i * 91.7) * 43758.5;
+    const r = v - Math.floor(v);
+    c.fillStyle = `rgba(120, 90, 60, ${0.04 + (i % 3) * 0.02})`;
+    c.fillRect((i * 137.3) % PW, r * PH, 3, 3);
+  }
+  hills(c, 300, 40, 260, t * 15, '#b7d7a8', INK, 6);
+  hills(c, 350, 26, 180, 400 + t * 30, '#9cc98c', INK, 6);
+  // Suelo y vía
+  const base = 420;
+  c.fillStyle = '#d9b48f';
+  c.fillRect(0, base, PW, PH - base);
+  c.fillStyle = '#a5cf7a';
+  c.fillRect(0, base - 8, PW, 18);
+  c.lineWidth = 6;
+  c.beginPath();
+  c.moveTo(0, base - 8);
+  c.lineTo(PW, base - 8);
+  c.stroke();
+  for (let x = -((t * 120) % 60); x < PW; x += 60) {
+    c.fillStyle = '#8d6e63';
+    c.fillRect(x, base + 14, 34, 12);
+    c.lineWidth = 3;
+    c.strokeRect(x, base + 14, 34, 12);
+  }
+  // Árbol con contorno
+  c.lineWidth = 6;
+  c.fillStyle = '#a1887f';
+  c.fillRect(1150, 300, 26, 120);
+  c.strokeRect(1150, 300, 26, 120);
+  c.fillStyle = '#7fb069';
+  c.beginPath();
+  c.arc(1163, 280, 66, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  // Vaca con contorno y sombra
+  c.fillStyle = 'rgba(62, 47, 42, 0.18)';
+  c.beginPath();
+  c.ellipse(1000, base + 4, 70, 12, 0, 0, Math.PI * 2);
+  c.fill();
+  const cow = document.createElement('canvas');
+  cow.width = 260;
+  cow.height = 200;
+  const cc = cow.getContext('2d');
+  drawAnimal(cc, 'vaca', 130, 170, { t, scale: 1.1 });
+  c.save();
+  c.filter = 'saturate(0.8) brightness(1.05)';
+  withOutline(c, cow, 870, base - 170, 5, INK);
+  c.restore();
+  // El tren: sombra suave debajo, contorno grueso y colores un poco más suaves
+  const layer = trainLayer(t, { bounce: Math.abs(Math.sin(t * 10)) * 2 });
+  c.fillStyle = 'rgba(62, 47, 42, 0.22)';
+  c.beginPath();
+  c.ellipse(390, base + 4, 230, 18, 0, 0, Math.PI * 2);
+  c.fill();
+  c.save();
+  c.filter = 'saturate(0.78) brightness(1.08)';
+  withOutline(c, layer, 40, base - 330, 9, INK);
+  c.restore();
+  label(c, 1, 'Libro de cuentos', 'contorno oscuro, colores suaves, sombras');
+}
+
+// ---------- 2. Juguete: degradados, brillos y rebotes elásticos ----------
+function toy(c, t) {
+  const g = c.createLinearGradient(0, 0, 0, PH);
+  g.addColorStop(0, '#29b6f6');
+  g.addColorStop(1, '#b3e5fc');
+  c.fillStyle = g;
+  c.fillRect(0, 0, PW, PH);
+  const glossHill = (y, amp, len, phase, top, bottom) => {
+    const hg = c.createLinearGradient(0, y - amp * 1.4, 0, PH);
+    hg.addColorStop(0, top);
+    hg.addColorStop(1, bottom);
+    hills(c, y, amp, len, phase, hg);
+    c.save();
+    c.clip();
+    c.globalAlpha = 0.35;
+    hills(c, y + 14, amp, len, phase, '#ffffff');
+    c.restore();
+    hills(c, y + 10, amp, len, phase, hg);
+  };
+  glossHill(300, 46, 240, t * 15, '#9ccc65', '#558b2f');
+  glossHill(360, 30, 170, 300 + t * 30, '#7cb342', '#33691e');
+  // Nubes de goma (con brillo)
+  for (const [cx, cy] of [[260 + (t * 14) % 240, 110], [880, 80]]) {
+    const ng = c.createRadialGradient(cx + 40, cy - 30, 10, cx + 50, cy, 110);
+    ng.addColorStop(0, '#ffffff');
+    ng.addColorStop(1, '#cfe9f7');
+    c.fillStyle = ng;
+    c.beginPath();
+    c.arc(cx, cy, 36, 0, Math.PI * 2);
+    c.arc(cx + 52, cy - 14, 46, 0, Math.PI * 2);
+    c.arc(cx + 104, cy, 34, 0, Math.PI * 2);
+    c.fill();
+  }
+  const base = 420;
+  const gg = c.createLinearGradient(0, base, 0, PH);
+  gg.addColorStop(0, '#a1887f');
+  gg.addColorStop(1, '#5d4037');
+  c.fillStyle = gg;
+  c.fillRect(0, base, PW, PH - base);
+  const rg = c.createLinearGradient(0, base - 6, 0, base + 10);
+  rg.addColorStop(0, '#eceff1');
+  rg.addColorStop(1, '#78909c');
+  c.fillStyle = rg;
+  c.fillRect(0, base - 6, PW, 14);
+  // Pelota que bota (como juguete)
+  const by = base - 40 - Math.abs(Math.sin(t * 3)) * 160;
+  const squash = Math.max(0, 1 - Math.abs(Math.sin(t * 3)) * 8);
+  const bgr = c.createRadialGradient(1080 - 14, by - 16, 6, 1080, by, 46);
+  bgr.addColorStop(0, '#ff8a80');
+  bgr.addColorStop(1, '#c62828');
+  c.save();
+  c.translate(1080, by + 40);
+  c.scale(1 + squash * 0.25, 1 - squash * 0.25);
+  c.translate(-1080, -(by + 40));
+  c.fillStyle = bgr;
+  c.beginPath();
+  c.arc(1080, by, 40, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+  // El tren salta y al caer se aplasta y se estira, como de goma.
+  const cycle = (t % 1.8) / 1.8;
+  let lift = 0;
+  let sx = 1;
+  let sy = 1;
+  if (cycle < 0.45) {
+    const k = cycle / 0.45;
+    lift = Math.sin(k * Math.PI) * 130;
+    sx = 0.94;
+    sy = 1.07;
+  } else {
+    const k = (cycle - 0.45) / 0.55;
+    const wob = Math.exp(-k * 6) * Math.cos(k * 22);
+    sx = 1 + wob * 0.13;
+    sy = 1 - wob * 0.13;
+  }
+  const layer = trainLayer(t);
+  // Brillo de plástico: luz arriba, sombra abajo y una raya de brillo.
+  const lctx = off.getContext('2d');
+  lctx.save();
+  lctx.globalCompositeOperation = 'source-atop';
+  const lg = lctx.createLinearGradient(0, 120, 0, 330);
+  lg.addColorStop(0, 'rgba(255, 255, 255, 0.6)');
+  lg.addColorStop(0.4, 'rgba(255, 255, 255, 0)');
+  lg.addColorStop(1, 'rgba(0, 0, 0, 0.38)');
+  lctx.fillStyle = lg;
+  lctx.fillRect(0, 0, off.width, off.height);
+  lctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  lctx.beginPath();
+  lctx.ellipse(380, 172, 230, 12, -0.03, 0, Math.PI * 2);
+  lctx.ellipse(470, 205, 70, 8, 0, 0, Math.PI * 2);
+  lctx.fill();
+  lctx.restore();
+  const shadowK = 1 - lift / 260;
+  c.fillStyle = `rgba(0, 0, 0, ${0.25 * shadowK})`;
+  c.beginPath();
+  c.ellipse(390, base + 2, 230 * shadowK, 16 * shadowK, 0, 0, Math.PI * 2);
+  c.fill();
+  c.save();
+  c.translate(390, base);
+  c.scale(sx, sy);
+  c.translate(-390, -base - lift);
+  c.drawImage(layer, 40, base - 330);
+  c.restore();
+  label(c, 2, 'Juguete de plástico', 'degradados, brillos y rebotes de goma');
+}
+
+// ---------- 3. Profundidad: capas a distinta velocidad, atardecer y bichos ----------
+const birds = Array.from({ length: 5 }, (_, i) => ({ x: i * 260, y: 90 + (i % 3) * 30, s: 0.8 + (i % 2) * 0.4 }));
+function depth(c, t) {
+  const g = c.createLinearGradient(0, 0, 0, PH);
+  g.addColorStop(0, '#5c6bc0');
+  g.addColorStop(0.45, '#f48fb1');
+  g.addColorStop(0.75, '#ffcc80');
+  g.addColorStop(1, '#ffe0b2');
+  c.fillStyle = g;
+  c.fillRect(0, 0, PW, PH);
+  // Sol grande con brillo, cerca del horizonte
+  const sg = c.createRadialGradient(1100, 250, 20, 1100, 250, 260);
+  sg.addColorStop(0, 'rgba(255, 245, 200, 1)');
+  sg.addColorStop(0.25, 'rgba(255, 213, 79, 0.9)');
+  sg.addColorStop(1, 'rgba(255, 183, 77, 0)');
+  c.fillStyle = sg;
+  c.fillRect(0, 0, PW, PH);
+  // Nubes alargadas que van muy despacio
+  c.fillStyle = 'rgba(255, 236, 239, 0.75)';
+  for (let i = 0; i < 4; i++) {
+    const cx = ((i * 420 - t * 10) % (PW + 400) + PW + 400) % (PW + 400) - 200;
+    c.beginPath();
+    c.ellipse(cx, 70 + i * 34, 150, 16, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  // Pájaros
+  c.strokeStyle = 'rgba(55, 40, 70, 0.8)';
+  c.lineWidth = 3;
+  for (const b of birds) {
+    const bx = ((b.x + t * 60 * b.s) % (PW + 100)) - 50;
+    const fl = Math.sin(t * 9 * b.s + b.x) * 8;
+    c.beginPath();
+    c.moveTo(bx - 14 * b.s, b.y + fl * 0.3);
+    c.quadraticCurveTo(bx - 6 * b.s, b.y - fl, bx, b.y);
+    c.quadraticCurveTo(bx + 6 * b.s, b.y - fl, bx + 14 * b.s, b.y + fl * 0.3);
+    c.stroke();
+  }
+  // Cuatro capas de montañas: cuanto más lejos, más claras y más lentas
+  const cam = t * 220;
+  hills(c, 250, 70, 340, cam * 0.08, '#c5a3c8');
+  hills(c, 300, 55, 260, 200 + cam * 0.18, '#a983b5');
+  hills(c, 350, 40, 200, 500 + cam * 0.35, '#7e6aa0');
+  hills(c, 395, 26, 150, 900 + cam * 0.6, '#5d5a86');
+  // Árboles de silueta en la capa del medio
+  c.fillStyle = '#4a4670';
+  for (let i = 0; i < 8; i++) {
+    const tx = ((i * 230 - cam * 0.6) % (PW + 200) + PW + 200) % (PW + 200) - 100;
+    c.beginPath();
+    c.moveTo(tx, 400);
+    c.lineTo(tx - 26, 400);
+    c.lineTo(tx, 320 - (i % 3) * 20);
+    c.lineTo(tx + 26, 400);
+    c.fill();
+  }
+  // Suelo con luz cálida
+  const base = 425;
+  const gg = c.createLinearGradient(0, base, 0, PH);
+  gg.addColorStop(0, '#8d6e63');
+  gg.addColorStop(1, '#4e342e');
+  c.fillStyle = gg;
+  c.fillRect(0, base - 8, PW, PH - base + 8);
+  c.fillStyle = '#ffb74d';
+  c.fillRect(0, base - 8, PW, 4);
+  for (let x = -(cam % 60); x < PW; x += 60) {
+    c.fillStyle = '#3e2723';
+    c.fillRect(x, base + 8, 34, 10);
+  }
+  // Sombra larga del tren hacia la izquierda (el sol está a la derecha)
+  c.fillStyle = 'rgba(40, 20, 50, 0.3)';
+  c.beginPath();
+  c.moveTo(150, base + 4);
+  c.lineTo(620, base + 4);
+  c.lineTo(500, base + 26);
+  c.lineTo(-60, base + 26);
+  c.fill();
+  // El tren con luz del atardecer por la derecha
+  const layer = trainLayer(t, { bounce: Math.abs(Math.sin(t * 12)) * 2 });
+  const lctx = off.getContext('2d');
+  lctx.save();
+  lctx.globalCompositeOperation = 'source-atop';
+  const lg = lctx.createLinearGradient(150, 0, 600, 0);
+  lg.addColorStop(0, 'rgba(60, 30, 90, 0.28)');
+  lg.addColorStop(0.6, 'rgba(255, 150, 60, 0)');
+  lg.addColorStop(1, 'rgba(255, 190, 90, 0.45)');
+  lctx.fillStyle = lg;
+  lctx.fillRect(0, 0, off.width, off.height);
+  lctx.restore();
+  c.drawImage(layer, 40, base - 330);
+  // Mariposas y hierba de delante, que pasa más rápida que el tren
+  for (let i = 0; i < 3; i++) {
+    const mx = 700 + i * 220 + Math.sin(t * 1.3 + i) * 60;
+    const my = 360 + Math.sin(t * 2.1 + i * 2) * 30;
+    const w = Math.abs(Math.sin(t * 14 + i)) * 12 + 3;
+    c.fillStyle = ['#ffeb3b', '#ff8a65', '#ce93d8'][i];
+    c.beginPath();
+    c.ellipse(mx - w / 2, my, w, 9, 0, 0, Math.PI * 2);
+    c.ellipse(mx + w / 2, my, w, 9, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = '#2e2440';
+  for (let x = -((cam * 1.6) % 90); x < PW; x += 90) {
+    for (let k = 0; k < 5; k++) {
+      c.beginPath();
+      c.moveTo(x + k * 9, PH);
+      c.quadraticCurveTo(x + k * 9 + 6, PH - 40, x + k * 9 + 14 + Math.sin(t * 3 + x) * 4, PH - 70 + (k % 2) * 20);
+      c.lineTo(x + k * 9 + 8, PH);
+      c.fill();
+    }
+  }
+  label(c, 3, 'Profundidad y atardecer', 'capas que se mueven, luz cálida y bichos');
+}
+
+const panels = [storybook, toy, depth];
+const pc = document.createElement('canvas');
+pc.width = PW;
+pc.height = PH;
+const pctx = pc.getContext('2d');
+let t0 = performance.now();
+function frame(now) {
+  const t = (now - t0) / 1000 + (window.STYLE_T || 0);
+  ctx.fillStyle = '#263238';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  panels.forEach((p, i) => {
+    pctx.setTransform(1, 0, 0, 1, 0, 0);
+    pctx.clearRect(0, 0, PW, PH);
+    pctx.save();
+    p(pctx, t);
+    pctx.restore();
+    ctx.drawImage(pc, 0, i * (PH + GAP));
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.drawAt = (t) => frame(t0 + t * 1000);
+</script>
+</body>
+</html>
