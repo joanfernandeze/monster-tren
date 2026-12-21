@@ -643,6 +643,21 @@ export function drawIcon(ctx, icon, r) {
     ctx.fill();
     circle(ctx, 0, r * 0.18, r * 0.3, '#212121');
     circle(ctx, 0, r * 0.18, r * 0.13, '#ffd54f');
+  } else if (icon === '123') {
+    // Los números 1, 2 y 3 de colores.
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${r * 0.62}px ${FONT}`;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = r * 0.08;
+    ['#ffeb3b', '#ffffff', '#ff8a80'].forEach((c, i) => {
+      const tx = (i - 1) * r * 0.42;
+      const ty = (i === 1 ? -r * 0.08 : r * 0.06);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.strokeText(String(i + 1), tx, ty);
+      ctx.fillStyle = c;
+      ctx.fillText(String(i + 1), tx, ty);
+    });
   } else if (icon === 'album') {
     // Libro abierto con una estrella.
     ctx.moveTo(0, -r * 0.3);

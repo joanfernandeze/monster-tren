@@ -9,11 +9,14 @@ export function createHome(game) {
   const garage = { x: 0, y: 0, r: 72, color: '#8e24aa', icon: 'garage', pressed: false };
   const musicBtn = { x: 0, y: 0, r: 54, color: '#00897b', icon: 'music', pressed: false };
   const albumBtn = { x: 0, y: 0, r: 72, color: '#fb8c00', icon: 'album', pressed: false };
+  const numBtn = { x: 0, y: 0, r: 82, color: '#1e88e5', icon: '123', pressed: false };
   let t = 0;
 
   function layout() {
     play.x = view.W - view.safe.right - 190;
-    play.y = view.H * 0.5;
+    play.y = view.H * 0.38;
+    numBtn.x = play.x;
+    numBtn.y = play.y + 228;
     garage.x = view.safe.left + 100;
     garage.y = 100;
     musicBtn.x = garage.x + 160;
@@ -51,6 +54,7 @@ export function createHome(game) {
       drawButton(ctx, play, t);
       drawButton(ctx, garage, t);
       drawButton(ctx, albumBtn, t);
+      drawButton(ctx, numBtn, t);
       const on = game.store.state.music;
       musicBtn.icon = on ? 'music' : 'musicoff';
       musicBtn.color = on ? '#00897b' : '#90a4ae';
@@ -62,6 +66,7 @@ export function createHome(game) {
       else if (hitButton(garage, p)) garage.pressed = true;
       else if (hitButton(musicBtn, p)) musicBtn.pressed = true;
       else if (hitButton(albumBtn, p)) albumBtn.pressed = true;
+      else if (hitButton(numBtn, p)) numBtn.pressed = true;
     },
     up(p) {
       if (play.pressed && hitButton(play, p)) startGame();
@@ -83,7 +88,12 @@ export function createHome(game) {
       play.pressed = false;
       garage.pressed = false;
       musicBtn.pressed = false;
+      if (numBtn.pressed && hitButton(numBtn, p)) {
+        game.sound('click');
+        game.go('numhome');
+      }
       albumBtn.pressed = false;
+      numBtn.pressed = false;
     },
     key(code, isDown) {
       if (isDown && (code === 'Enter' || code === 'Space')) startGame();

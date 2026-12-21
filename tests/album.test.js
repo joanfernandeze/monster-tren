@@ -4,9 +4,9 @@ import { STICKERS, STICKER_IDS, earnedStickers, stickerProgress, emptyStats } fr
 import { defaultState, addStats, checkAlbum, sanitize, completeLevel } from '../js/save.js';
 import { MAP_WORLDS } from '../js/levels.js';
 
-test('el álbum tiene 25 cromos con id único, frase y meta', () => {
-  assert.equal(STICKERS.length, 25);
-  assert.equal(new Set(STICKER_IDS).size, 25);
+test('el álbum tiene 30 cromos con id único, frase y meta', () => {
+  assert.equal(STICKERS.length, 30);
+  assert.equal(new Set(STICKER_IDS).size, 30);
   for (const st of STICKERS) {
     assert.ok(st.say && st.goal >= 1 && st.icon, st.id);
     assert.ok(st.value(defaultState()) < st.goal, `${st.id} no se tiene al empezar`);
@@ -39,4 +39,15 @@ test('lo guardado del álbum se valida al cargar', () => {
   const s = sanitize({ stats: { cars: 5, eggs: -2, boxes: 1.5, bosses: ['bear', 'dragon'], worlds: ['mar', 'luna'] }, album: ['coches10', 'nada', 'coches10'] }, ['vapor']);
   assert.deepEqual(s.stats, { ...emptyStats(), cars: 5, bosses: ['bear'], worlds: ['mar'] });
   assert.deepEqual(s.album, ['coches10']);
+});
+
+test('los cromos del Tren de los Números', async () => {
+  const { answerNumber, finishTrip } = await import('../js/save.js');
+  let s = finishTrip(defaultState());
+  for (let n = 1; n <= 5; n++) for (let k = 0; k < 3; k++) s = answerNumber(s, { answer: n, correct: true, first: true });
+  const fresh = checkAlbum(s).fresh;
+  assert.ok(fresh.includes('viajenum'));
+  assert.ok(fresh.includes('num5'));
+  assert.ok(fresh.includes('racha10'), '15 aciertos seguidos');
+  assert.ok(!fresh.includes('num10'));
 });

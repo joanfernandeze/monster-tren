@@ -5,6 +5,7 @@
 import { MAP_WORLDS, totalStars, trophy } from './levels.js';
 import { BOSS_OF, BOSS_INFO } from './boss.js';
 import { GIFTS, giftKind } from './gifts.js';
+import { learnedUpTo } from './counting.js';
 
 const HAT_COUNT = GIFTS.filter((g) => g.kind === 'hat').length;
 
@@ -39,6 +40,12 @@ export const STICKERS = [
   { id: 'gorros', say: 'Consigue todos los gorros', goal: HAT_COUNT, value: (s) => s.gifts.filter((g) => giftKind(g) === 'hat').length, icon: 'hat' },
   { id: 'estrellas30', say: 'Consigue 30 estrellas en el mapa', goal: 30, value: (s) => totalStars(s.stars), icon: 'star' },
   { id: 'copa', say: 'Gana una copa de oro', goal: 1, value: (s) => (MAP_WORLDS.some((_, w) => trophy(s.stars, w) === 'gold') ? 1 : 0), icon: 'cup' },
+  // Tren de los Números
+  { id: 'viajenum', say: 'Haz un viaje en el tren de los números', goal: 1, value: (s) => s.count.trips, icon: 'nums', nums: [1, 2, 3] },
+  { id: 'num5', say: 'Aprende los números del uno al cinco', goal: 1, value: (s) => (learnedUpTo(s.count.nums, 5) ? 1 : 0), icon: 'nums', nums: [5] },
+  { id: 'num10', say: 'Aprende los números del uno al diez', goal: 1, value: (s) => (learnedUpTo(s.count.nums, 10) ? 1 : 0), icon: 'nums', nums: [10] },
+  { id: 'num20', say: 'Aprende los números del uno al veinte', goal: 1, value: (s) => (learnedUpTo(s.count.nums, 20) ? 1 : 0), icon: 'nums', nums: [20], gold: true },
+  { id: 'racha10', say: 'Acierta 10 números seguidos', goal: 10, value: (s) => s.count.best, icon: 'streak' },
 ];
 
 export const STICKER_IDS = STICKERS.map((st) => st.id);

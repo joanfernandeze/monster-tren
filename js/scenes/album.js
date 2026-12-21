@@ -12,6 +12,7 @@ import { drawTrain, drawHat } from '../drawTrain.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { createBoss } from '../boss.js';
 import { drawBossFigure } from '../drawBosses.js';
+import { drawNumStone } from '../drawNumbers.js';
 import { createFx } from '../fx.js';
 
 const COLS = 5;
@@ -65,7 +66,7 @@ export function createAlbum(game) {
   }
 
   return {
-    enter({ fresh = [] } = {}) {
+    enter({ fresh = [], after: back2 = null } = {}) {
       game.music('menu');
       layout();
       t = 0;
@@ -73,7 +74,7 @@ export function createAlbum(game) {
       fx = createFx();
       show = null;
       queue = [...fresh];
-      after = fresh.length ? 'map' : 'home';
+      after = back2 || (fresh.length ? 'map' : 'home');
       if (queue.length) nextFresh();
     },
     resize: layout,
@@ -96,7 +97,7 @@ export function createAlbum(game) {
           show.fly = 0.001; // vuela a su sitio del álbum
         }
       }
-      if (after === 'map' && !show && idleT > 8) leave();
+      if (after !== 'home' && !show && idleT > 8) leave();
     },
     draw(ctx) {
       drawSky(ctx, view.W, view.H);
@@ -223,7 +224,7 @@ export function createAlbum(game) {
         back.pressed = true;
         return;
       }
-      if (after === 'map' && hitButton(next, p)) {
+      if (after !== 'home' && hitButton(next, p)) {
         next.pressed = true;
         return;
       }
@@ -342,6 +343,19 @@ function drawSticker(ctx, st, cx, cy, size, t, got) {
       break;
     case 'cup':
       drawTrophy(ctx, cx, cy + 4 * s, 0.85 * s, 'gold', t);
+      break;
+    case 'nums':
+      if (st.nums.length === 1) drawNumStone(ctx, cx, cy, 40 * s, st.nums[0], { star: true });
+      else st.nums.forEach((n, i) => drawNumStone(ctx, cx + (i - 1) * 30 * s, cy + (i === 1 ? -14 : 10) * s, 22 * s, n));
+      break;
+    case 'streak':
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i - 2) * 0.5;
+        starPath(ctx, cx + Math.cos(a) * 46 * s, cy + 6 * s + Math.sin(a) * 46 * s, 10 * s);
+        ctx.fillStyle = '#ffeb3b';
+        ctx.fill();
+      }
+      drawNumStone(ctx, cx, cy + 8 * s, 32 * s, 10);
       break;
     default:
       starPath(ctx, cx, cy, 44 * s);

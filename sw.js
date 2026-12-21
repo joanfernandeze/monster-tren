@@ -33,6 +33,8 @@ const FILES = [
   'js/drawBosses.js',
   'js/race.js',
   'js/album.js',
+  'js/counting.js',
+  'js/drawNumbers.js',
   'js/gifts.js',
   'js/custom.js',
   'js/scenes/paint.js',
@@ -50,6 +52,8 @@ const FILES = [
   'js/scenes/chest.js',
   'js/scenes/map.js',
   'js/scenes/album.js',
+  'js/scenes/numhome.js',
+  'js/scenes/numbers.js',
   'js/scenes/reward.js',
 ];
 

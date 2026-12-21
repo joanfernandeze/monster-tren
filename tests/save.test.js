@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import { emptyStats } from '../js/album.js';
+import { emptyCount } from '../js/save.js';
 import assert from 'node:assert/strict';
 import {
   defaultState, sanitize, loadState, saveState, addCoins, canBuy, buy, select, createStore, advanceWorld,
@@ -19,7 +20,7 @@ function fakeStorage(initial = {}) {
 }
 
 test('estado inicial: 0 monedas y solo el tren de vapor', () => {
-  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [] });
+  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [], count: emptyCount() });
 });
 
 test('sin almacenamiento se usa el estado inicial', () => {
@@ -41,7 +42,7 @@ test('un almacenamiento que lanza errores no rompe nada', () => {
 
 test('sanitize limpia valores raros', () => {
   const s = sanitize({ coins: -5, unlocked: ['bala', 'inventado', 'bala'], selected: 'inventado' }, IDS);
-  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [] });
+  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [], count: emptyCount() });
 });
 
 test('addCoins suma monedas enteras', () => {
@@ -56,7 +57,7 @@ test('no se puede comprar sin monedas suficientes', () => {
 
 test('comprar descuenta monedas, desbloquea y selecciona', () => {
   const s = buy({ ...defaultState(), coins: 45 }, bala);
-  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [] });
+  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [], count: emptyCount() });
 });
 
 test('no se compra dos veces el mismo tren', () => {
@@ -78,7 +79,7 @@ test('la tienda guarda y recupera el progreso', () => {
   assert.equal(store.buy(bala), true);
   assert.equal(store.buy(bala), false);
   const again = createStore(storage, IDS);
-  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [] });
+  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [], count: emptyCount() });
 });
 
 test('el mundo avanza en cada partida y se guarda', () => {
@@ -141,4 +142,22 @@ test('sanitize limpia los regalos', () => {
   assert.equal(s.hat, null);
   assert.equal(s.horn, 'pato');
   assert.equal(sanitize({ gifts: 'x', hat: 'corona' }, IDS).hat, null);
+});
+
+test('el progreso del Tren de los Números se guarda y se valida', async () => {
+  const { answerNumber, finishTrip, defaultState: def, sanitize: san } = await import('../js/save.js');
+  let s = def();
+  s = answerNumber(s, { answer: 3, correct: true, first: true });
+  s = answerNumber(s, { answer: 3, correct: true, first: true });
+  s = answerNumber(s, { answer: 2, correct: true, first: false });
+  assert.deepEqual(s.count.nums, { 3: 2 }, 'solo cuentan los aciertos a la primera');
+  assert.equal(s.count.streak, 2);
+  s = answerNumber(s, { answer: 4, correct: false, first: true });
+  assert.equal(s.count.streak, 0);
+  assert.equal(s.count.best, 2);
+  assert.ok(s.count.skill > 0 && s.count.skill < 0.34 * 2);
+  s = finishTrip(s);
+  assert.equal(s.count.trips, 1);
+  const raw = san({ count: { skill: 99, nums: { 3: 2, 0: 4, 25: 1, x: 2, 5: -1, 7: 1.5 }, trips: 2, streak: 'a', best: 4 } }, ['vapor']);
+  assert.deepEqual(raw.count, { skill: 9.99, nums: { 3: 2 }, trips: 2, streak: 0, best: 4 });
 });

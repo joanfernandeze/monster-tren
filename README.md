@@ -29,7 +29,15 @@ Cada partida tiene estas fases:
    - **Cambio de ruedas:** un gato levanta el tren, las ruedas pinchadas se van rodando y hay que poner las nuevas.
 6. **Cofre sorpresa:** se toca tres veces y trae un regalo nuevo: un gorro para el tren (fiesta, corona, vaquero, pirata, mago o bombero), una bocina (pato, trompeta, barco o payaso) o una pegatina (arcoíris, helado, pez o cohete). Los gorros y bocinas se cambian en el taller.
 
-El **álbum de cromos** (botón del libro en la pantalla de inicio) tiene 25 cromos que se ganan jugando: aplastar 50 coches, ganar a cada jefe, visitar los 8 mundos, encontrar huevos dorados, ganar carreras, conseguir todos los gorros... Tocando un cromo se dice qué hay que hacer y cuánto falta; al ganar uno nuevo, hay fiesta.
+El **Tren de los Números** (botón "123" del inicio) es un segundo juego para aprender a contar:
+
+- En **Mis números** se ven los números del 1 al 20; los aprendidos llevan estrella. Al tocar uno se oye su nombre y se ven sus puntos.
+- En el viaje, el tren encuentra 8 huecos. En cada uno se pregunta en voz alta (buscar un número, contar animales, qué número va después o sumar dos grupos) y flotan 3 piedras con números.
+- La piedra buena se convierte en puente. Con una falsa, el tren se cae al hueco, con 12 finales distintos (volcán, mar, barro, tarta, piscina de bolas...); lo rescatan y se vuelve a preguntar, contando juntos.
+- Empieza con el 1, 2 y 3. Los números van subiendo con los aciertos y bajando un poco con los fallos, hasta el 20.
+- Las monedas que gana sirven para comprar trenes.
+
+El **álbum de cromos** (botón del libro en la pantalla de inicio) tiene 30 cromos que se ganan jugando: aplastar 50 coches, ganar a cada jefe, visitar los 8 mundos, encontrar huevos dorados, ganar carreras, conseguir todos los gorros... Tocando un cromo se dice qué hay que hacer y cuánto falta; al ganar uno nuevo, hay fiesta.
 
 Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión de bomberos con escalera, uno de la basura, una excavadora y tres de superhéroes inventados (araña, gigante verde y rayo, con poderes en la vía).
 

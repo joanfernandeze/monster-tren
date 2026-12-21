@@ -5,6 +5,13 @@ import { GIFT_IDS, giftKind } from './gifts.js';
 import { LEVELS, isUnlocked, MAP_WORLDS } from './levels.js';
 import { emptyStats, earnedStickers, STICKER_IDS } from './album.js';
 import { BOSS_OF } from './boss.js';
+import { MAX_NUM, SKILL, nextSkill } from './counting.js';
+
+// Progreso del Tren de los Números: habilidad (nivel), aciertos a la primera de cada número,
+// viajes hechos y aciertos seguidos (ahora y el mejor).
+export function emptyCount() {
+  return { skill: 0, nums: {}, trips: 0, streak: 0, best: 0 };
+}
 
 const KEY = 'monstertren.v1';
 const FIRST_TRAIN = 'vapor';
@@ -16,7 +23,7 @@ export function defaultState() {
   // stats: lo que se lleva hecho (para el álbum); album: cromos pegados.
   return {
     coins: 0, unlocked: [FIRST_TRAIN], selected: FIRST_TRAIN, world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null,
-    stars: {}, stats: emptyStats(), album: [],
+    stars: {}, stats: emptyStats(), album: [], count: emptyCount(),
   };
 }
 
@@ -53,7 +60,17 @@ export function sanitize(raw, knownIds, trains = []) {
   stats.bosses = [...new Set(Array.isArray(rawStats.bosses) ? rawStats.bosses.filter((b) => bossKinds.includes(b)) : [])];
   stats.worlds = [...new Set(Array.isArray(rawStats.worlds) ? rawStats.worlds.filter((w) => MAP_WORLDS.includes(w)) : [])];
   const album = [...new Set(Array.isArray(raw.album) ? raw.album.filter((id) => STICKER_IDS.includes(id)) : [])];
-  return { coins, unlocked, selected, world, custom, music, gifts, hat, horn, stars, stats, album };
+  const rc = raw.count && typeof raw.count === 'object' ? raw.count : {};
+  const count = emptyCount();
+  if (typeof rc.skill === 'number' && Number.isFinite(rc.skill)) count.skill = Math.max(0, Math.min(SKILL.max, rc.skill));
+  for (const k of ['trips', 'streak', 'best']) if (Number.isInteger(rc[k]) && rc[k] >= 0) count[k] = rc[k];
+  if (rc.nums && typeof rc.nums === 'object') {
+    for (const [k, v] of Object.entries(rc.nums)) {
+      const n = Number(k);
+      if (Number.isInteger(n) && n >= 1 && n <= MAX_NUM && Number.isInteger(v) && v > 0) count.nums[n] = v;
+    }
+  }
+  return { coins, unlocked, selected, world, custom, music, gifts, hat, horn, stars, stats, album, count };
 }
 
 export function loadState(storage, knownIds, trains = []) {
@@ -139,6 +156,26 @@ export function checkAlbum(state) {
   return { state: fresh.length ? { ...state, album: [...state.album, ...fresh] } : state, fresh };
 }
 
+// Respuesta en el Tren de los Números. Solo la primera respuesta de cada pregunta mueve la
+// habilidad y los aciertos seguidos; un acierto a la primera suma al número de la respuesta.
+export function answerNumber(state, { answer, correct, first }) {
+  if (!first) return state;
+  const c = { ...state.count, nums: { ...state.count.nums } };
+  c.skill = nextSkill(c.skill, correct);
+  if (correct) {
+    c.nums[answer] = (c.nums[answer] || 0) + 1;
+    c.streak += 1;
+    c.best = Math.max(c.best, c.streak);
+  } else {
+    c.streak = 0;
+  }
+  return { ...state, count: c };
+}
+
+export function finishTrip(state) {
+  return { ...state, count: { ...state.count, trips: state.count.trips + 1 } };
+}
+
 export function select(state, id) {
   return state.unlocked.includes(id) ? { ...state, selected: id } : state;
 }
@@ -166,6 +203,8 @@ export function createStore(storage, knownIds, trains = []) {
     equip: (kind, id) => commit(equip(state, kind, id)),
     completeLevel: (index, bits) => commit(completeLevel(state, index, bits)),
     addStats: (run) => commit(addStats(state, run)),
+    answerNumber: (res) => commit(answerNumber(state, res)),
+    finishTrip: () => commit(finishTrip(state)),
     // Pega los cromos nuevos y los devuelve (para la fiesta del álbum).
     checkAlbum: () => {
       const res = checkAlbum(state);

@@ -11,6 +11,8 @@ import { createChest } from './chest.js';
 import { createReward } from './reward.js';
 import { createMap } from './map.js';
 import { createAlbum } from './album.js';
+import { createNumHome } from './numhome.js';
+import { createNumbers } from './numbers.js';
 
 export function createScenes(game) {
   return {
@@ -27,5 +29,7 @@ export function createScenes(game) {
     reward: createReward(game),
     map: createMap(game),
     album: createAlbum(game),
+    numhome: createNumHome(game),
+    numbers: createNumbers(game),
   };
 }

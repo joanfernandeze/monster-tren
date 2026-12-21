@@ -1394,7 +1394,7 @@ export function drawTrain(ctx, train, x, y, scale, opts = {}) {
     ctx.translate(x, y - lift * scale);
     ctx.scale(scale, scale);
     ctx.globalAlpha = 0.9;
-    ctx.fillStyle = MUD;
+    ctx.fillStyle = opts.spotColor || MUD;
     ctx.beginPath();
     for (const s of opts.spots) blobPath(ctx, s);
     ctx.fill();
