@@ -4,6 +4,7 @@ import {
   FONT, fillRoundRect, circle, roundRectPath, starPath, drawBox, drawCar, drawCoin, drawFence, drawIcon,
 } from './draw.js';
 import { drawAnimal } from './animals.js';
+import { INK, panel, inkStroke, comicWord } from './comic.js';
 
 export const GEM_COLORS = ['#e040fb', '#00e5ff', '#76ff03', '#ffea00', '#ff4081'];
 
@@ -36,16 +37,21 @@ export function drawMissionHud(ctx, m, x, y, world, t) {
   const many = m.goal > 6;
   const w = many ? 250 : 96 + m.goal * 34;
   const glow = m.complete ? 0.5 + 0.5 * Math.sin(t * 6) : 0;
-  fillRoundRect(ctx, x, y, w, 76, 38, m.complete ? `rgba(67, 160, 71, ${0.75 + glow * 0.25})` : 'rgba(255, 255, 255, 0.85)');
+  panel(ctx, x, y, w, 76, 38, m.complete ? `rgb(${67 + glow * 40}, ${160 + glow * 30}, 71)` : '#ffffff', { shadow: 5 });
   drawMissionIcon(ctx, m.id, x + 40, y + 38, 54, world);
   if (many) {
     const bx = x + 80;
     fillRoundRect(ctx, bx, y + 28, w - 100, 20, 10, '#cfd8dc');
     fillRoundRect(ctx, bx, y + 28, Math.max(20, (w - 100) * (m.done / m.goal)), 20, 10, '#fdd835');
+    roundRectPath(ctx, bx, y + 28, w - 100, 20, 10);
+    inkStroke(ctx, 3);
   } else {
     for (let i = 0; i < m.goal; i++) {
       const cx = x + 92 + i * 34;
       circle(ctx, cx, y + 38, 13, i < m.done ? '#fdd835' : '#cfd8dc');
+      ctx.beginPath();
+      ctx.arc(cx, y + 38, 13, 0, Math.PI * 2);
+      inkStroke(ctx, 3);
       if (i < m.done) circle(ctx, cx - 4, y + 34, 4, 'rgba(255, 255, 255, 0.7)');
     }
   }
@@ -67,19 +73,16 @@ export function drawMissionCard(ctx, m, cx, cy, world, scale = 1) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
-  fillRoundRect(ctx, -300, -120, 600, 240, 40, 'rgba(0, 0, 0, 0.2)');
-  fillRoundRect(ctx, -300, -128, 600, 240, 40, '#ffffff');
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = '#fdd835';
-  roundRectPath(ctx, -300, -128, 600, 240, 40);
-  ctx.stroke();
-  ctx.fillStyle = '#ff6f00';
-  ctx.font = `900 36px ${FONT}`;
+  panel(ctx, -300, -128, 600, 240, 40, '#ffffff', { shadow: 12, ink: 4 });
+  ctx.save();
+  ctx.translate(0, -128);
+  ctx.rotate(-0.04);
+  comicWord(ctx, '¡MISIÓN!', 54, '#ffeb3b');
+  ctx.restore();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('¡MISIÓN!', 0, -88);
   drawMissionIcon(ctx, m.id, -150, 10, 120, world);
-  ctx.fillStyle = '#37474f';
+  ctx.fillStyle = INK;
   ctx.font = `900 72px ${FONT}`;
   ctx.fillText(`× ${m.goal}`, 90, 14);
   ctx.restore();
@@ -231,13 +234,16 @@ export function drawRouteButton(ctx, b, route, t) {
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.scale(s, s);
-  circle(ctx, 0, 8, b.r, 'rgba(0, 0, 0, 0.25)');
+  circle(ctx, 5, 9, b.r + 3, INK);
   drawRouteIcon(ctx, route, b.r);
   ctx.lineWidth = 10;
   ctx.strokeStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(0, 0, b.r - 4, 0, Math.PI * 2);
+  ctx.arc(0, 0, b.r - 6, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+  inkStroke(ctx, 6);
   ctx.restore();
 }
 

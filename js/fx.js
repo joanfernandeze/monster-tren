@@ -1,5 +1,6 @@
 // Sistema de partículas sencillo: chispas, trozos, confeti, gotas, explosiones y textos de cómic.
-import { starPath, FONT } from './draw.js';
+import { starPath } from './draw.js';
+import { INK, COMIC_FONT, burstPath, comicWord, inkFill, focusLines } from './comic.js';
 
 const BOOM_WORDS = ['¡BUM!', '¡PUM!', '¡BAM!', '¡POW!'];
 
@@ -12,52 +13,39 @@ function fireColor(k) {
   return '#8d8d8d';
 }
 
-// Globo de cómic con picos (para "¡BUM!").
-function burstPath(ctx, r) {
-  ctx.beginPath();
-  const n = 14;
-  for (let i = 0; i < n * 2; i++) {
-    const a = (i * Math.PI) / n;
-    const rr = i % 2 === 0 ? r : r * 0.72;
-    ctx.lineTo(Math.cos(a) * rr * 1.35, Math.sin(a) * rr);
-  }
-  ctx.closePath();
-}
-
 function drawText(ctx, p, k) {
   // Aparece de golpe, crece un poco y luego se queda.
   const s = k < 0.12 ? 0.4 + (k / 0.12) * 0.8 : 1.2 - Math.min(0.2, (k - 0.12) * 1.5);
   ctx.scale(s, s);
-  ctx.font = `900 ${p.size}px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const w = ctx.measureText(p.text).width;
   if (p.style === 'boom') {
-    burstPath(ctx, w * 0.5 + 18);
+    // Explosión de cómic: picos amarillos con tinta negra y la palabra en rojo, un poco torcida.
+    ctx.font = `italic 900 ${p.size}px ${COMIC_FONT}`;
+    const w = ctx.measureText(p.text).width;
+    const r = w * 0.5 + 18;
+    ctx.rotate(p.tilt);
+    burstPath(ctx, r * 1.35, r, 14, p.seed);
     ctx.fillStyle = '#ffeb3b';
     ctx.fill();
+    ctx.lineJoin = 'round';
     ctx.lineWidth = 6;
-    ctx.strokeStyle = '#e53935';
+    ctx.strokeStyle = INK;
     ctx.stroke();
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = '#ffffff';
-    ctx.strokeText(p.text, 0, 2);
-    ctx.fillStyle = '#d50000';
-    ctx.fillText(p.text, 0, 2);
+    comicWord(ctx, p.text, p.size, '#e53935');
   } else {
-    // Bocadillo blanco (lo que dicen los animales, la bocina...).
+    // Bocadillo blanco de cómic (lo que dicen los animales, la bocina...).
+    ctx.font = `900 ${p.size}px ${COMIC_FONT}`;
+    const w = ctx.measureText(p.text).width;
     const bw = w + 36;
     const bh = p.size + 24;
     ctx.beginPath();
     ctx.ellipse(0, 0, bw / 2 + 6, bh / 2 + 4, 0, 0, Math.PI * 2);
-    ctx.moveTo(-10, bh / 2);
-    ctx.lineTo(-24, bh / 2 + 22);
-    ctx.lineTo(8, bh / 2 + 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-    ctx.stroke();
+    ctx.moveTo(-12, bh / 2);
+    ctx.lineTo(-26, bh / 2 + 24);
+    ctx.lineTo(10, bh / 2 + 1);
+    ctx.closePath();
+    inkFill(ctx, '#ffffff', 3.5);
     ctx.fillStyle = p.color;
     ctx.fillText(p.text, 0, 2);
   }
@@ -127,6 +115,7 @@ export function createFx() {
       this.burst(x, y, {
         count: 14, colors: debris, speed: 520 * scale, gravity: 1500, life: 1.2, size: 22 * scale, shape: 'rect', up: 380,
       });
+      if (opts.focus !== false) this.impact(x, y, scale);
       if (word) this.text(x + 30, y - 130 * scale, BOOM_WORDS[Math.floor(Math.random() * BOOM_WORDS.length)], { style: 'boom', size: 46 });
     },
     // Texto que salta y se va: style 'boom' (globo amarillo de cómic) o 'say' (bocadillo blanco).
@@ -139,7 +128,11 @@ export function createFx() {
     },
     // vx: para que viaje con algo que se mueve (el tren).
     text(x, y, text, { style = 'say', size = 40, color = '#37474f', life = 1.1, vx = 0 } = {}) {
-      add({ x, y, vx, vy: -50, life, size, shape: 'text', text, style, color });
+      add({ x, y, vx, vy: -50, life, size, shape: 'text', text, style, color, tilt: (Math.random() - 0.5) * 0.24, seed: Math.floor(Math.random() * 7) });
+    },
+    // Rayos de cómic hacia un punto, un instante (golpes gordos).
+    impact(x, y, scale = 1) {
+      add({ x, y, vx: 0, vy: 0, life: 0.4, size: 150 * scale, shape: 'focus', seed: Math.random() * 6 });
     },
     confetti(W, count = 80) {
       const colors = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#fb8c00'];
@@ -180,12 +173,18 @@ export function createFx() {
           ctx.beginPath();
           ctx.arc(0, 0, size / 2, 0, Math.PI * 2);
           ctx.fill();
+        } else if (p.shape === 'focus') {
+          focusLines(ctx, 0, 0, size * (1.7 + k * 0.8), 1700, (1 - k) * 0.6, 'rgba(255, 255, 255, 0.9)', 26, p.seed);
         } else if (p.shape === 'fire') {
+          // Bolas de fuego de dibujo animado, con su raya de tinta.
           ctx.globalAlpha = k < 0.72 ? 1 : Math.max(0, (1 - k) / 0.28) * 0.8;
-          ctx.fillStyle = fireColor(k);
           ctx.beginPath();
           ctx.arc(0, 0, size / 2, 0, Math.PI * 2);
-          ctx.fill();
+          if (k < 0.7) inkFill(ctx, fireColor(k), 2.5);
+          else {
+            ctx.fillStyle = fireColor(k);
+            ctx.fill();
+          }
         } else if (p.shape === 'smoke') {
           ctx.globalAlpha = 0.55 * (1 - k) * Math.min(1, k * 6);
           ctx.fillStyle = p.color;

@@ -1,7 +1,9 @@
 // Utilidades de dibujo compartidas. Todo en coordenadas lógicas (alto 720).
 import { WORLDS } from './worlds.js';
+import { INK, COMIC_FONT, inked, inkify, inkFill, inkStroke, fillDots, fillDotsRamp } from './comic.js';
 
-export const FONT = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
+// Letra de cómic para todo el juego (los números para aprender usan otra más clara, ver drawNumbers.js).
+export const FONT = COMIC_FONT;
 export const MUD = '#6d4c2f';
 
 // ---------- Formas básicas ----------
@@ -61,6 +63,8 @@ export function drawSky(ctx, W, H, world = WORLDS[0]) {
   g.addColorStop(1, world.sky[1]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+  // Trama de puntos blancos que crece hacia el horizonte, como en los tebeos.
+  fillDotsRamp(ctx, 0, H * 0.28, W, H * 0.5, 'rgba(255, 255, 255, 0.3)', 14, 0, 0.75, 5);
 }
 
 function cloud(ctx, x, y, s) {
@@ -71,11 +75,10 @@ function cloud(ctx, x, y, s) {
   ctx.arc(x + 40 * s, y - 18 * s, 44 * s, 0, Math.PI * 2);
   ctx.moveTo(x + 120 * s, y);
   ctx.arc(x + 88 * s, y, 32 * s, 0, Math.PI * 2);
-  ctx.fill();
+  inkFill(ctx, '#ffffff', 3);
 }
 
 export function drawClouds(ctx, W, scroll) {
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
   const spacing = 480;
   const base = scroll * 0.15;
   const first = Math.floor(base / spacing) - 1;
@@ -96,14 +99,16 @@ function fish(ctx, x, y, s, color, flip) {
   ctx.lineTo(42, -14);
   ctx.lineTo(42, 14);
   ctx.closePath();
-  ctx.fill();
+  inkFill(ctx, color, 2.5);
   circle(ctx, -12, -3, 5, '#ffffff');
   circle(ctx, -13, -3, 2.5, '#212121');
   ctx.restore();
 }
 
 function planet(ctx, x, y, r, color, ring) {
-  circle(ctx, x, y, r, color);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  inkFill(ctx, color, 3);
   circle(ctx, x - r * 0.35, y - r * 0.3, r * 0.25, 'rgba(255, 255, 255, 0.25)');
   if (!ring) return;
   ctx.strokeStyle = ring;
@@ -130,7 +135,9 @@ function drawSkyExtras(ctx, W, H, scroll, world, t) {
   }
   if (world.sun) {
     circle(ctx, W * 0.78, 130, 90, 'rgba(255, 241, 118, 0.4)');
-    circle(ctx, W * 0.78, 130, 64, '#fff176');
+    ctx.beginPath();
+    ctx.arc(W * 0.78, 130, 64, 0, Math.PI * 2);
+    inkFill(ctx, '#fff176', 3);
   }
   if (world.stars) {
     for (let i = 0; i < 60; i++) {
@@ -170,7 +177,9 @@ function drawSkyExtras(ctx, W, H, scroll, world, t) {
   }
   if (world.earth) {
     const ex = W * 0.8 - (scroll * 0.01) % 200;
-    circle(ctx, ex, 140, 56, '#1e88e5');
+    ctx.beginPath();
+    ctx.arc(ex, 140, 56, 0, Math.PI * 2);
+    inkFill(ctx, '#1e88e5', 3);
     ctx.fillStyle = '#43a047';
     ctx.beginPath();
     ctx.ellipse(ex - 16, 128, 22, 15, 0.5, 0, Math.PI * 2);
@@ -196,6 +205,11 @@ export function drawHills(ctx, W, groundY, scroll, colors = WORLDS[0].hills) {
     ctx.lineTo(W + 20, groundY);
     ctx.closePath();
     ctx.fill();
+    ctx.save();
+    ctx.clip();
+    fillDotsRamp(ctx, 0, groundY - L.h - L.a * 1.4, W, L.h + L.a * 1.4, 'rgba(0, 0, 0, 0.16)', 12, 0, 0.85, 4, -scroll * L.f);
+    ctx.restore();
+    inkStroke(ctx, 5);
   }
 }
 
@@ -459,6 +473,7 @@ const SPRINKLES = ['#ffffff', '#ffeb3b', '#4fc3f7', '#76ff03', '#ff9100'];
 export function drawGround(ctx, W, H, groundY, scroll, world = WORLDS[0], t = 0) {
   ctx.fillStyle = world.ground;
   ctx.fillRect(0, groundY, W, Math.max(0, H - groundY));
+  fillDots(ctx, 0, groundY + 24, W, H - groundY - 24, 'rgba(0, 0, 0, 0.13)', 12, 0.45, -scroll);
   const off = ((scroll % 56) + 56) % 56;
   if (world.rail === 'neon') {
     // Vía de neón que brilla y cambia de color.
@@ -508,6 +523,9 @@ export function drawGround(ctx, W, H, groundY, scroll, world = WORLDS[0], t = 0)
     } else {
       ctx.fillStyle = world.sleepers;
       ctx.fillRect(x, groundY + 2, 22, 14);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = INK;
+      ctx.strokeRect(x, groundY + 2, 22, 14);
     }
   }
   if (world.rail === 'candy') {
@@ -532,7 +550,12 @@ export function drawGround(ctx, W, H, groundY, scroll, world = WORLDS[0], t = 0)
   } else {
     ctx.fillStyle = '#90a4ae';
     ctx.fillRect(0, groundY - 2, W, 7);
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, groundY + 5, W, 2.5);
   }
+  // Raya de tinta donde empieza el suelo.
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, groundY - 7, W, 4);
 }
 
 export function drawScenery(ctx, W, H, groundY, scroll = 0, world = WORLDS[0], t = 0) {
@@ -540,7 +563,7 @@ export function drawScenery(ctx, W, H, groundY, scroll = 0, world = WORLDS[0], t
   drawSkyExtras(ctx, W, H, scroll, world, t);
   if (world.clouds) drawClouds(ctx, W, scroll);
   drawHills(ctx, W, groundY, scroll, world.hills);
-  if (t > 0) drawDeco(ctx, W, groundY, scroll, world.deco, t); // solo en la vía, no en los menús
+  if (t > 0) inked(ctx, 0, groundY - 260, W, groundY + 4, (c) => drawDeco(c, W, groundY, scroll, world.deco, t), { w: 5 }); // solo en la vía
   drawGround(ctx, W, H, groundY, scroll, world, t);
   if (world.snow) drawSnow(ctx, W, H, t);
   if (world.bubbles) drawBubbles(ctx, W, H, t);
@@ -552,7 +575,9 @@ export function drawCoin(ctx, x, y, r, spin = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(0.35 + 0.65 * Math.abs(Math.cos(spin)), 1);
-  circle(ctx, 0, 0, r, '#ffb300');
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  inkFill(ctx, '#ffb300', Math.max(1.5, r * 0.08));
   circle(ctx, 0, 0, r * 0.78, '#ffca28');
   ctx.fillStyle = '#ffb300';
   ctx.fillRect(-r * 0.12, -r * 0.45, r * 0.24, r * 0.9);
@@ -571,9 +596,14 @@ export function coinCounterTarget(xRight, y, n) {
 
 export function drawCoinCounter(ctx, xRight, y, n) {
   const w = counterWidth(n);
-  fillRoundRect(ctx, xRight - w, y, w, 68, 34, 'rgba(0, 0, 0, 0.35)');
+  // Cartela amarilla de cómic.
+  roundRectPath(ctx, xRight - w + 5, y + 6, w, 68, 34);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  roundRectPath(ctx, xRight - w, y, w, 68, 34);
+  inkFill(ctx, '#fff59d', 2.5);
   drawCoin(ctx, xRight - w + 36, y + 34, 24);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = INK;
   ctx.font = `bold 44px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -590,14 +620,27 @@ export function drawButton(ctx, b, t = 0) {
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.scale(s, s);
-  circle(ctx, 0, 8, b.r, 'rgba(0, 0, 0, 0.25)');
-  circle(ctx, 0, 0, b.r, b.color);
-  ctx.lineWidth = 8;
+  // Botón de cómic: sombra dura negra, sombra plana con trama abajo, aro blanco y tinta.
+  circle(ctx, 5, 9, b.r + 3, INK);
+  ctx.beginPath();
+  ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+  ctx.fillStyle = b.color;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+  ctx.fillRect(-b.r, b.r * 0.32, b.r * 2, b.r);
+  fillDots(ctx, -b.r, b.r * 0.32, b.r * 2, b.r * 0.7, 'rgba(0, 0, 0, 0.22)', 9, 0.5);
+  ctx.restore();
+  ctx.lineWidth = 7;
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.beginPath();
-  ctx.arc(0, 0, b.r - 6, 0, Math.PI * 2);
+  ctx.arc(0, 0, b.r - 10, 0, Math.PI * 2);
   ctx.stroke();
-  drawIcon(ctx, b.icon, b.r);
+  ctx.beginPath();
+  ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+  inkStroke(ctx, 6);
+  inked(ctx, -b.r * 0.75, -b.r * 0.75, b.r * 0.75, b.r * 0.75, (c) => drawIcon(c, b.icon, b.r), { w: Math.max(2.5, b.r * 0.055) });
   ctx.restore();
 }
 
@@ -741,7 +784,7 @@ export function drawLock(ctx, x, y, s) {
 }
 
 // ---------- Hucha ----------
-export function drawPiggy(ctx, x, y, s, squash = 0) {
+function drawPiggyRaw(ctx, x, y, s, squash = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s * (1 + squash), s * (1 - squash));
@@ -775,7 +818,7 @@ export const BOX_COLORS = [
   ['#90caf9', '#1e88e5', '#212121'],
 ];
 
-export function drawBox(ctx, x, base, variant, size) {
+function drawBoxRaw(ctx, x, base, variant, size) {
   const { w, h } = size;
   if (variant === 0) {
     fillRoundRect(ctx, x, base - h, w, h, 6, '#a1887f');
@@ -804,7 +847,7 @@ export function drawBox(ctx, x, base, variant, size) {
 }
 
 // Barril rojo de pie (los que explotan). (x, base): esquina inferior izquierda.
-export function drawBarrel(ctx, x, base, w, h) {
+function drawBarrelRaw(ctx, x, base, w, h) {
   fillRoundRect(ctx, x, base - h, w, h, 12, '#e53935');
   ctx.fillStyle = '#b71c1c';
   ctx.fillRect(x + w * 0.72, base - h + 6, w * 0.14, h - 12);
@@ -831,7 +874,7 @@ export function drawBarrels(ctx, x, base, count, bw, bh) {
 }
 
 // Barril tumbado que rueda hacia el tren, visto por su tapa: (cx, cy) es su centro.
-export function drawRollBarrel(ctx, cx, cy, r, rot) {
+function drawRollBarrelRaw(ctx, cx, cy, r, rot) {
   // Rayas de velocidad detrás (a la derecha): viene rodando.
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
   ctx.lineWidth = 6;
@@ -873,7 +916,7 @@ export function drawRollBarrel(ctx, cx, cy, r, rot) {
 
 // Coche para aplastar, de lado y mirando al tren. flat: aplastado (queda como una tortita).
 export const CAR_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa'];
-export function drawCar(ctx, x, base, w, h, color, flat = false) {
+function drawCarRaw(ctx, x, base, w, h, color, flat = false) {
   ctx.save();
   ctx.translate(x, base);
   if (flat) ctx.scale(1.08, 0.3);
@@ -909,7 +952,9 @@ export function drawTurbo(ctx, x, y, r, t = 0) {
   ctx.translate(x, y);
   ctx.scale(s, s);
   circle(ctx, 0, 0, r * 1.35, 'rgba(255, 235, 59, 0.35)');
-  circle(ctx, 0, 0, r, '#ff9800');
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  inkFill(ctx, '#ff9800', 3.5);
   circle(ctx, 0, 0, r * 0.82, '#ffeb3b');
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
@@ -928,7 +973,7 @@ export function drawTurbo(ctx, x, y, r, t = 0) {
 }
 
 // Globo de la fiesta: (x, y) es el centro del globo; la cuerda cuelga hacia abajo.
-export function drawBalloon(ctx, x, y, r, color, t = 0) {
+function drawBalloonRaw(ctx, x, y, r, color, t = 0) {
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -951,7 +996,7 @@ export function drawBalloon(ctx, x, y, r, color, t = 0) {
   ctx.fill();
 }
 
-export function drawRock(ctx, x, base, w, h, colors = ['#90a4ae', '#607d8b']) {
+function drawRockRaw(ctx, x, base, w, h, colors = ['#90a4ae', '#607d8b']) {
   ctx.fillStyle = colors[0];
   ctx.beginPath();
   ctx.moveTo(x, base);
@@ -973,7 +1018,7 @@ export function drawRock(ctx, x, base, w, h, colors = ['#90a4ae', '#607d8b']) {
   ctx.fill();
 }
 
-export function drawRamp(ctx, x, base, w, h) {
+function drawRampRaw(ctx, x, base, w, h) {
   ctx.fillStyle = '#ff9800';
   ctx.beginPath();
   ctx.moveTo(x, base);
@@ -991,7 +1036,7 @@ export function drawRamp(ctx, x, base, w, h) {
 // Valla de madera que corta la vía, con barra de rayas rojas y blancas.
 // hits: golpes recibidos (con uno ya está rota y torcida); wobble: 0..1 tras un golpe.
 export const FENCE_COLORS = ['#8d5a2b', '#c68642', '#e53935', '#ffffff'];
-export function drawFence(ctx, x, base, w, h, hits = 0, wobble = 0, t = 0) {
+function drawFenceRaw(ctx, x, base, w, h, hits = 0, wobble = 0, t = 0) {
   ctx.save();
   ctx.translate(x + w / 2, base);
   const lean = hits > 0 ? 0.12 : 0;
@@ -1055,7 +1100,7 @@ export function drawFence(ctx, x, base, w, h, hits = 0, wobble = 0, t = 0) {
   ctx.restore();
 }
 
-export function drawMud(ctx, x, base, w) {
+function drawMudRaw(ctx, x, base, w) {
   ctx.fillStyle = '#5d4037';
   ctx.beginPath();
   ctx.ellipse(x + w / 2, base + 6, w / 2, 16, 0, 0, Math.PI * 2);
@@ -1066,7 +1111,7 @@ export function drawMud(ctx, x, base, w) {
   ctx.fill();
 }
 
-export function drawStation(ctx, cx, base, t = 0) {
+function drawStationRaw(ctx, cx, base, t = 0) {
   fillRoundRect(ctx, cx - 170, base - 210, 340, 210, 10, '#ffe082');
   ctx.fillStyle = '#e64a19';
   ctx.beginPath();
@@ -1090,7 +1135,7 @@ export function drawStation(ctx, cx, base, t = 0) {
 }
 
 // Andén de la estación de viajeros (mitad de vía), con su cartel de la huella.
-export function drawPlatform(ctx, x0, x1, base, h = 30) {
+function drawPlatformRaw(ctx, x0, x1, base, h = 30) {
   fillRoundRect(ctx, x0, base - h, x1 - x0, h + 6, 6, '#bcaaa4');
   ctx.fillStyle = '#fdd835';
   ctx.fillRect(x0 + 6, base - h, x1 - x0 - 12, 7);
@@ -1128,25 +1173,28 @@ export function drawHand(ctx, x, y, s = 1) {
 // mid: dónde está la estación de viajeros (0..1), si la hay.
 export function drawProgress(ctx, cx, y, w, frac, color, mid = null) {
   const x0 = cx - w / 2;
-  fillRoundRect(ctx, x0, y - 9, w, 18, 9, 'rgba(255, 255, 255, 0.6)');
+  roundRectPath(ctx, x0, y - 9, w, 18, 9);
+  inkFill(ctx, 'rgba(255, 255, 255, 0.7)', 2.5);
   fillRoundRect(ctx, x0, y - 9, Math.max(18, w * frac), 18, 9, '#ffffff');
   ctx.save();
   ctx.translate(x0 + w + 34, y);
-  ctx.fillStyle = '#e64a19';
+  roundRectPath(ctx, -20, -8, 40, 30, 4);
+  inkFill(ctx, '#ffe082', 2.5);
   ctx.beginPath();
   ctx.moveTo(-26, -6);
   ctx.lineTo(0, -28);
   ctx.lineTo(26, -6);
   ctx.closePath();
-  ctx.fill();
-  fillRoundRect(ctx, -20, -8, 40, 30, 4, '#ffe082');
+  inkFill(ctx, '#e64a19', 2.5);
   ctx.restore();
-  if (mid !== null) {
-    circle(ctx, x0 + w * mid, y, 14, '#1e88e5');
-    circle(ctx, x0 + w * mid, y, 7, '#ffffff');
-  }
-  circle(ctx, x0 + w * frac, y, 18, color);
-  circle(ctx, x0 + w * frac, y, 8, '#ffffff');
+  const dot = (dx, r, c1, r2) => {
+    ctx.beginPath();
+    ctx.arc(dx, y, r, 0, Math.PI * 2);
+    inkFill(ctx, c1, 2.5);
+    circle(ctx, dx, y, r2, '#ffffff');
+  };
+  if (mid !== null) dot(x0 + w * mid, 14, '#1e88e5', 7);
+  dot(x0 + w * frac, 18, color, 8);
 }
 
 // ---------- Túnel de lavado ----------
@@ -1197,3 +1245,18 @@ export function drawRotateHint(ctx, W, H, t) {
   fillRoundRect(ctx, -58, -100, 116, 200, 10, '#4fc3f7');
   ctx.restore();
 }
+
+// ---------- Versiones con contorno de cómic ----------
+// Cada caja va holgada: lo que se salga no se vería.
+export const drawPiggy = inkify(drawPiggyRaw, (x, y, s) => [x - 150 * s, y - 130 * s, x + 150 * s, y + 120 * s], { shade: true });
+export const drawBox = inkify(drawBoxRaw, (x, base, variant, size) => [x - 12, base - size.h - 12, x + size.w + 12, base + 8], { shade: true });
+export const drawBarrel = inkify(drawBarrelRaw, (x, base, w, h) => [x - 12, base - h - 40, x + w + 12, base + 8], { shade: true });
+export const drawRollBarrel = inkify(drawRollBarrelRaw, (cx, cy, r) => [cx - r - 12, cy - r - 12, cx + r * 2.6 + 30, cy + r + 12]);
+export const drawCar = inkify(drawCarRaw, (x, base, w, h) => [x - 14, base - h - 14, x + w + 14, base + 10], { shade: true });
+export const drawBalloon = inkify(drawBalloonRaw, (x, y, r) => [x - r - 30, y - r * 1.2 - 12, x + r + 30, y + r * 2.6 + 6, 4]);
+export const drawRock = inkify(drawRockRaw, (x, base, w, h) => [x - 12, base - h - 12, x + w + 12, base + 8], { shade: true });
+export const drawRamp = inkify(drawRampRaw, (x, base, w, h) => [x - 12, base - h - 12, x + w + 12, base + 8]);
+export const drawFence = inkify(drawFenceRaw, (x, base, w, h) => [x - 60, base - h - 60, x + w + 60, base + 24]);
+export const drawMud = inkify(drawMudRaw, (x, base, w) => [x - 12, base - 20, x + w + 12, base + 30], { w: 4 });
+export const drawStation = inkify(drawStationRaw, (cx, base) => [cx - 220, base - 420, cx + 220, base + 8], { shade: true });
+export const drawPlatform = inkify(drawPlatformRaw, (x0, x1, base, h = 30) => [x0 - 12, base - h - 260, x1 + 30, base + 14]);

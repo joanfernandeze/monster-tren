@@ -1,11 +1,17 @@
 // Dibujos del Tren de los Números: piedras con números, los 12 huecos (con su animación), la
 // tabla y el puente, el helicóptero que rescata al tren y el panel de la pregunta.
-import { FONT, circle, fillRoundRect, starPath, drawBalloon } from './draw.js';
+import { circle, fillRoundRect, starPath, drawBalloon } from './draw.js';
+
+// Los números para aprender van en letra clara y redonda, no en la de cómic.
+const FONT = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
 import { drawAnimal, SPECIES } from './animals.js';
 import { numColor } from './counting.js';
+import { INK, inked, inkify, inkFill, inkStroke, panel } from './comic.js';
 
-// Número grande con borde (en blanco sobre color, o del color del número).
-export function drawDigits(ctx, n, x, y, size, fill = '#ffffff', stroke = 'rgba(0, 0, 0, 0.35)') {
+// Número grande con borde de tinta negra (en blanco sobre color, o del color del número).
+// El borde siempre es negro (estilo cómic); el último parámetro se queda por compatibilidad.
+export function drawDigits(ctx, n, x, y, size, fill = '#ffffff', _stroke = null) {
+  const stroke = INK;
   ctx.font = `900 ${size}px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -29,22 +35,20 @@ export function drawNumStone(ctx, x, y, r, n, opts = {}) {
     ctx.globalAlpha *= 1;
     circle(ctx, 0, 0, r * (1.25 + glow * 0.15), `rgba(255, 235, 59, ${0.55 * glow})`);
   }
-  circle(ctx, 0, r * 0.1, r, 'rgba(0, 0, 0, 0.25)');
-  circle(ctx, 0, 0, r, dim ? '#b0bec5' : numColor(n));
+  circle(ctx, r * 0.07, r * 0.13, r * 1.04, INK);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  inkFill(ctx, dim ? '#b0bec5' : numColor(n), Math.max(1.5, r * 0.05));
   circle(ctx, -r * 0.28, -r * 0.32, r * 0.35, 'rgba(255, 255, 255, 0.22)');
   ctx.lineWidth = r * 0.12;
   ctx.strokeStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
   ctx.stroke();
-  drawDigits(ctx, n, 0, 0, r * (n >= 10 ? 0.95 : 1.15), '#ffffff', dim ? 'rgba(0, 0, 0, 0.2)' : 'rgba(0, 0, 0, 0.4)');
+  drawDigits(ctx, n, 0, 0, r * (n >= 10 ? 0.95 : 1.15), '#ffffff');
   if (star) {
     starPath(ctx, r * 0.72, -r * 0.72, r * 0.34);
-    ctx.fillStyle = '#ffeb3b';
-    ctx.fill();
-    ctx.lineWidth = r * 0.06;
-    ctx.strokeStyle = '#f57f17';
-    ctx.stroke();
+    inkFill(ctx, '#ffeb3b', Math.max(1.2, r * 0.035));
   }
   ctx.restore();
 }
@@ -58,8 +62,9 @@ export function drawDots(ctx, n, cx, cy, d, color) {
     const inRow = Math.min(5, n - row * 5);
     const x = cx + (col - (inRow - 1) / 2) * d * 1.25;
     const y = cy + (row - (rows - 1) / 2) * d * 1.25;
-    circle(ctx, x, y + 3, d / 2, 'rgba(0, 0, 0, 0.2)');
-    circle(ctx, x, y, d / 2, color);
+    ctx.beginPath();
+    ctx.arc(x, y, d / 2, 0, Math.PI * 2);
+    inkFill(ctx, color, Math.max(1.5, d * 0.06));
   }
 }
 
@@ -68,7 +73,7 @@ export function drawDots(ctx, n, cx, cy, d, color) {
 // st: estado de la animación { t, splash (0..1 cuando algo cae), jiggle, whale, spout }.
 export const PIT_SURFACE = 120; // la "superficie" de lo que hay dentro, por debajo del suelo
 
-export function drawPit(ctx, kind, x0, x1, base, H, t, st = {}) {
+function drawPitRaw(ctx, kind, x0, x1, base, H, t, st = {}) {
   const w = x1 - x0;
   const sy = base + PIT_SURFACE;
   ctx.save();
@@ -424,7 +429,7 @@ function drawDuck(ctx, x, y, t) {
 }
 
 // Capa de delante del hueco (se dibuja encima del tren): así parece que se hunde en lo que hay.
-export function drawPitFront(ctx, kind, x0, x1, base, H, t, st = {}) {
+function drawPitFrontRaw(ctx, kind, x0, x1, base, H, t, st = {}) {
   const w = x1 - x0;
   const sy = base + PIT_SURFACE + 24;
   ctx.save();
@@ -494,7 +499,7 @@ export function drawPitFront(ctx, kind, x0, x1, base, H, t, st = {}) {
 }
 
 // Tabla con el número elegido (si es el falso, se raja: crack 0..1).
-export function drawPlank(ctx, x0, x1, base, n, crack = 0, t = 0) {
+function drawPlankRaw(ctx, x0, x1, base, n, crack = 0, t = 0) {
   const mid = (x0 + x1) / 2;
   const sag = crack * 26 + Math.sin(t * 30) * crack * 3;
   for (const side of [-1, 1]) {
@@ -512,7 +517,7 @@ export function drawPlank(ctx, x0, x1, base, n, crack = 0, t = 0) {
 }
 
 // Puente bueno: tablas, barandilla y el número en el medio.
-export function drawBridge(ctx, x0, x1, base, n) {
+function drawBridgeRaw(ctx, x0, x1, base, n) {
   const w = x1 - x0;
   ctx.fillStyle = '#6d4c41';
   ctx.fillRect(x0 + 20, base, 16, 80);
@@ -533,7 +538,7 @@ export function drawBridge(ctx, x0, x1, base, n) {
 }
 
 // Helicóptero de rescate con su cuerda y gancho (rope: largo de la cuerda).
-export function drawHeli(ctx, x, y, t, rope = 0) {
+function drawHeliRaw(ctx, x, y, t, rope = 0) {
   ctx.save();
   ctx.translate(x, y);
   if (rope > 0) {
@@ -631,34 +636,38 @@ export function drawBoard(ctx, q, cx, top, t, help = null, maxW = Infinity) {
 
 function drawBoardBody(ctx, q, cx, top, t, help, w, h) {
   const x0 = cx - w / 2;
-  fillRoundRect(ctx, x0, top + 6, w, h, 28, 'rgba(0, 0, 0, 0.2)');
-  fillRoundRect(ctx, x0, top, w, h, 28, '#fffde7');
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = '#ffca28';
-  ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(x0 + 3, top + 3, w - 6, h - 6, 26) : ctx.rect(x0 + 3, top + 3, w - 6, h - 6);
-  ctx.stroke();
-  // Altavoz para repetir (arriba a la derecha).
+  panel(ctx, x0, top, w, h, 28, '#fffde7', { shadow: 9, ink: 3.5 });
+  // Altavoz para repetir (abajo a la derecha).
   const spk = { x: x0 + w - 4, y: top + h - 4, r: 32 };
-  circle(ctx, spk.x, spk.y, spk.r, '#29b6f6');
+  ctx.beginPath();
+  ctx.arc(spk.x, spk.y, spk.r, 0, Math.PI * 2);
+  inkFill(ctx, '#29b6f6', 3);
   drawSpeaker(ctx, spk.x - 4, spk.y, 0.7, t);
   const upto = help ? help.upto : 0;
   let k = 0;
-  const animalAt = (thing, x, y, n) => {
+  // Cada grupo: primero los discos, luego los animales (con un solo contorno para todos, que es
+  // más rápido) y encima las piedras de los que ya se han contado.
+  const group = (thing, n, gx, gy) => {
     const sp = SPECIES[thing.id];
     const sc = Math.min((CELL - 12) / sp.w, (CELL - 10) / sp.h);
-    const lit = k < upto;
-    circle(ctx, x, y - (sp.h * sc) / 2, CELL * 0.46, lit ? 'rgba(255, 235, 59, 0.8)' : 'rgba(129, 212, 250, 0.45)');
-    drawAnimal(ctx, thing.id, x, y, { scale: sc, t: t + k, walk: false });
-    if (lit) drawNumStone(ctx, x + CELL * 0.32, y - sp.h * sc, 15, k + 1);
-    k++;
-  };
-  const group = (thing, n, gx, gy) => {
+    const spots = [];
     for (let i = 0; i < n; i++) {
       const row = Math.floor(i / 5);
       const col = i % 5;
-      animalAt(thing, gx + col * CELL + CELL / 2, gy + row * CELL + CELL - 8, n);
+      spots.push({ x: gx + col * CELL + CELL / 2, y: gy + row * CELL + CELL - 8, k: k + i, lit: k + i < upto });
     }
+    k += n;
+    for (const p of spots) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - (sp.h * sc) / 2, CELL * 0.46, 0, Math.PI * 2);
+      ctx.fillStyle = p.lit ? 'rgba(255, 235, 59, 0.85)' : 'rgba(129, 212, 250, 0.45)';
+      ctx.fill();
+    }
+    const rows = Math.ceil(n / 5);
+    inked(ctx, gx - 10, gy - 10, gx + Math.min(5, n) * CELL + 10, gy + rows * CELL + 10, (c) => {
+      for (const p of spots) drawAnimal(c, thing.id, p.x, p.y, { scale: sc, t: t + p.k, walk: false });
+    }, { w: 3.5 });
+    for (const p of spots) if (p.lit) drawNumStone(ctx, p.x + CELL * 0.32, p.y - sp.h * sc, 15, p.k + 1);
   };
   if (q.type === 'find') {
     drawSpeaker(ctx, cx - 60, top + h / 2, 2, t);
@@ -675,12 +684,16 @@ function drawBoardBody(ctx, q, cx, top, t, help, w, h) {
       if (lit) fillRoundRect(ctx, wx - 9, wy - 9, 116, 92, 18, 'rgba(255, 235, 59, 0.9)');
       fillRoundRect(ctx, wx, wy, 98, 74, 12, last ? '#ffffff' : numColor(q.seq[i]));
       ctx.lineWidth = 4;
-      ctx.strokeStyle = lit ? '#fdd835' : 'rgba(0, 0, 0, 0.25)';
-      ctx.strokeRect(wx + 2, wy + 2, 94, 70);
-      circle(ctx, wx + 24, wy + 86, 14, '#37474f');
-      circle(ctx, wx + 74, wy + 86, 14, '#37474f');
+      ctx.strokeStyle = INK;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(wx, wy, 98, 74, 12) : ctx.rect(wx, wy, 98, 74);
+      ctx.stroke();
+      circle(ctx, wx + 24, wy + 86, 14, INK);
+      circle(ctx, wx + 74, wy + 86, 14, INK);
+      circle(ctx, wx + 24, wy + 86, 6, '#b0bec5');
+      circle(ctx, wx + 74, wy + 86, 6, '#b0bec5');
       if (i < n - 1) {
-        ctx.fillStyle = '#37474f';
+        ctx.fillStyle = INK;
         ctx.fillRect(wx + 98, wy + 50, 14, 6);
         drawDigits(ctx, q.seq[i], wx + 49, wy + 38, 52);
       } else {
@@ -732,3 +745,10 @@ export function drawSpeaker(ctx, x, y, s, t) {
   }
   ctx.restore();
 }
+
+// ---------- Con contorno de cómic (cajas holgadas: lo que se salga no se ve) ----------
+export const drawPit = inkify(drawPitRaw, (kind, x0, x1, base, H) => [x0 - 70, base - 460, x1 + 70, H + 20, 4]);
+export const drawPitFront = inkify(drawPitFrontRaw, (kind, x0, x1, base, H) => [x0 - 20, base, x1 + 20, H + 20, 4]);
+export const drawPlank = inkify(drawPlankRaw, (x0, x1, base) => [x0 - 40, base - 70, x1 + 40, base + 200, 4]);
+export const drawBridge = inkify(drawBridgeRaw, (x0, x1, base) => [x0 - 20, base - 130, x1 + 20, base + 100, 4]);
+export const drawHeli = inkify(drawHeliRaw, (x, y, t, rope = 0) => [x - 190, y - 80, x + 190, y + 90 + rope], { shade: false });

@@ -14,6 +14,7 @@ import { createBoss } from '../boss.js';
 import { drawBossFigure } from '../drawBosses.js';
 import { drawNumStone } from '../drawNumbers.js';
 import { createFx } from '../fx.js';
+import { INK, panel, inkStroke } from '../comic.js';
 
 const COLS = 5;
 
@@ -109,12 +110,12 @@ export function createAlbum(game) {
       const text = `${have.filter((id) => !pending.has(id)).length} / ${STICKERS.length}`;
       ctx.font = `bold 46px ${FONT}`;
       const w = 120 + ctx.measureText(text).width;
-      fillRoundRect(ctx, view.W / 2 - w / 2, 26, w, 70, 35, 'rgba(0, 0, 0, 0.35)');
+      panel(ctx, view.W / 2 - w / 2, 26, w, 70, 35, '#fff59d', { shadow: 6 });
       ctx.save();
       ctx.translate(view.W / 2 - w / 2 + 48, 61);
       drawSticker(ctx, { icon: 'star' }, 0, 0, 44, t, true);
       ctx.restore();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = INK;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, view.W / 2 - w / 2 + 92, 63);
@@ -122,15 +123,8 @@ export function createAlbum(game) {
       const flying = show && show.fly > 0 ? show.st.id : null;
       for (const g of grid) {
         const got = have.includes(g.st.id) && !pending.has(g.st.id);
-        fillRoundRect(ctx, g.x, g.y + 5, g.w, g.h, 16, 'rgba(0, 0, 0, 0.15)');
-        fillRoundRect(ctx, g.x, g.y, g.w, g.h, 16, got ? '#ffffff' : 'rgba(255, 255, 255, 0.45)');
-        if (got) {
-          ctx.lineWidth = 5;
-          ctx.strokeStyle = g.st.gold ? '#ffb300' : '#ffca28';
-          ctx.beginPath();
-          ctx.roundRect ? ctx.roundRect(g.x + 3, g.y + 3, g.w - 6, g.h - 6, 14) : ctx.rect(g.x + 3, g.y + 3, g.w - 6, g.h - 6);
-          ctx.stroke();
-        }
+        if (got) panel(ctx, g.x, g.y, g.w, g.h, 16, g.st.gold ? '#fff8e1' : '#ffffff', { shadow: 5, ink: 2.5 });
+        else panel(ctx, g.x, g.y, g.w, g.h, 16, 'rgba(255, 255, 255, 0.45)', { shadow: 0, ink: 1.5 });
         if (g.st.id === flying) continue;
         drawSticker(ctx, g.st, g.x + g.w / 2, g.y + g.h / 2 - 4, Math.min(g.w, g.h) * 0.68, t, got);
         if (!got && g.st.goal > 1) {

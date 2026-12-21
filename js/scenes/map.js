@@ -13,6 +13,7 @@ import { drawAnimal } from '../animals.js';
 import { drawTrain } from '../drawTrain.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { createFx } from '../fx.js';
+import { INK, panel, inkFill, inkStroke } from '../comic.js';
 
 const RW = 640; // ancho de cada mundo en el mapa
 const NODE_R = 60;
@@ -194,6 +195,10 @@ export function createMap(game) {
           }
         };
         path();
+        ctx.lineWidth = 36;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        path();
         ctx.setLineDash([12, 16]);
         ctx.lineWidth = 44;
         ctx.strokeStyle = '#5d4037';
@@ -223,8 +228,10 @@ export function createMap(game) {
         const pulse = current ? 1 + Math.sin(t * 5) * 0.06 : 1;
         const r = NODE_R * pulse;
         const x = p.x + shake;
-        circle(ctx, x, p.y + 8, r, 'rgba(0, 0, 0, 0.25)');
-        circle(ctx, x, p.y, r, !unlocked ? '#90a4ae' : current ? '#fb8c00' : '#43a047');
+        circle(ctx, x + 6, p.y + 9, r + 3, INK);
+        ctx.beginPath();
+        ctx.arc(x, p.y, r, 0, Math.PI * 2);
+        inkFill(ctx, !unlocked ? '#90a4ae' : current ? '#fb8c00' : '#43a047', 3);
         ctx.lineWidth = 8;
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.beginPath();
@@ -233,10 +240,14 @@ export function createMap(game) {
         if (!unlocked) {
           drawLock(ctx, x, p.y - 4, 62);
         } else {
-          ctx.fillStyle = '#ffffff';
           ctx.font = `bold 56px ${FONT}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 9;
+          ctx.strokeStyle = INK;
+          ctx.strokeText(String(i + 1), x, p.y + 3);
+          ctx.fillStyle = '#ffffff';
           ctx.fillText(String(i + 1), x, p.y + 3);
         }
         if (unlocked) drawLevelStars(ctx, x, p.y + NODE_R + 30, bits, 16, t);
@@ -283,11 +294,10 @@ export function createMap(game) {
       ctx.font = `bold 44px ${FONT}`;
       const w = 100 + ctx.measureText(text).width;
       const sx = view.W / 2 - w / 2;
-      fillRoundRect(ctx, sx, 24, w, 68, 34, 'rgba(0, 0, 0, 0.35)');
+      panel(ctx, sx, 24, w, 68, 34, '#fff59d', { shadow: 6 });
       starPath(ctx, sx + 40, 58, 26);
-      ctx.fillStyle = '#ffeb3b';
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      inkFill(ctx, '#ffeb3b', 2);
+      ctx.fillStyle = INK;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, sx + 76, 60);

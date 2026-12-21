@@ -6,6 +6,7 @@ import {
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
+import { INK, panel } from '../comic.js';
 
 export function createGarage(game) {
   const { view } = game;
@@ -80,7 +81,7 @@ export function createGarage(game) {
       ctx.shadowColor = '#ffeb3b';
       ctx.shadowBlur = 30 + Math.sin(t * 4) * 12;
     }
-    fillRoundRect(ctx, -c.w / 2, -c.h / 2, c.w, c.h, 24, unlocked ? '#ffffff' : '#cfd8dc');
+    panel(ctx, -c.w / 2, -c.h / 2, c.w, c.h, 24, unlocked ? '#ffffff' : '#cfd8dc', { shadow: affordable ? 0 : 7 });
     ctx.shadowBlur = 0;
     ctx.shadowColor = 'transparent';
     if (selected) {
@@ -92,7 +93,7 @@ export function createGarage(game) {
     const b = trainBounds(c.train);
     const sc = Math.min((c.w - 24) / b.w, (c.h * 0.5) / b.h);
     const groundY = c.h * 0.12;
-    drawTrain(ctx, c.train, -((b.minX + b.maxX) / 2) * sc, groundY, sc, unlocked ? { custom: game.store.state.custom[c.train.id] } : { flat: '#90a4ae' });
+    drawTrain(ctx, c.train, -((b.minX + b.maxX) / 2) * sc, groundY, sc, unlocked ? { custom: game.store.state.custom[c.train.id] } : { flat: '#90a4ae', ink: true });
     if (!unlocked) {
       drawLock(ctx, 0, groundY - (b.h * sc) / 2, c.w * 0.26);
       ctx.font = `bold 44px ${FONT}`;

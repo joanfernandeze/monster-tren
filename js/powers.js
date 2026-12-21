@@ -6,6 +6,7 @@
 //   shield — imparable: rompe lo que tiene delante según avanza, a toda velocidad
 // Cada tren lo hace a su manera (style): el dibujo, el sonido y lo que se dice.
 import { circle, starPath, drawBalloon } from './draw.js';
+import { INK, inkStroke } from './comic.js';
 
 export const POWER = {
   charge: 3, // estrellas para llenarlo
@@ -108,8 +109,11 @@ export function drawPowerButton(ctx, b, style, charge, active, t) {
     }
     ctx.restore();
   }
-  circle(ctx, 0, 8, b.r, 'rgba(0, 0, 0, 0.25)');
+  circle(ctx, 5, 9, b.r + 3, INK);
   circle(ctx, 0, 0, b.r, full || active > 0 ? st.color : '#90a4ae');
+  ctx.beginPath();
+  ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+  inkStroke(ctx, 6);
   // Anillo de carga: un trozo por estrella.
   ctx.lineWidth = 12;
   ctx.lineCap = 'round';

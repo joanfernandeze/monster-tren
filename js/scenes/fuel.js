@@ -8,6 +8,7 @@ import {
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
+import { inked } from '../comic.js';
 
 const FUELS = ['#ec407a', '#29b6f6', '#66bb6a'];
 
@@ -256,7 +257,7 @@ export function createFuel(game) {
     },
     draw(ctx) {
       drawStation(ctx);
-      drawPump(ctx);
+      inked(ctx, view.W * 0.45, 0, view.W, view.H, (c) => drawPump(c), { w: 5 });
       const wob = state === 'fill' && holdIds.size > 0 ? Math.abs(Math.sin(t * 18)) * 5 : 0;
       const happy = state === 'burp' || state === 'done' ? Math.abs(Math.sin(t * 9)) * 10 : 0;
       drawTrain(ctx, train, origin.x, origin.y, scale, { bounce: wob + happy, custom: game.store.state.custom[train.id], hat: game.store.state.hat });

@@ -27,6 +27,7 @@ import {
 import { drawBoss, drawShot } from '../drawBosses.js';
 import { pickMission, missionEvent } from '../missions.js';
 import { planSurprises } from '../surprises.js';
+import { panel, speedLines } from '../comic.js';
 import {
   drawMissionHud, drawMissionCard, drawGiantDino, createDarkness, drawNightSky, drawRouteButton, drawForkSign,
   drawBridgeZone, drawCaveBack, drawCaveMouths, drawGem, GEM_COLORS, GEM_R, drawEgg,
@@ -393,6 +394,7 @@ export function createRun(game) {
     if (t - crunchTextAt > 0.6) {
       crunchTextAt = t; // un solo ¡CRUNCH! por aterrizaje, para no tapar el tren
       fx.text(x + 40, -(alt + th + 120), '¡CRUNCH!', { style: 'boom', size: 36, vx: speed });
+      fx.impact(cx, -h * 0.5, 0.8);
     }
     fx.burst(cx, -h * 0.6, { count: 12, colors: ['#e3f2fd', '#ffffff', carColor(it, i)], speed: 380, gravity: 1300, life: 0.9, size: 16, shape: 'rect', up: 250 });
     shake = 0.3;
@@ -595,6 +597,7 @@ export function createRun(game) {
     shake = 0.5;
     game.sound('boing');
     fx.burst(boss.x + boss.w / 2, -(boss.h + 60), { count: 14, colors: ['#ffeb3b', '#ffffff'], speed: 320, gravity: 300, life: 0.9, size: 24, shape: 'star' });
+    fx.impact(boss.x + boss.w / 2, -boss.h * 0.6, 1.2);
     if (res === 'defeated') bossDefeated();
     else fx.text(boss.x + boss.w / 2, -(boss.h + 190), '¡ZAS!', { style: 'boom', size: 40 });
   }
@@ -930,6 +933,7 @@ export function createRun(game) {
       shake = 0.4;
       game.sound('boing');
       fx.burst(boss.x + boss.w / 2, -(boss.h + 60), { count: 14, colors: ['#ffeb3b', '#ffffff'], speed: 320, gravity: 300, life: 0.9, size: 24, shape: 'star' });
+      fx.impact(boss.x + boss.w / 2, -boss.h * 0.6, 1.2);
       if (res === 'defeated') bossDefeated();
       else fx.text(boss.x + boss.w / 2, -(boss.h + 190), '¡BOING!', { style: 'boom', size: 40 });
     } else if (c === 'over') {
@@ -1842,6 +1846,11 @@ export function createRun(game) {
         ctx.restore();
       }
       if (power) drawPowerBehind(ctx, base);
+      // Con turbo, rayas de velocidad de cómic detrás del tren.
+      if (turboT > 0 && !cannon) {
+        const tail = trainScreenX() + bb.minX * s;
+        speedLines(ctx, -40, base - alt - th * 1.05, tail + 40, base - alt - 14, t, Math.min(1, turboT * 2));
+      }
       if (!cannon) drawTrain(ctx, train, trainScreenX(), base - alt, s, { wheelRot, bounce, spots, custom: game.store.state.custom[train.id], hat: game.store.state.hat });
       drawWalkers(ctx, camX, base);
       drawPowerFront(ctx, camX, base);
@@ -1911,7 +1920,7 @@ export function createRun(game) {
         const h = hudPos();
         drawMissionHud(ctx, mission, h.x, h.y, world, t);
         // Hueco del huevo dorado, debajo de la misión.
-        fillRoundRect(ctx, h.x, h.y + 86, 76, 76, 38, eggFound ? 'rgba(255, 193, 7, 0.9)' : 'rgba(255, 255, 255, 0.6)');
+        panel(ctx, h.x, h.y + 86, 76, 76, 38, eggFound ? '#ffc107' : 'rgba(255, 255, 255, 0.75)', { shadow: 5 });
         drawEgg(ctx, h.x + 38, h.y + 126, 22, eggFound ? t : 0, eggFound);
       }
       if (fork.state === 'choose') {

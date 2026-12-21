@@ -7,6 +7,7 @@ import {
 } from '../counting.js';
 import { drawScenery, drawButton, hitButton, drawCoinCounter, drawStation, circle } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
+import { inkFill } from '../comic.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { WORLDS } from '../worlds.js';
 import { createRng } from '../rng.js';
@@ -597,8 +598,9 @@ export function createNumbers(game) {
         const px = px0 + i * gapPx;
         if (stats[i]) drawNumStone(ctx, px, 34, pr, stats[i].n, { star: stats[i].first });
         else {
-          circle(ctx, px, 36, pr, 'rgba(0, 0, 0, 0.2)');
-          circle(ctx, px, 34, pr * (i === cur ? 1 + Math.sin(t * 5) * 0.12 : 0.8), i === cur ? '#ffffff' : 'rgba(255, 255, 255, 0.55)');
+          ctx.beginPath();
+          ctx.arc(px, 34, pr * (i === cur ? 1 + Math.sin(t * 5) * 0.12 : 0.8), 0, Math.PI * 2);
+          inkFill(ctx, i === cur ? '#ffffff' : 'rgba(255, 255, 255, 0.6)', 2);
         }
       }
       drawButton(ctx, homeBtn, t);

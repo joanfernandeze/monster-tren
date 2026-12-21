@@ -7,6 +7,7 @@ import { drawTrain } from '../drawTrain.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { drawNumStone, drawDots, drawDigits } from '../drawNumbers.js';
 import { createFx } from '../fx.js';
+import { INK, panel, inkFill } from '../comic.js';
 
 export function createNumHome(game) {
   const { view } = game;
@@ -81,17 +82,16 @@ export function createNumHome(game) {
       const text = `${known} / ${MAX_NUM}`;
       ctx.font = `bold 44px ${FONT}`;
       const w = 110 + ctx.measureText(text).width;
-      fillRoundRect(ctx, view.W / 2 - w / 2, 34, w, 66, 33, 'rgba(0, 0, 0, 0.3)');
+      panel(ctx, view.W / 2 - w / 2, 34, w, 66, 33, '#fff59d', { shadow: 6 });
       starPath(ctx, view.W / 2 - w / 2 + 44, 67, 22);
-      ctx.fillStyle = '#ffeb3b';
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      inkFill(ctx, '#ffeb3b', 2);
+      ctx.fillStyle = INK;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, view.W / 2 - w / 2 + 80, 69);
       // Tablero de números
       const last = cells[cells.length - 1];
-      fillRoundRect(ctx, cells[0].x - cells[0].r - 22, cells[0].y - cells[0].r - 22, last.x - cells[0].x + 2 * (cells[0].r + 22), last.y - cells[0].y + 2 * (cells[0].r + 22), 30, 'rgba(255, 255, 255, 0.55)');
+      panel(ctx, cells[0].x - cells[0].r - 22, cells[0].y - cells[0].r - 22, last.x - cells[0].x + 2 * (cells[0].r + 22), last.y - cells[0].y + 2 * (cells[0].r + 22), 30, 'rgba(255, 255, 255, 0.6)', { shadow: 0, ink: 3 });
       for (const cl of cells) {
         const learned = isLearned(c.nums, cl.n);
         const pop = cl.popT ? Math.max(0, 1 - (t - cl.popT) / 0.6) : 0;
@@ -120,8 +120,7 @@ export function createNumHome(game) {
         ctx.save();
         ctx.translate(view.W / 2, view.H / 2 + 40);
         ctx.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k);
-        fillRoundRect(ctx, -pw / 2, -ph / 2 + 8, pw, ph, 36, 'rgba(0, 0, 0, 0.25)');
-        fillRoundRect(ctx, -pw / 2, -ph / 2, pw, ph, 36, '#fffde7');
+        panel(ctx, -pw / 2, -ph / 2, pw, ph, 36, '#fffde7', { shadow: 12, ink: 4 });
         drawDigits(ctx, show.n, -pw / 2 + 120, 0, 170, numColor(show.n), 'rgba(0, 0, 0, 0.25)');
         drawDots(ctx, show.n, 80, 0, show.n > 10 ? 34 : 40, numColor(show.n));
         ctx.restore();

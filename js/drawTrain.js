@@ -2,6 +2,7 @@
 // Cada forma se dibuja centrada en (0, 0) en unidades de diseño; quien llama traslada y escala.
 import { roundRectPath, circle, blobPath, starPath, MUD } from './draw.js';
 import { shade, STICKER_SIZE } from './custom.js';
+import { inked, flatShade } from './comic.js';
 
 const TIRE = '#212121';
 const TREAD = '#424242';
@@ -1354,9 +1355,19 @@ const SHAPES = {
 
 export const SHAPE_NAMES = Object.keys(SHAPES);
 
-// Dibuja una pieza con su centro en (x, y) de pantalla.
-// opts: flat (un solo color, sin detalles), rot (inclinación), wheelRot (giro de la rueda).
+// Dibuja una pieza con su centro en (x, y) de pantalla, con contorno de cómic.
+// opts: flat (un solo color, sin detalles y sin contorno), rot (inclinación), wheelRot (giro de la rueda),
+//       ink: false (sin contorno).
 export function drawPiece(ctx, train, piece, x, y, scale, opts = {}) {
+  if (opts.flat || opts.ink === false) {
+    drawPieceRaw(ctx, train, piece, x, y, scale, opts);
+    return;
+  }
+  const r = (Math.hypot(piece.w, piece.h) / 2 + 12) * scale;
+  inked(ctx, x - r, y - r, x + r, y + r, (c) => drawPieceRaw(c, train, piece, x, y, scale, opts), { w: inkW(scale) });
+}
+
+function drawPieceRaw(ctx, train, piece, x, y, scale, opts) {
   ctx.save();
   ctx.translate(x, y);
   if (opts.rot) ctx.rotate(opts.rot);
@@ -1365,18 +1376,82 @@ export function drawPiece(ctx, train, piece, x, y, scale, opts = {}) {
   ctx.restore();
 }
 
-// Dibuja el tren completo. (x, y) es el punto del suelo bajo el centro de la locomotora.
+// Grosor del contorno de cómic según el tamaño del tren (los pequeños, más fino).
+const inkW = (scale) => Math.max(2.5, Math.min(7, scale * 10));
+
+const boundsCache = new WeakMap();
+function boundsOf(train) {
+  let b = boundsCache.get(train);
+  if (!b) {
+    b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+    for (const p of train.pieces) {
+      b.minX = Math.min(b.minX, p.x - p.w / 2);
+      b.maxX = Math.max(b.maxX, p.x + p.w / 2);
+      b.minY = Math.min(b.minY, p.y - p.h / 2);
+      b.maxY = Math.max(b.maxY, p.y + p.h / 2);
+    }
+    b.h = b.maxY - b.minY;
+    boundsCache.set(train, b);
+  }
+  return b;
+}
+
+const SHINY = new Set(['body', 'cabin', 'wagon', 'chassis']);
+
+// Rayita redondeada que se añade al trazado actual (brillo).
+function pill(c, x, y, w, h) {
+  const r = h / 2;
+  c.moveTo(x + r, y);
+  c.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+  c.arc(x + r, y + r, r, Math.PI / 2, (Math.PI * 3) / 2);
+  c.closePath();
+}
+
+// Dibuja el tren completo con estilo cómic (contorno negro, sombra plana con trama abajo y
+// brillos blancos). (x, y) es el punto del suelo bajo el centro de la locomotora.
 // opts: flat, wheelRot, bounce (la carrocería sube sobre las ruedas), spots (manchas de barro),
 //       custom (colores y pegatinas del taller), skip (tipos de pieza que no se dibujan),
-//       hat (gorro del cofre sorpresa).
+//       hat (gorro del cofre sorpresa), ink (false: sin contorno; con flat solo si es true).
 export function drawTrain(ctx, train, x, y, scale, opts = {}) {
+  if (opts.ink === false || (opts.flat && !opts.ink)) {
+    drawTrainRaw(ctx, train, x, y, scale, opts);
+    return;
+  }
+  const b = boundsOf(train);
+  const lift = opts.bounce || 0;
+  const x0 = x + (b.minX - 30) * scale;
+  const x1 = x + (b.maxX + 30) * scale;
+  const y0 = y + (b.minY - lift - (opts.hat ? 140 : 30)) * scale;
+  const y1 = y + (b.maxY + 24) * scale;
+  const liftOf = (p) => (p.type === 'wheel' || p.type === 'wagon' ? 0 : -lift);
+  inked(ctx, x0, y0, x1, y1, (c) => drawTrainRaw(c, train, x, y, scale, opts), {
+    w: inkW(scale),
+    after: opts.flat ? null : (c) => {
+      flatShade(c, x0, y + (b.maxY - b.h * 0.34) * scale, x1, y1, 10);
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      c.beginPath();
+      for (const p of train.pieces) {
+        if (!SHINY.has(p.type) || (opts.skip && opts.skip.includes(p.type))) continue;
+        const px = x + p.x * scale;
+        const py = y + (p.y + liftOf(p) - p.h * 0.36) * scale;
+        const hh = Math.max(3, p.h * 0.075 * scale);
+        pill(c, px - p.w * 0.36 * scale, py, p.w * 0.38 * scale, hh);
+        pill(c, px + p.w * 0.07 * scale, py, p.w * 0.09 * scale, hh);
+      }
+      c.fill();
+    },
+  });
+}
+
+function drawTrainRaw(ctx, train, x, y, scale, opts) {
   const lift = opts.bounce || 0;
   const custom = opts.flat ? null : opts.custom;
   const liftOf = (p) => (p.type === 'wheel' || p.type === 'wagon' ? 0 : -lift); // ruedas y vagón no botan
   for (const p of train.pieces) {
     if (opts.skip && opts.skip.includes(p.type)) continue;
     const paint = custom ? custom.colors[p.id] : undefined;
-    drawPiece(ctx, train, p, x + p.x * scale, y + (p.y + liftOf(p)) * scale, scale, { flat: opts.flat, wheelRot: opts.wheelRot, paint });
+    drawPieceRaw(ctx, train, p, x + p.x * scale, y + (p.y + liftOf(p)) * scale, scale, { flat: opts.flat, wheelRot: opts.wheelRot, paint });
   }
   if (custom) {
     for (const st of custom.stickers) {

@@ -2,9 +2,10 @@
 // puente levadizo y cañón. (x, base): esquina inferior izquierda, en la vía.
 import { GADGETS } from './config.js';
 import { circle, fillRoundRect, roundRectPath, starPath } from './draw.js';
+import { inkify } from './comic.js';
 
 // squash: 0..1, se hunde al botar el tren.
-export function drawTrampoline(ctx, x, base, squash = 0, t = 0) {
+function drawTrampolineRaw(ctx, x, base, squash = 0, t = 0) {
   const { w, h } = GADGETS.trampoline;
   const top = base - h + squash * 18;
   // Muelles
@@ -39,7 +40,7 @@ export function drawTrampoline(ctx, x, base, squash = 0, t = 0) {
 }
 
 // k: 0 cerrada (brazo atravesado) → 1 abierta (brazo arriba).
-export function drawBarrier(ctx, x, base, k = 0, t = 0) {
+function drawBarrierRaw(ctx, x, base, k = 0, t = 0) {
   const { w, h } = GADGETS.barrier;
   const px = x + w - 20;
   // Poste con luces
@@ -75,7 +76,7 @@ export function drawBarrier(ctx, x, base, k = 0, t = 0) {
 
 // Río con el puente levadizo. k: 0 levantado → 1 bajado (se puede pasar).
 // Primero el agua (antes de la vía) y luego las hojas del puente.
-export function drawDrawbridge(ctx, x, base, k = 0, t = 0) {
+function drawDrawbridgeRaw(ctx, x, base, k = 0, t = 0) {
   const { w, pillar } = GADGETS.drawbridge;
   const x0 = x + pillar;
   const x1 = x + w - pillar;
@@ -149,7 +150,7 @@ export function drawDrawbridge(ctx, x, base, k = 0, t = 0) {
 }
 
 // Cañón de circo. state: 'idle' | 'loaded' (el tren dentro, tiembla) | 'fired'. k: tiempo en ese estado.
-export function drawCannon(ctx, x, base, state = 'idle', k = 0, t = 0) {
+function drawCannonRaw(ctx, x, base, state = 'idle', k = 0, t = 0) {
   const { w } = GADGETS.cannon;
   const shake = state === 'loaded' ? Math.sin(t * 50) * (2 + k * 2) : 0;
   const recoil = state === 'fired' ? Math.max(0, 1 - k * 3) * 20 : 0;
@@ -211,3 +212,9 @@ export function cannonMouth(x) {
   const { mouth, alt } = GADGETS.cannon;
   return { x: x + mouth, alt };
 }
+
+// ---------- Con contorno de cómic (cajas holgadas: lo que se salga no se ve) ----------
+export const drawTrampoline = inkify(drawTrampolineRaw, (x, base) => [x - 40, base - 160, x + GADGETS.trampoline.w + 40, base + 16]);
+export const drawBarrier = inkify(drawBarrierRaw, (x, base) => [x - 80, base - GADGETS.barrier.h - 160, x + GADGETS.barrier.w + 260, base + 16]);
+export const drawDrawbridge = inkify(drawDrawbridgeRaw, (x, base) => [x - 120, base - GADGETS.drawbridge.h - 320, x + GADGETS.drawbridge.w + 120, base + 220]);
+export const drawCannon = inkify(drawCannonRaw, (x, base) => [x - 80, base - GADGETS.cannon.h - 200, x + GADGETS.cannon.w + 120, base + 16], { shade: true });

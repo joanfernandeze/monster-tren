@@ -9,6 +9,7 @@ import {
 } from '../draw.js';
 import { drawTrain, drawHat, drawSticker } from '../drawTrain.js';
 import { createFx } from '../fx.js';
+import { inked } from '../comic.js';
 
 const TAPS = 3;
 const TITLES = { hat: '¡GORRO NUEVO!', horn: '¡BOCINA NUEVA!', sticker: '¡PEGATINA NUEVA!', coins: `¡${GIFT_COINS} MONEDAS!` };
@@ -175,7 +176,8 @@ export function createChest(game) {
       const tx = c.x - 170 - bb.maxX * sc;
       const happy = openT >= 0 ? Math.abs(Math.sin(t * 8)) * 10 : 0;
       drawTrain(ctx, train, tx, groundY(), sc, { custom: game.store.state.custom[train.id], hat: game.store.state.hat, bounce: happy });
-      drawChest(ctx, c.x, c.y - (wobble > 0 ? Math.abs(Math.sin(wobble * 12)) * 30 * wobble : 0), lid);
+      const cy2 = c.y - (wobble > 0 ? Math.abs(Math.sin(wobble * 12)) * 30 * wobble : 0);
+      inked(ctx, c.x - 220, cy2 - 330, c.x + 220, cy2 + 30, (cc) => drawChest(cc, c.x, cy2, lid), { w: 6 });
       if (openT >= 0) {
         // El regalo sube del cofre y se hace grande.
         const k = Math.min(1, openT / 0.8);

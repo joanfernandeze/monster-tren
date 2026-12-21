@@ -43,6 +43,8 @@ Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión 
 
 Tiene música propia (una canción para los menús, otra para la vía, que cambia en cada mundo, y otra para los minijuegos), que se puede apagar con el botón de la nota en la pantalla de inicio.
 
+Se ve como un **cómic**: contorno negro grueso, tramas de puntos, sombras planas, rayas de velocidad con el turbo, rayos al aplastar algo y palabras como "¡CRUNCH!" en explosiones (ver `js/comic.js`). Si el móvil va lento, los contornos se simplifican solos.
+
 Está hecho con HTML, JavaScript y Canvas, sin librerías ni compilación.
 
 ## Jugar en el ordenador

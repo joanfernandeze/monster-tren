@@ -1,6 +1,7 @@
 // Animales que cruzan la vía. Se dibujan mirando a la izquierda (hacia el tren),
 // con las patas en y = 0 y centrados en x = 0. Nunca se les hace daño: solo se apartan.
 import { circle } from './draw.js';
+import { inked } from './comic.js';
 
 function eye(ctx, x, y, r, closed) {
   if (closed) {
@@ -327,11 +328,22 @@ export const SPECIES_IDS = Object.keys(SPECIES);
 // Dibuja un animal con las patas en (x, y).
 // opts: t (tiempo), walk (mueve las patas), duck (0..1, se agacha con los ojos cerrados),
 // flip (mira a la derecha), scale, rot, alpha.
+// Con contorno de cómic (la transparencia se pone fuera para que la tinta no se transparente).
 export function drawAnimal(ctx, id, x, y, opts = {}) {
-  const { t = 0, walk = false, duck = 0, flip = false, scale = 1, rot = 0, alpha = 1 } = opts;
-  const draw = DRAW[id] || DRAW.vaca;
+  const sp = SPECIES[id] || SPECIES.vaca;
+  const sc = Math.abs(opts.scale ?? 1);
+  const R = Math.hypot(sp.w, sp.h) * sc * 0.75 + 20;
+  const alpha = opts.alpha ?? 1;
   ctx.save();
   ctx.globalAlpha *= alpha;
+  inked(ctx, x - R, y - R * 1.3, x + R, y + R * 0.7, (c) => drawAnimalRaw(c, id, x, y, opts), { w: Math.max(2.5, Math.min(6, 6 * sc)) });
+  ctx.restore();
+}
+
+function drawAnimalRaw(ctx, id, x, y, opts) {
+  const { t = 0, walk = false, duck = 0, flip = false, scale = 1, rot = 0 } = opts;
+  const draw = DRAW[id] || DRAW.vaca;
+  ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
   ctx.scale(scale * (flip ? -1 : 1) * (1 + duck * 0.15), scale * (1 - duck * 0.4));

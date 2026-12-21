@@ -81,7 +81,7 @@ export function createWash(game) {
     const mask = makeCanvas();
     const mctx = mask.getContext('2d');
     mctx.setTransform(RES, 0, 0, RES, 0, 0);
-    drawTrain(mctx, train, origin.x, origin.y, scale, { flat: '#000000' });
+    drawTrain(mctx, train, origin.x, origin.y, scale, { flat: '#000000', ink: false });
     lctx.save();
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = 'destination-in';

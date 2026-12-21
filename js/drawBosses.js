@@ -3,6 +3,7 @@
 import { BOSS } from './config.js';
 import { bossHeight, BOSS_TRICKS } from './boss.js';
 import { circle, fillRoundRect, starPath } from './draw.js';
+import { inkify } from './comic.js';
 
 function eyes(ctx, list, r, stomped, look = -0.4) {
   for (const [ex, ey] of list) {
@@ -374,14 +375,14 @@ function drawUfo(ctx, boss, w, h, stomped, laughing) {
 const DRAW = { truck: drawTruck, bear: drawBear, cactus: drawCactus, gorilla: drawGorilla, crab: drawCrab, snowman: drawSnowman, jelly: drawJelly, ufo: drawUfo };
 
 // Solo el jefe (sin las estrellas de encima): para el álbum de cromos.
-export function drawBossFigure(ctx, boss, x, base) {
+function drawBossFigureRaw(ctx, boss, x, base) {
   ctx.save();
   ctx.translate(x + boss.w / 2, base - boss.lift);
   (DRAW[boss.kind] || drawTruck)(ctx, boss, boss.w, boss.h, false, false);
   ctx.restore();
 }
 
-export function drawBoss(ctx, boss, x, base) {
+function drawBossRaw(ctx, boss, x, base) {
   const { w, h, t } = boss;
   const stomped = boss.state === 'stomped';
   const squash = stomped ? Math.sin(boss.k * Math.PI) * 0.35 : 0;
@@ -422,7 +423,7 @@ export function drawBoss(ctx, boss, x, base) {
 }
 
 // Cocos y bolas de nieve. (x, y): centro en pantalla.
-export function drawShot(ctx, sh, x, y) {
+function drawShotRaw(ctx, sh, x, y) {
   const r = BOSS_TRICKS.shotR;
   ctx.save();
   ctx.translate(x, y);
@@ -438,3 +439,15 @@ export function drawShot(ctx, sh, x, y) {
   }
   ctx.restore();
 }
+
+// ---------- Con contorno de cómic ----------
+const bossBox = (boss, x, base) => {
+  const top = base - boss.lift - bossHeight(boss) * 1.4 - 160;
+  return [x - 90, top, x + boss.w + 90, base + 20];
+};
+export const drawBossFigure = inkify(drawBossFigureRaw, bossBox, { shade: true });
+export const drawBoss = inkify(drawBossRaw, bossBox, { shade: true });
+export const drawShot = inkify(drawShotRaw, (sh, x, y) => {
+  const r = BOSS_TRICKS.shotR * 1.5 + 12;
+  return [x - r, y - r, x + r, y + r, 4];
+});
