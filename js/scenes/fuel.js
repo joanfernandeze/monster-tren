@@ -8,7 +8,7 @@ import {
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
-import { inked } from '../comic.js';
+import { INK, inked, inkFill, fillDots } from '../comic.js';
 
 const FUELS = ['#ec407a', '#29b6f6', '#66bb6a'];
 
@@ -72,19 +72,25 @@ export function createFuel(game) {
     const g = groundY();
     // Tejado de la gasolinera y columnas.
     const roofL = view.W * 0.5;
-    ctx.fillStyle = '#eceff1';
-    ctx.fillRect(roofL + 20, 90, 26, g - 90);
-    ctx.fillRect(view.W - view.safe.right - 46, 90, 26, g - 90);
-    fillRoundRect(ctx, roofL, 40, view.W - roofL + 20, 70, 16, '#e53935');
+    for (const cx of [roofL + 20, view.W - view.safe.right - 46]) {
+      ctx.beginPath();
+      ctx.rect(cx, 90, 26, g - 90);
+      inkFill(ctx, '#eceff1', 2.5);
+    }
+    roundRectPath(ctx, roofL, 40, view.W - roofL + 20, 70, 16);
+    inkFill(ctx, '#e53935', 3);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(roofL, 92, view.W - roofL, 10);
     // Suelo.
     ctx.fillStyle = '#90a4ae';
     ctx.fillRect(0, g, view.W, view.H - g);
+    fillDots(ctx, 0, g + 16, view.W, view.H - g, 'rgba(0, 0, 0, 0.12)', 12, 0.45);
     ctx.fillStyle = '#fdd835';
     for (let x = 20; x < view.W; x += 120) ctx.fillRect(x, g + 60, 60, 10);
     ctx.fillStyle = '#78909c';
     ctx.fillRect(0, g, view.W, 10);
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, g - 3, view.W, 4);
   }
 
   function hosePoints(nz) {

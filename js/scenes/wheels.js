@@ -7,6 +7,7 @@ import { findSnapSlot, isComplete } from '../snap.js';
 import { drawSky, drawCoinCounter, fillRoundRect, circle, drawHand, starPath } from '../draw.js';
 import { drawTrain, drawPiece } from '../drawTrain.js';
 import { createFx } from '../fx.js';
+import { INK, inked, fillDots, inkStroke } from '../comic.js';
 
 const LIFT = 70; // cuánto sube el tren con el gato (px)
 
@@ -204,10 +205,14 @@ export function createWheels(game) {
       // Taller: pared, suelo y una estantería.
       ctx.fillStyle = '#eceff1';
       ctx.fillRect(0, groundY() - 330, view.W, 330);
-      ctx.fillStyle = '#cfd8dc';
+      fillDots(ctx, 0, groundY() - 330, view.W, 330, 'rgba(96, 125, 139, 0.16)', 14, 0.45);
+      ctx.fillStyle = '#b0bec5';
       for (let x = 0; x < view.W; x += 160) ctx.fillRect(x, groundY() - 330, 6, 330);
+      ctx.fillStyle = INK;
+      ctx.fillRect(0, groundY() - 334, view.W, 5);
       ctx.fillStyle = '#607d8b';
       ctx.fillRect(0, groundY(), view.W, view.H - groundY());
+      fillDots(ctx, 0, groundY() + 24, view.W, view.H - groundY(), 'rgba(0, 0, 0, 0.14)', 12, 0.45);
       ctx.fillStyle = '#fdd835';
       for (let x = 0; x < view.W; x += 90) {
         ctx.beginPath();
@@ -218,19 +223,24 @@ export function createWheels(game) {
         ctx.closePath();
         ctx.fill();
       }
-      ctx.fillStyle = '#455a64';
-      ctx.fillRect(0, groundY() + 18, view.W, 6);
+      ctx.fillStyle = INK;
+      ctx.fillRect(0, groundY() + 18, view.W, 5);
+      ctx.fillRect(0, groundY() - 3, view.W, 5);
       // Una balda bajo cada fila de ruedas nuevas.
       const rackX = Math.min(...tires.map((tr) => tr.homeX)) - 90;
       const rackR = Math.max(...tires.map((tr) => tr.homeX)) + 90;
       for (const y of new Set(tires.map((tr) => tr.homeY + (tr.piece.h * scale) / 2))) {
         fillRoundRect(ctx, rackX, y, rackR - rackX, 16, 6, '#8d6e63');
+        ctx.beginPath();
+        ctx.rect(rackX, y, rackR - rackX, 16);
+        inkStroke(ctx, 3);
       }
 
       const x = ox + driveX;
       if (state !== 'go' || driveX < 40) {
-        drawJack(ctx, ox + (bb.minX + 150) * scale + 20);
-        drawJack(ctx, ox);
+        for (const jx of [ox + (bb.minX + 150) * scale + 20, ox]) {
+          inked(ctx, jx - 60, trainY() - 30, jx + 110, groundY() + 10, (c) => drawJack(c, jx), { w: 4 });
+        }
       }
       const happy = state === 'go' ? Math.abs(Math.sin(t * 10)) * 8 : 0;
       drawTrain(ctx, train, x, trainY(), scale, { skip: ['wheel'], custom: custom(), bounce: happy, hat: game.store.state.hat });
@@ -242,7 +252,7 @@ export function createWheels(game) {
         ctx.save();
         ctx.translate(o.x, o.y);
         ctx.scale(1, 0.8); // pinchada
-        drawPiece(ctx, train, o.piece, 0, 0, scale, { flat: '#616161', wheelRot: o.rot });
+        drawPiece(ctx, train, o.piece, 0, 0, scale, { flat: '#616161', wheelRot: o.rot, ink: true });
         ctx.restore();
       }
       const draggingTr = drag ? drag.tr : null;

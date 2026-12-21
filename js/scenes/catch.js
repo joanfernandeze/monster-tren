@@ -8,6 +8,7 @@ import {
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
+import { INK, inked, inkify, fillDots } from '../comic.js';
 
 // Cosas que caen: valor en monedas y peso para elegirlas al azar.
 const KINDS = [
@@ -30,7 +31,7 @@ function randomKind() {
   return KINDS[0];
 }
 
-export function drawThing(ctx, id, x, y, r, rot = 0, seed = 0) {
+function drawThingRaw(ctx, id, x, y, r, rot = 0, seed = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
@@ -291,11 +292,17 @@ export function createCatch(game) {
       drawHills(ctx, view.W, groundY(), t * 10);
       ctx.fillStyle = '#8d6e63';
       ctx.fillRect(0, groundY(), view.W, view.H - groundY());
+      fillDots(ctx, 0, groundY() + 24, view.W, view.H - groundY(), 'rgba(0, 0, 0, 0.13)', 12, 0.45);
       ctx.fillStyle = '#7cb342';
       ctx.fillRect(0, groundY() - 4, view.W, 14);
-      drawHopper(ctx);
+      ctx.fillStyle = INK;
+      ctx.fillRect(0, groundY() - 7, view.W, 4);
+      ctx.fillRect(0, groundY() + 10, view.W, 3);
+      inked(ctx, -10, 20, view.W + 10, 180, (c) => drawHopper(c), { w: 4 });
       drawTrain(ctx, train, ox, groundY(), scale, { custom: game.store.state.custom[train.id], hat: game.store.state.hat });
-      drawPiles(ctx);
+      const ms = mouths();
+      inked(ctx, Math.min(...ms.map((m) => m.x0)) - 50, Math.min(...ms.map((m) => m.y)) - 280,
+        Math.max(...ms.map((m) => m.x1)) + 50, Math.max(...ms.map((m) => m.y)) + 50, (c) => drawPiles(c), { w: 3 });
       for (const th of things) {
         ctx.save();
         if (th.state === 'floor') ctx.globalAlpha = 1 - th.k;
@@ -344,3 +351,6 @@ export function createCatch(game) {
     },
   };
 }
+
+// Con contorno de cómic.
+export const drawThing = inkify(drawThingRaw, (id, x, y, r) => [x - r * 1.7, y - r * 1.7, x + r * 1.7, y + r * 1.7, 3]);

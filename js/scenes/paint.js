@@ -8,6 +8,7 @@ import { drawScenery, drawButton, hitButton, roundRectPath, fillRoundRect, circl
 import { drawTrain, drawSticker, drawHat } from '../drawTrain.js';
 import { ownedOf } from '../gifts.js';
 import { createFx } from '../fx.js';
+import { INK, inked, panel, inkFill } from '../comic.js';
 import {
   PAINTS, STICKERS, STICKER_SIZE, emptyCustom, paintPiece, addSticker, removeSticker, pieceAt, stickerAt, shade,
 } from '../custom.js';
@@ -140,10 +141,12 @@ export function createPaint(game) {
 
   function drawExtraButtons(ctx) {
     if (owned('hat').length) {
-      circle(ctx, hatBtn.x, hatBtn.y + 6, hatBtn.r, 'rgba(0, 0, 0, 0.2)');
-      circle(ctx, hatBtn.x, hatBtn.y, hatBtn.r, '#ffffff');
+      circle(ctx, hatBtn.x + 5, hatBtn.y + 8, hatBtn.r + 3, INK);
+      ctx.beginPath();
+      ctx.arc(hatBtn.x, hatBtn.y, hatBtn.r, 0, Math.PI * 2);
+      inkFill(ctx, '#ffffff', 3);
       const hat = game.store.state.hat;
-      if (hat) drawHat(ctx, hat, hatBtn.x, hatBtn.y + 24, 70);
+      if (hat) inked(ctx, hatBtn.x - 60, hatBtn.y - 60, hatBtn.x + 60, hatBtn.y + 40, (c) => drawHat(c, hat, hatBtn.x, hatBtn.y + 24, 70), { w: 3 });
       else {
         // Sin gorro: un gorro gris tachado.
         drawHat(ctx, 'vaquero', hatBtn.x, hatBtn.y + 18, 70);
@@ -156,12 +159,14 @@ export function createPaint(game) {
       }
     }
     if (owned('horn').length) {
-      circle(ctx, hornBtn.x, hornBtn.y + 6, hornBtn.r, 'rgba(0, 0, 0, 0.2)');
+      circle(ctx, hornBtn.x + 5, hornBtn.y + 8, hornBtn.r + 3, INK);
       const colors = { pato: '#ffb300', trompeta: '#ff7043', barco: '#1e88e5', payaso: '#ec407a' };
-      circle(ctx, hornBtn.x, hornBtn.y, hornBtn.r, colors[game.store.state.horn] || '#fdd835');
+      ctx.beginPath();
+      ctx.arc(hornBtn.x, hornBtn.y, hornBtn.r, 0, Math.PI * 2);
+      inkFill(ctx, colors[game.store.state.horn] || '#fdd835', 3);
       ctx.save();
       ctx.translate(hornBtn.x, hornBtn.y);
-      drawIcon(ctx, 'horn', hornBtn.r);
+      inked(ctx, -hornBtn.r, -hornBtn.r, hornBtn.r, hornBtn.r, (c) => drawIcon(c, 'horn', hornBtn.r), { w: 3 });
       ctx.restore();
     }
   }
@@ -176,7 +181,6 @@ export function createPaint(game) {
     const r = pot.r;
     const x = pot.x;
     const y = pot.y - lift;
-    if (pot.i === selected) circle(ctx, x, pot.y + r * 0.2, r * 1.3, 'rgba(255, 255, 255, 0.55)');
     if (pot.i === ERASER) {
       // Goma: rosa con funda azul.
       ctx.save();
@@ -235,11 +239,15 @@ export function createPaint(game) {
       const ty0 = Math.min(...tray.map((q) => q.y)) - pad;
       const tx1 = Math.max(...tray.map((q) => q.x)) + pad;
       const ty1 = Math.max(...tray.map((q) => q.y)) + pad + (tray.length <= 6 ? 120 * (3 - Math.ceil(tray.length / 2)) : 0);
-      fillRoundRect(ctx, tx0, ty0, tx1 - tx0, ty1 - ty0, 28, 'rgba(255, 255, 255, 0.55)');
-      for (const it of tray) drawSticker(ctx, it.kind, it.x, it.y, it.size);
+      panel(ctx, tx0, ty0, tx1 - tx0, ty1 - ty0, 28, 'rgba(255, 255, 255, 0.6)', { shadow: 0, ink: 3 });
+      inked(ctx, tx0, ty0, tx1, ty1, (c) => { for (const it of tray) drawSticker(c, it.kind, it.x, it.y, it.size); }, { w: 3 });
       drawTrain(ctx, train, origin.x, origin.y, scale, { custom, hat: game.store.state.hat });
       drawExtraButtons(ctx);
-      for (const pot of pots) drawPot(ctx, pot);
+      for (const pot of pots) {
+        if (pot.i === selected) circle(ctx, pot.x, pot.y + pot.r * 0.2, pot.r * 1.3, 'rgba(255, 255, 255, 0.55)');
+        const r = pot.r * 1.6;
+        inked(ctx, pot.x - r, pot.y - r - 24, pot.x + r, pot.y + r, (c) => drawPot(c, pot), { w: 4 });
+      }
       drawButton(ctx, goBtn, t);
       fx.draw(ctx);
       if (held) drawSticker(ctx, held.kind, held.x, held.y - LIFT, Math.max(60, STICKER_SIZE * scale) * 1.15);

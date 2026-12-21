@@ -1359,7 +1359,7 @@ export const SHAPE_NAMES = Object.keys(SHAPES);
 // opts: flat (un solo color, sin detalles y sin contorno), rot (inclinación), wheelRot (giro de la rueda),
 //       ink: false (sin contorno).
 export function drawPiece(ctx, train, piece, x, y, scale, opts = {}) {
-  if (opts.flat || opts.ink === false) {
+  if ((opts.flat && !opts.ink) || opts.ink === false) {
     drawPieceRaw(ctx, train, piece, x, y, scale, opts);
     return;
   }
@@ -1480,7 +1480,7 @@ function drawTrainRaw(ctx, train, x, y, scale, opts) {
 // Hueco del puzzle: la forma de la pieza en gris con borde claro (amarillo si es la pista).
 export function drawSlot(ctx, train, piece, x, y, scale, glow = 0) {
   const border = glow > 0 ? `rgba(255, 235, 59, ${0.5 + 0.5 * glow})` : 'rgba(255, 255, 255, 0.6)';
-  drawPiece(ctx, train, piece, x, y, scale, { flat: border });
+  drawPiece(ctx, train, piece, x, y, scale, { flat: border, ink: true });
   const sx = Math.max(0.5, 1 - 12 / (piece.w * scale));
   const sy = Math.max(0.5, 1 - 12 / (piece.h * scale));
   ctx.save();

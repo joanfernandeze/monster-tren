@@ -7,10 +7,11 @@ import { getTrain, trainBounds } from '../trains.js';
 import { addSpots, dirtAmount, cleanFraction } from '../dirt.js';
 import { createRng } from '../rng.js';
 import {
-  blobPath, MUD, drawCoinCounter, drawButton, hitButton, drawBrush, fillRoundRect, circle, starPath,
+  blobPath, MUD, drawCoinCounter, drawButton, hitButton, drawBrush, fillRoundRect, circle, starPath, roundRectPath,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
+import { INK, fillDots, inkFill, inkStroke } from '../comic.js';
 
 const RES = 0.5; // la capa de suciedad va a media resolución: más rápida de medir
 const RAIL_Y = 96;
@@ -138,7 +139,8 @@ export function createWash(game) {
     // Azulejos, suelo con desagüe y el pórtico del túnel con sus luces.
     ctx.fillStyle = '#e1f5fe';
     ctx.fillRect(0, 0, view.W, view.H);
-    ctx.strokeStyle = 'rgba(79, 195, 247, 0.35)';
+    fillDots(ctx, 0, RAIL_Y, view.W, origin.y - RAIL_Y, 'rgba(41, 182, 246, 0.2)', 14, 0.45);
+    ctx.strokeStyle = 'rgba(1, 87, 155, 0.35)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     for (let gx = 0; gx < view.W; gx += 80) {
@@ -152,7 +154,11 @@ export function createWash(game) {
     ctx.stroke();
     ctx.fillStyle = '#90a4ae';
     ctx.fillRect(0, origin.y, view.W, view.H - origin.y);
-    fillRoundRect(ctx, view.W / 2 - 90, origin.y + 40, 180, 22, 8, '#78909c');
+    fillDots(ctx, 0, origin.y + 10, view.W, view.H - origin.y, 'rgba(0, 0, 0, 0.12)', 12, 0.45);
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, origin.y - 2, view.W, 5);
+    roundRectPath(ctx, view.W / 2 - 90, origin.y + 40, 180, 22, 8);
+    inkFill(ctx, '#78909c', 2.5);
     ctx.fillStyle = '#607d8b';
     for (let x = view.W / 2 - 80; x < view.W / 2 + 80; x += 16) ctx.fillRect(x, origin.y + 44, 6, 14);
 
@@ -160,10 +166,17 @@ export function createWash(game) {
     ctx.fillRect(0, 0, view.W, RAIL_Y - 30);
     ctx.fillStyle = '#ffd600';
     ctx.fillRect(0, RAIL_Y - 34, view.W, 8);
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, RAIL_Y - 37, view.W, 3);
+    ctx.fillRect(0, RAIL_Y - 26, view.W, 3);
     for (let x = 60, i = 0; x < view.W; x += 140, i++) {
       const on = Math.floor(t * 3 + i) % 2 === 0;
-      circle(ctx, x, (RAIL_Y - 30) / 2, 12, on ? '#76ff03' : '#33691e');
+      ctx.beginPath();
+      ctx.arc(x, (RAIL_Y - 30) / 2, 12, 0, Math.PI * 2);
+      inkFill(ctx, on ? '#76ff03' : '#33691e', 2);
     }
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, RAIL_Y - 11, view.W, 20);
     ctx.fillStyle = '#546e7a';
     ctx.fillRect(0, RAIL_Y - 8, view.W, 14);
   }
@@ -174,11 +187,11 @@ export function createWash(game) {
     const x0 = view.W / 2 - w / 2;
     const y = (RAIL_Y - 30) / 2;
     const frac = Math.min(1, clean / WASH.cleanTarget);
-    fillRoundRect(ctx, x0, y - 11, w, 22, 11, 'rgba(255, 255, 255, 0.5)');
+    roundRectPath(ctx, x0, y - 11, w, 22, 11);
+    inkFill(ctx, 'rgba(255, 255, 255, 0.55)', 2.5);
     fillRoundRect(ctx, x0, y - 11, Math.max(22, w * frac), 22, 11, '#29b6f6');
     starPath(ctx, x0 + w + 30, y, 22);
-    ctx.fillStyle = frac >= 1 ? '#ffd600' : 'rgba(255, 255, 255, 0.6)';
-    ctx.fill();
+    inkFill(ctx, frac >= 1 ? '#ffd600' : 'rgba(255, 255, 255, 0.7)', 2.5);
   }
 
   function drawRinse(ctx) {

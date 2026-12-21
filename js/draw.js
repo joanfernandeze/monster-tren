@@ -1200,7 +1200,7 @@ export function drawProgress(ctx, cx, y, w, frac, color, mid = null) {
 // ---------- Túnel de lavado ----------
 // Cepillo giratorio colgado de su carro en el raíl: (x) centro, de top a bottom.
 // spin hace correr las tiras de cerdas para que parezca que gira.
-export function drawBrush(ctx, x, top, bottom, w, spin) {
+function drawBrushRaw(ctx, x, top, bottom, w, spin) {
   const colors = ['#1e88e5', '#42a5f5', '#90caf9'];
   ctx.fillStyle = '#546e7a';
   ctx.fillRect(x - 7, top - 10, 14, bottom - top);
@@ -1260,3 +1260,4 @@ export const drawFence = inkify(drawFenceRaw, (x, base, w, h) => [x - 60, base -
 export const drawMud = inkify(drawMudRaw, (x, base, w) => [x - 12, base - 20, x + w + 12, base + 30], { w: 4 });
 export const drawStation = inkify(drawStationRaw, (cx, base) => [cx - 220, base - 420, cx + 220, base + 8], { shade: true });
 export const drawPlatform = inkify(drawPlatformRaw, (x0, x1, base, h = 30) => [x0 - 12, base - h - 260, x1 + 30, base + 14]);
+export const drawBrush = inkify(drawBrushRaw, (x, top, bottom, w) => [x - w / 2 - 34, top - 70, x + w / 2 + 34, bottom + 16]);
