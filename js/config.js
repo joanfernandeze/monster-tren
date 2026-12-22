@@ -41,6 +41,13 @@ export const RUN = {
   // Estación de mitad de vía
   stationBrake: 700, // a esta distancia de la parada el tren frena solo
   stationHint: 5, // segundos sin subir a nadie antes de enseñar cómo se hace
+  stationHintNew: 1.5, // lo mismo mientras aún está aprendiendo
+  helpAgain: 9, // segundos sin que haga nada antes de repetir la explicación en voz alta
+  // Las primeras veces, ante un animal en la vía el tren frena y se explica la bocina.
+  teach: 3, // animales apartados (o andenes hechos) hasta darlo por aprendido
+  teachRange: 800,
+  teachStop: 70, // se para a esta distancia del animal
+  teachAuto: 14, // si no hace nada, al rato el animal se aparta solo
   stationAuto: 22, // si no lo consigue, al rato se suben solos
   passengerCoins: 1, // por cada viajero que sube
   unloadCoins: 5, // al bajar todos en la estación final

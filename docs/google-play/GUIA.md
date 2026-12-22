@@ -38,7 +38,7 @@ Haz una copia de la carpeta de la clave y no la compartas: dentro está la contr
 
 Va antes que los cafés porque [Google no deja crear productos](https://developer.android.com/google/play/billing/getting-ready) hasta que has subido la app con su sistema de pagos. Se puede hacer [sin tener la ficha terminada](https://support.google.com/googleplay/android-developer/answer/9845334).
 
-1. Pruebas → Prueba interna → Crear versión y sube `salida\turbo-chu-chu-1.0.aab`.
+1. Pruebas → Prueba interna → Crear versión y sube el archivo `.aab` que ha quedado en `salida`.
 2. Si te propone la firma de apps de Google Play, acéptala: Google guarda la clave definitiva y la tuya solo sirve para subir.
 3. En la pestaña Testers, crea una lista con tu correo y publica la versión. Pon solo a quien vaya a probar los pagos o el juego en casa: [quien acepta la prueba interna no recibe la cerrada](https://support.google.com/googleplay/android-developer/answer/9845334), así que **las 12 personas del paso 7 no van aquí**.
 4. Copia el enlace de esa misma pestaña, ábrelo en un móvil Android con la cuenta de Google de la lista, acepta e instala el juego. La primera vez el enlace puede tardar unas horas en funcionar, y el juego no sale en el buscador de Google Play. Juega un rato con tu hijo: es la primera vez que se prueba en un móvil de verdad.
@@ -108,7 +108,7 @@ En **[Monitorizar y mejorar → Política y programas → Contenido de la aplica
 
 Las cuentas personales creadas después del 13 de noviembre de 2023 tienen que pasar esta prueba. Si la tuya es anterior, puedes ir directamente al paso 8.
 
-1. Pruebas → Prueba cerrada → crear versión y elegir el mismo archivo que ya subiste a la prueba interna. La prueba interna no cuenta para los 14 días: tiene que ser la cerrada.
+1. Pruebas → Prueba cerrada → crear versión y elegir el último archivo que subiste a la prueba interna. La prueba interna no cuenta para los 14 días: tiene que ser la cerrada.
 2. Haz una lista con los correos de **al menos 12 personas** con Android (mejor 15, por si alguna se cae) y envíales el enlace de la pestaña Testers. Los cafés les cobrarían de verdad, salvo que añadas su correo a la prueba de licencias (paso 4): avísales.
 3. Tienen que aceptar y seguir apuntadas **14 días seguidos**. Pídeles que jueguen algún rato y que te cuenten algo: Google pregunta después qué has aprendido.
 4. Pasados los 14 días, en el Panel, «Solicitar acceso a producción».
@@ -123,7 +123,10 @@ Producción → crear versión → usar la misma versión de la prueba → país
 
 ## Para las actualizaciones
 
-En `android/app/build.gradle.kts` sube `versionCode` de uno en uno (2, 3...) y cambia `versionName` (1.1...). Después, `npm run firmar` otra vez.
+1. En `android/app/build.gradle.kts`, `versionCode` sube de uno en uno (2, 3...) y `versionName` es el número que se ve (1.0.1, 1.1...). La 1.0.1 ya está puesta.
+2. `npm run firmar` otra vez, con la misma contraseña. El archivo queda en `salida`.
+3. Pruebas → Prueba interna → **Crear versión**, sube el archivo nuevo, y Siguiente → Guardar y publicar. No hay que tocar los testers ni los cafés.
+4. En la tablet o el móvil se actualiza solo desde Google Play; puede tardar un rato.
 
 ## Dónde lo dice Google
 

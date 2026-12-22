@@ -3,7 +3,7 @@ const CACHE = 'monstertren-v1';
 // La lista completa la escribe tools/build.mjs al publicar (todos los archivos menos las voces, que
 // se guardan según se van oyendo).
 const FILES = ['./', 'index.html'];
-const VOICES = 'monstertren-voces-1'; // se conserva entre versiones
+const VOICES = 'monstertren-voces-2'; // se conserva entre versiones; sube si se vuelve a grabar una frase
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));

@@ -612,16 +612,17 @@ export function boardSize(q) {
   return { w: groupW(q.a) + groupW(q.b) + 290, h: 96 + Math.max(rows(q.a), rows(q.b)) * CELL };
 }
 
-// Escala para que el panel quepa en maxW de ancho.
-export function boardScale(q, maxW) {
-  return Math.min(1, maxW / boardSize(q).w);
+// Escala para que el panel quepa en maxW de ancho y maxH de alto.
+export function boardScale(q, maxW, maxH = Infinity) {
+  const { w, h } = boardSize(q);
+  return Math.min(1, maxW / w, maxH / h);
 }
 
 // help: { upto } → los primeros "upto" objetos se marcan con su número (contar juntos).
 // Devuelve dónde ha quedado (ya escalado), con el altavoz para repetir.
-export function drawBoard(ctx, q, cx, top, t, help = null, maxW = Infinity, dots = false) {
+export function drawBoard(ctx, q, cx, top, t, { help = null, maxW = Infinity, maxH = Infinity, dots = false } = {}) {
   const { w, h } = boardSize(q);
-  const sc = boardScale(q, maxW);
+  const sc = boardScale(q, maxW, maxH);
   ctx.save();
   ctx.translate(cx, top);
   ctx.scale(sc, sc);

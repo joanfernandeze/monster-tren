@@ -40,11 +40,16 @@ export function textBlock(ctx, text, cx, cy, { size = 34, maxW = 600, color = IN
 }
 
 // Cartela amarilla de cómic con lo que dice el narrador. (cx, y): centro de arriba. from, to: si se
-// dan, no se sale de ahí (para no pisar el botón de pausa ni las monedas).
-export function caption(ctx, text, cx, y, { size = 32, maxW = 760, fill = '#fff59d', from = null, to = null } = {}) {
+// dan, no se sale de ahí (para no pisar el botón de pausa ni las monedas). oneLine: encoge la letra
+// lo que haga falta para no pasar de una línea.
+export function caption(ctx, text, cx, y, { size = 32, maxW = 760, fill = '#fff59d', from = null, to = null, oneLine = false } = {}) {
   if (from !== null) maxW = Math.min(maxW, to - from);
   const t = tr(text);
   ctx.font = `700 ${size}px ${FONT}`;
+  if (oneLine) {
+    size = Math.min(size, Math.floor((size * (maxW - 50)) / ctx.measureText(t).width));
+    ctx.font = `700 ${size}px ${FONT}`;
+  }
   const lines = wrapText(ctx, t, maxW - 48);
   const w = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 48);
   const h = lines.length * size * 1.25 + 26;

@@ -1,6 +1,7 @@
-# Frena las grabaciones que van demasiado rápidas para un niño pequeño, sin cambiar el tono. El ritmo
-# se mide en sílabas por segundo de voz (las pausas largas no cuentan). Necesita ffmpeg.
-# Uso: python ritmo.py frases.json carpeta_wav carpeta_salida [sílabas por segundo]
+# Frena las grabaciones para un niño pequeño, sin cambiar el tono: todas un poco («general») y más las
+# que van demasiado rápidas. El ritmo se mide en sílabas por segundo de voz (las pausas largas no
+# cuentan). Necesita ffmpeg con rubberband.
+# Uso: python ritmo.py frases.json carpeta_wav carpeta_salida [sílabas por segundo] [general, 1 = igual]
 import json
 import os
 import re
@@ -12,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import soundfile as sf
 
-SLOWEST = 0.75  # frenar más que esto ya suena raro
+SLOWEST = 0.72  # frenar más que esto ya suena raro
 
 
 def syllables(t):
@@ -41,6 +42,7 @@ def rate(path, text):
 if __name__ == '__main__':
     src, wavs, out = sys.argv[1:4]
     top = float(sys.argv[4]) if len(sys.argv) > 4 else 6
+    every = float(sys.argv[5]) if len(sys.argv) > 5 else 1
     os.makedirs(out, exist_ok=True)
 
     def one(it):
@@ -49,11 +51,11 @@ if __name__ == '__main__':
             return None
         # El juego dice estas un poco más deprisa (cookie.js), así que se dejan más despacio.
         want = top / 1.15 if re.match('¡(Ñam|Puaj)!', it['text']) else top
-        k = max(SLOWEST, want / rate(a, it['text']))
+        k = max(SLOWEST, min(every, want / rate(a, it['text'])))
         if k >= 0.97:
             shutil.copy(a, b)
             return False
-        subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', a, '-af', f'atempo={k:.3f}', b], check=True)
+        subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', a, '-af', f'rubberband=tempo={k:.3f}:formant=preserved:pitchq=quality', b], check=True)
         return True
 
     with ThreadPoolExecutor(6) as p:

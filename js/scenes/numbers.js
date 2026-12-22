@@ -11,6 +11,7 @@ import { PRAISE, numberPhrases as P } from '../phrases.js';
 import { currentLevel, saveMission } from '../mission.js';
 import { drawTrain } from '../drawTrain.js';
 import { inkFill } from '../comic.js';
+import { caption } from '../ui.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { WORLDS, worldById } from '../worlds.js';
 import { createRng } from '../rng.js';
@@ -27,7 +28,8 @@ const FIRST_GAP = 1500;
 const GAP_EVERY = 1400;
 const STONE_R = 64;
 const STONE_DX = 160;
-const BOARD_TOP = 74;
+const ASK_TOP = 58; // la pregunta escrita
+const BOARD_TOP = 108; // el panel con los dibujos, justo debajo
 const GOOD_TRIP = 5; // aciertos a la primera para la segunda estrella
 const EGG_R = 36;
 const SPLASH = {
@@ -373,9 +375,10 @@ export function createNumbers(game) {
 
   // Las piedras flotan encima del hueco, siempre por debajo del panel de la pregunta.
   const boardMaxW = () => view.W - view.safe.left - view.safe.right - 240;
+  const boardMaxH = () => base - 2 * STONE_R - 34 - BOARD_TOP; // para no tapar las piedras
   function stoneY(st) {
     const q = gaps[cur] && gaps[cur].q;
-    const bottom = q ? BOARD_TOP + boardSize(q).h * boardScale(q, boardMaxW()) : 0;
+    const bottom = q ? BOARD_TOP + boardSize(q).h * boardScale(q, boardMaxW(), boardMaxH()) : 0;
     const y = Math.min(base - STONE_R - 18, Math.max(base - 150, bottom + STONE_R + 16));
     return y + Math.sin(t * 2.2 + st.seed * 2) * 6;
   }
@@ -657,7 +660,11 @@ export function createNumbers(game) {
       const g = gaps[cur];
       if (g && g.q && (phase === 'ask' || phase === 'right' || (phase === 'wrong' && pt < 0.8))) {
         const showHelp = help ? { upto: help.upto } : null;
-        board = drawBoard(ctx, g.q, view.W / 2, BOARD_TOP, t, showHelp, boardMaxW(), findDots({ q: g.q, tries, muted: game.store.state.vol.voice === 0 }));
+        board = drawBoard(ctx, g.q, view.W / 2, BOARD_TOP, t, {
+          help: showHelp, maxW: boardMaxW(), maxH: boardMaxH(), dots: findDots({ q: g.q, tries, muted: game.store.state.vol.voice === 0 }),
+        });
+        // La pregunta escrita, para el mayor que acompaña, para el que ya lee o si el sonido está bajo.
+        caption(ctx, questionText(g.q), view.W / 2, ASK_TOP, { size: 30, maxW: boardMaxW(), oneLine: true });
       }
       // Arriba: los 8 huecos del viaje con el número acertado en cada uno.
       const pr = 17;
@@ -684,7 +691,7 @@ export function createNumbers(game) {
         }
       }
       if (board && (Math.hypot(p.x - board.speaker.x, p.y - board.speaker.y) < board.speaker.r * 1.4
-        || (p.x > board.x && p.x < board.x + board.w && p.y > board.y && p.y < board.y + board.h))) {
+        || (p.x > board.x && p.x < board.x + board.w && p.y > ASK_TOP && p.y < board.y + board.h))) {
         // Repetir la pregunta
         hush();
         say(questionText(gap().q));

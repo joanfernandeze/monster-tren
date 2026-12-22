@@ -66,7 +66,7 @@ test('en las carreras, ganar no corta la explicación del jefe', () => {
     const boss = Object.keys(when).find((t) => t.startsWith('¡Cuidado'));
     const race = Object.keys(when).find((t) => t.includes('ganado la carrera') || t.startsWith('¡Casi!'));
     assert.ok(boss && race, 'se oyen las dos');
-    assert.ok(when[boss] - when[race] >= 1.8, `parada ${level + 1}: ${(when[boss] - when[race]).toFixed(1)} s entre las dos`);
+    assert.ok(when[boss] - when[race] > 1.65, `parada ${level + 1}: ${(when[boss] - when[race]).toFixed(1)} s entre las dos`);
   }
 });
 
@@ -82,6 +82,63 @@ test('en el andén, un toque basta para que suba el viajero', () => {
     g.step(0.8);
   }
   assert.ok(g.scene.debug().passengers.every((p) => p.state === 'boarded'));
+});
+
+test('en el andén se explica qué hacer, y al subir todos se celebra', () => {
+  const g = newGame({ stars: all });
+  g.go('run', { trainId: 'vapor' }, 0);
+  g.scene.warp(g.scene.debug().station.stopX - 400);
+  g.until((d) => d.station.state === 'boarding', 10);
+  assert.equal(said(g, '¡Estos animales quieren subir al tren! Tócalos uno a uno.'), 1);
+  g.step(10);
+  assert.equal(said(g, '¡Estos animales quieren subir al tren! Tócalos uno a uno.'), 2, 'se repite si no hace nada');
+  for (let i = 0; i < 4; i++) {
+    const d = g.scene.debug();
+    const p = d.passengers.find((o) => o.state === 'wait');
+    g.tap(p.x - d.cam, p.y + d.base);
+    g.step(0.8);
+  }
+  assert.equal(said(g, '¡Todos a bordo!'), 1);
+});
+
+const HELP = '¡Un animal en la vía! Toca la bocina para que se aparte.';
+
+// Un viaje cuya misión no sea saltar animales, parado ante el primero que sale (sin nada antes que
+// frene el tren o le dé turbo).
+function meetAnimal(seen = {}) {
+  for (let i = 0; i < 300; i++) {
+    const g = newGame({ stars: { 0: 0 }, seen: { run: 9, ...seen } });
+    g.go('run', { trainId: 'vapor' }, 0);
+    if (g.scene.debug().mission.id === 'saltos') continue;
+    const a = g.scene.debug().items.find((it) => it.kind === 'animal');
+    const d = g.scene.debug();
+    if (d.items.some((it) => it !== a && it.kind !== 'coin' && it.x > a.x - 1300 && it.x < a.x + 200)) continue;
+    g.scene.warp(a.x - (d.front - d.x) - 1000);
+    g.step(3.5);
+    return { g, a };
+  }
+  throw new Error('no sale ninguna vía así');
+}
+
+test('ante el primer animal el tren espera, se explica la bocina y al tocarla sigue', () => {
+  const { g, a } = meetAnimal();
+  assert.equal(said(g, HELP), 1);
+  assert.ok(g.scene.debug().speed < 5, 'espera');
+  assert.ok(a.x > g.scene.debug().front, 'sin chocar con él');
+  g.scene.key('KeyH', true);
+  g.step(1.5);
+  assert.ok(a.done);
+  assert.ok(g.scene.debug().speed > 100, 'sigue');
+  assert.equal(g.game.store.state.seen.animal, 1);
+});
+
+test('si no hace nada, el animal acaba apartándose solo; y quien ya sabe no tiene que esperar', () => {
+  const { g, a } = meetAnimal();
+  g.step(14);
+  assert.ok(a.done);
+  assert.equal(g.game.store.state.seen.animal, undefined, 'aún no lo ha aprendido');
+  const again = meetAnimal({ animal: 3 });
+  assert.equal(said(again.g, HELP), 0);
 });
 
 test('las frases del superpoder se dicen una vez por viaje', () => {

@@ -95,7 +95,7 @@ export function demoNumbers() {
     drawScenery(ctx, w, h, h - 26, t * 20, worldById('campo'), t);
     const p = t % 4;
     const size = boardSize(q);
-    drawBoard(ctx, q, w / 2, 14, t, p < 1.4 ? { upto: Math.floor(p / 0.42) } : null, Math.min(size.w, w * 0.8));
+    drawBoard(ctx, q, w / 2, 14, t, { help: p < 1.4 ? { upto: Math.floor(p / 0.42) } : null, maxW: Math.min(size.w, w * 0.8) });
     const y = h - 78;
     const xs = [0.28, 0.5, 0.72].map((k) => k * w);
     const ok = p > 2.4;

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDocument } from './lib/lienzo.js';
 import { newGame } from './lib/juego.js';
+import { questionText } from '../js/counting.js';
 
 const ctx = fakeDocument();
 const all = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [i, 1]));
@@ -83,4 +84,21 @@ test('el viaje en tren, en los ocho mundos, con desvío, jefe y superpoder', () 
     }
   }
   assert.ok(eggOnButton > 0, 'alguna vez sale el huevo en un camino');
+});
+
+test('la pregunta de los números sale también escrita, y las ayudas del tren', () => {
+  const words = [];
+  const spy = fakeDocument();
+  spy.fillText = (s) => words.push(String(s));
+  const g = newGame({ stars: { 0: 0 }, seen: { run: 9, numbers: 9 } });
+  g.go('numbers', { trainId: 'vapor' }, 2);
+  g.until((d) => d.phase === 'ask', 20);
+  g.scene.draw(spy);
+  assert.ok(words.includes(questionText(g.scene.debug().q)), 'entera y en una línea');
+  words.length = 0;
+  g.go('run', { trainId: 'vapor' }, 0);
+  g.scene.warp(g.scene.debug().station.stopX - 400);
+  g.until((d) => d.station.state === 'boarding', 10);
+  g.scene.draw(spy);
+  assert.match(words.join(' '), /Estos animales quieren subir al tren/);
 });

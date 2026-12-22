@@ -29,6 +29,7 @@ export const FIXED = [
   '¡Misión completada!', '¡Tres estrellas! ¡Perfecto!', '¡Dos estrellas! ¡Muy bien!', '¡Una estrella! ¡Bien!',
   ...PRAISE,
   '¡Misión cumplida!', '¡Superpoder listo!', '¡Huevo dorado!', '¿Por dónde vamos? ¿Por el puente o por la cueva?',
+  '¡Un animal en la vía! Toca la bocina para que se aparte.', '¡Estos animales quieren subir al tren! Tócalos uno a uno.', '¡Todos a bordo!',
   '¡Carrera! Llega a la meta antes que el otro tren.', '¡Has ganado la carrera!', '¡Casi! El otro tren ha llegado antes. ¡La próxima vez!',
   '¡Un gorro nuevo para tu tren!', '¡Una bocina nueva!', '¡Una pegatina nueva! Pégala en el taller.', '¡Monedas!',
   '¡Cromo nuevo!', '¡Conseguido!',

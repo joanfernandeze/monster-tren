@@ -30,12 +30,15 @@ import { pickMission, missionEvent } from '../missions.js';
 import { planSurprises } from '../surprises.js';
 import { INK, inkFill, panel, speedLines, createWarmer } from '../comic.js';
 import { tr } from '../i18n.js';
+import { caption } from '../ui.js';
 import {
   drawMissionHud, drawMissionCard, drawGiantDino, createDarkness, drawNightSky, drawRouteButton, drawForkSign,
   drawBridgeZone, drawCaveBack, drawCaveMouths, drawGem, GEM_COLORS, GEM_R, drawEgg,
 } from '../drawExtras.js';
 
 const EGG_R = 30;
+const ANIMAL_HELP = '¡Un animal en la vía! Toca la bocina para que se aparte.';
+const STATION_HELP = '¡Estos animales quieren subir al tren! Tócalos uno a uno.';
 const RIVAL_LANE = 88; // la vía del rival, un poco más al fondo
 
 const BARREL_COLORS = ['#e53935', '#eeeeee', '#b71c1c'];
@@ -58,6 +61,8 @@ export function createRun(game) {
   let party, partyEndT, fireworkT, crunchTextAt;
   let world, gravity, boss, laughAt, booms;
   let told = new Set();
+  let lesson = null; // animal ante el que el tren espera mientras se explica la bocina
+  let lessonT = 0;
   let firstRide = false;
   let fullT = 0; // segundos con el superpoder listo sin usarlo
   let spots, camY, shake, arrived, arriveT, t, flying;
@@ -515,6 +520,30 @@ export function createRun(game) {
       const hop = race.state === 'lost' && race.speed < 50 ? Math.abs(Math.sin(t * 6)) * 30 : race.speed > 20 ? Math.abs(Math.sin(t * 14)) * 3 : 0;
       drawTrain(ctx, rival, rx - rivalBB.maxX * rivalS, y - hop, rivalS, { wheelRot: race.x / (40 * rivalS) });
     }
+  }
+
+  // ---------- Explicaciones de las primeras veces ----------
+  const learning = (id) => (game.store.state.seen[id] || 0) < RUN.teach;
+
+  // El animal que toca explicar ahora: el primero de delante, si aún no sabe apartarlos.
+  function lessonAnimal() {
+    // En la misión de saltar animales no: ahí la bocina los espantaría.
+    if (!learning('animal') || mission.id === 'saltos' || arrived || cannon || race || power || turboT > 0) return null;
+    if (fork.state === 'choose' || station.state === 'braking' || station.state === 'boarding') return null; // de una en una
+    const f = front();
+    return items.find((it) => it.kind === 'animal' && !it.done && ['idle', 'walk', 'wait'].includes(it.state) && it.x - f > -40 && it.x - f < RUN.teachRange) || null;
+  }
+
+  function updateLesson(dt) {
+    const it = lessonAnimal();
+    if (it !== lesson) lessonT = 0;
+    lesson = it;
+    if (!it) return;
+    const before = lessonT;
+    lessonT += dt;
+    if (before === 0) game.speak(ANIMAL_HELP, { queue: true });
+    else if (Math.floor(before / RUN.helpAgain) < Math.floor(lessonT / RUN.helpAgain)) game.speak(ANIMAL_HELP);
+    if (lessonT > RUN.teachAuto) fleeAnimal(it);
   }
 
   // Lo que pasa muchas veces en un viaje se dice solo la primera (el letrero y el sonido salen siempre).
@@ -1113,12 +1142,17 @@ export function createRun(game) {
     for (const it of items) {
       if ((it.kind === 'barrier' || it.kind === 'drawbridge') && it.state === 'idle' && gateStop(it) - f < RUN.hornRange && gateStop(it) - f > -50) openGate(it);
     }
+    let away = false;
     for (const it of items) {
       if (it.kind !== 'animal' || it.done || it.state === 'duck') continue;
       const d = it.x - f;
       if (d > RUN.hornRange) break;
-      if (d > -60) fleeAnimal(it);
+      if (d > -60) {
+        fleeAnimal(it);
+        away = true;
+      }
     }
+    if (away && learning('animal')) game.store.sawHelp('animal');
   }
 
   // Animales y barriles que se mueven hacia el tren.
@@ -1270,6 +1304,7 @@ export function createRun(game) {
             it.k = 0;
             it.done = true;
             animalSays(it);
+            if (learning('animal')) game.store.sawHelp('animal'); // saltarlo también vale
           }
         } else if (over) {
           if (alt > sp.h * 0.5) duckAnimal(it);
@@ -1320,6 +1355,8 @@ export function createRun(game) {
     // Barrera o puente cerrado delante: frena poco a poco hasta pararse justo antes.
     const gate = !arrived && !powerOn('fly') && closedGate();
     if (gate) speed = Math.min(speed, Math.sqrt(2 * 900 * Math.max(0, gateStop(gate) - front() - 2)));
+    // Mientras se explica la bocina, espera delante del animal (si salta, sigue).
+    if (lesson && !airborne) speed = Math.min(speed, Math.sqrt(2 * 900 * Math.max(0, lesson.x - front() - RUN.teachStop)));
     x = Math.max(0, x + speed * dt);
     wheelRot += (speed * dt) / (wheelR * s);
 
@@ -1460,6 +1497,7 @@ export function createRun(game) {
     station.idle = 0;
     speed = 0;
     game.sound(SPECIES[board.list[0].species].sound);
+    game.speak(STATION_HELP, { queue: true });
   }
 
   function boardPassenger(p) {
@@ -1474,8 +1512,10 @@ export function createRun(game) {
       station.state = 'done';
       station.held = null;
       hornT = 0;
+      game.speak('¡Todos a bordo!');
       honk();
       game.sound('yay');
+      if (learning('viajeros')) game.store.sawHelp('viajeros');
       uiFx.confetti(view.W, 50);
     }
   }
@@ -1542,7 +1582,11 @@ export function createRun(game) {
     });
     if (station.state === 'boarding') {
       station.t += dt;
-      if (!station.held) station.idle += dt;
+      if (!station.held) {
+        const before = station.idle;
+        station.idle += dt;
+        if (Math.floor(before / RUN.helpAgain) < Math.floor(station.idle / RUN.helpAgain)) game.speak(STATION_HELP);
+      }
       if (station.t > RUN.stationAuto && !station.held) autoBoard();
     }
   }
@@ -1589,20 +1633,14 @@ export function createRun(game) {
     if (h) drawPassenger(ctx, { ...h, scale: h.scale * 1.15 }, camX, base, { t: h.animT, walk: true, rot: Math.sin(t * 12) * 0.12 });
   }
 
-  // Pista: una mano lleva al primer viajero hasta el vagón.
+  // Pista: una mano toca al primer viajero (basta un toque para que suba).
   function drawBoardingHint(ctx, camX, base) {
     station.hint = null;
-    if (station.state !== 'boarding' || station.held || station.idle < RUN.stationHint) return;
+    if (station.state !== 'boarding' || station.held || station.idle < (learning('viajeros') ? RUN.stationHintNew : RUN.stationHint)) return;
     const p = board.list.find((q) => q.state === 'wait');
     if (!p) return;
     station.hint = p;
-    const r = wagonRects()[0];
-    const ht = ((station.idle - RUN.stationHint) % 2) / 1.5;
-    const k = Math.min(1, ht);
-    const e = k * k * (3 - 2 * k);
-    const hx = p.dx + (r.x + r.w / 2 - p.dx) * e - camX;
-    const hy = base + p.dy + (r.y + r.h / 2 - p.dy) * e - Math.sin(e * Math.PI) * 90;
-    drawHand(ctx, hx, hy, 1.1);
+    drawHand(ctx, p.dx - camX + 14, base + p.dy + 10 + Math.abs(Math.sin(t * 4)) * 22, 1.1);
   }
 
   return {
@@ -1627,6 +1665,8 @@ export function createRun(game) {
       setupStation();
       laughAt = -9;
       told = new Set();
+      lesson = null;
+      lessonT = 0;
       booms = [];
       items = track.items.map((it) => ({
         ...it,
@@ -1728,7 +1768,7 @@ export function createRun(game) {
     debug: () => ({
       x, alt, speed, airborne, coins: purse.total(), turboT, party, boss, world: world.id, front: front(), back: back(), items,
       station, passengers: board.list, wagons: wagonRects(), cam: cam(), base: groundY() + camY,
-      firstRide, mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound, charge, power, superPower, race,
+      lesson, firstRide, mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound, charge, power, superPower, race,
     }),
     chooseRoute,
     fillPower: () => {
@@ -1757,6 +1797,7 @@ export function createRun(game) {
         turboT = 0;
       }
       cardT += dt;
+      updateLesson(dt);
       updatePhysics(dt);
       updatePassengers(dt);
       updateSurprises(dt);
@@ -1932,6 +1973,7 @@ export function createRun(game) {
         drawHornBubble(ctx, boss.x + boss.w / 2 - camX, base - boss.h - 200);
       }
       const waitIt = cannon || closedGate();
+      if (lesson) drawHornBubble(ctx, lesson.x + SPECIES[lesson.species].w / 2 - camX, base - SPECIES[lesson.species].h - 100);
       if (waitIt && (cannon ? cannon.k > 0.5 : waitIt.state === 'idle' && waitIt.animT > 0.4)) drawHornBubble(ctx, waitIt.x + GADGETS[waitIt.kind].w / 2 - camX, base - GADGETS[waitIt.kind].h - 150);
       if (forkOnScreen && fork.route === 'cueva') drawCaveMouths(ctx, fx0, fx1, base);
       fx.draw(ctx, -camX, base);
@@ -1996,6 +2038,10 @@ export function createRun(game) {
         panel(ctx, h.x, h.y + 86, 76, 76, 38, eggFound ? '#ffc107' : 'rgba(255, 255, 255, 0.75)', { shadow: 5 });
         drawEgg(ctx, h.x + 38, h.y + 126, 22, eggFound ? t : 0, eggFound);
       }
+      // Lo mismo que se dice en voz alta, escrito.
+      if (station.state === 'boarding' || lesson) {
+        caption(ctx, lesson ? ANIMAL_HELP : STATION_HELP, view.W / 2, 100, { maxW: 980, from: hudPos().x + 90, to: view.W - view.safe.right - 30 });
+      }
       if (fork.state === 'choose') {
         drawRouteButton(ctx, routeBtns.puente, 'puente', t);
         drawRouteButton(ctx, routeBtns.cueva, 'cueva', t);
@@ -2024,8 +2070,8 @@ export function createRun(game) {
         }
         // Lleva rato esperando delante de la barrera o dentro del cañón: la mano señala la bocina.
         const gate = closedGate();
-        if ((cannon && cannon.k > 1.2) || (gate && gate.state === 'idle' && gate.animT > 2)) {
-          drawHand(ctx, hornBtn.x + 20, hornBtn.y - hornBtn.r - 40 + Math.abs(Math.sin(t * 4)) * 16, 1);
+        if (lesson || (cannon && cannon.k > 1.2) || (gate && gate.state === 'idle' && gate.animT > 2)) {
+          drawHand(ctx, hornBtn.x + 24, hornBtn.y + 14 + Math.abs(Math.sin(t * 4)) * 18, 1);
         } else if (bossBtn && boss.seen && boss.stuck > BOSS_TRICKS.help) {
           // Lo mismo delante del jefe: el botón que toca ahora.
           const b = bossBtn === 'horn' ? hornBtn : jumpBtn;

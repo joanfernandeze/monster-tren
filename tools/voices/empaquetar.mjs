@@ -43,7 +43,7 @@ for (let a = 2; a + 1 < process.argv.length; a += 2) {
       await pack(join(dir, `${id}.wav`), join(out, `${id}.mp3`));
     }
   }));
-  lists[lang] = have;
+  lists[lang] = ids.filter((id) => existsSync(join(out, `${id}.mp3`))); // las de esta tanda y las que ya estaban
   console.log(`${lang}: ${have.length} de ${ids.length}`);
 }
 
