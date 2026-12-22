@@ -178,7 +178,7 @@ export function withShell(game, name, inner, cfg = {}) {
       if (tipT > 0) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, tipT * 2);
-        caption(ctx, cfg.tip, view.W / 2, 14, { maxW: Math.min(780, view.W * 0.62) });
+        caption(ctx, cfg.tip, view.W / 2, 14, { maxW: Math.min(780, view.W * 0.62), from: pauseBtn.x + pauseBtn.r + 16, to: view.W - view.safe.right - 236 });
         ctx.restore();
       }
       if (mode === 'play') drawButton(ctx, pauseBtn, t);

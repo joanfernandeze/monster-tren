@@ -7,6 +7,8 @@ import { comicWord, stamp } from '../comic.js';
 import { drawLabelButton } from '../ui.js';
 import { tr, getLang } from '../i18n.js';
 
+const LOGO_W = 700;
+
 export function createHome(game) {
   const { view } = game;
   const play = { x: 0, y: 0, r: 118, color: '#43a047', icon: 'play', pulse: true, label: 'Jugar', labelSize: 44, to: 'map' };
@@ -77,7 +79,12 @@ export function createHome(game) {
       const scale = Math.min((right - left) / b.w, (groundY - 230) / tall);
       const cx = (left + right) / 2 - ((b.minX + b.maxX) / 2) * scale;
       drawTrain(ctx, train, cx, groundY, scale, { bounce: Math.abs(Math.sin(t * 3)) * 8, wheelRot: t * 2, custom: game.store.state.custom[train.id], hat });
-      drawLogo(ctx, (left + right) / 2 + 10, 112, Math.min(1, (right - left + 120) / 640), t);
+      // El título, encima del tren y sin pisar los botones ni las monedas.
+      const l0 = garage.x + garage.r + 14;
+      const l1 = view.W - view.safe.right - 236;
+      const ls = Math.min(1, (l1 - l0) / LOGO_W);
+      const half = (LOGO_W * ls) / 2;
+      drawLogo(ctx, Math.max(l0 + half, Math.min(l1 - half, (left + right) / 2 + 10)), 112, ls, t);
       const on = game.store.state.music;
       music.icon = on ? 'music' : 'musicoff';
       music.color = on ? '#00897b' : '#90a4ae';
@@ -110,14 +117,14 @@ export function drawLogo(ctx, x, y, s, t = 0) {
   ctx.translate(x, y);
   ctx.rotate(-0.045 + Math.sin(t * 1.6) * 0.008);
   ctx.scale(s, s);
-  stamp(ctx, `logo|${getLang()}`, 0, 0, [-360, -110, 360, 130], (c) => {
+  stamp(ctx, `logo|${getLang()}`, 0, 0, [-380, -120, 380, 130], (c) => {
     c.save();
     c.translate(-40, -46);
     comicWord(c, tr('TURBO'), 104, '#ffeb3b');
     c.restore();
     c.save();
     c.translate(40, 48);
-    comicWord(c, tr('CHU CHU'), 104, '#ff5252');
+    comicWord(c, tr('CHU CHU'), 104, '#ff5252', 600);
     c.restore();
   }, { w: 6 });
   ctx.restore();

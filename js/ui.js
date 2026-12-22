@@ -39,13 +39,16 @@ export function textBlock(ctx, text, cx, cy, { size = 34, maxW = 600, color = IN
   return lines.length * lh;
 }
 
-// Cartela amarilla de cómic con lo que dice el narrador. (cx, y): centro de arriba.
-export function caption(ctx, text, cx, y, { size = 32, maxW = 760, fill = '#fff59d' } = {}) {
+// Cartela amarilla de cómic con lo que dice el narrador. (cx, y): centro de arriba. from, to: si se
+// dan, no se sale de ahí (para no pisar el botón de pausa ni las monedas).
+export function caption(ctx, text, cx, y, { size = 32, maxW = 760, fill = '#fff59d', from = null, to = null } = {}) {
+  if (from !== null) maxW = Math.min(maxW, to - from);
   const t = tr(text);
   ctx.font = `700 ${size}px ${FONT}`;
   const lines = wrapText(ctx, t, maxW - 48);
   const w = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 48);
   const h = lines.length * size * 1.25 + 26;
+  if (from !== null) cx = Math.max(from + w / 2, Math.min(to - w / 2, cx));
   panel(ctx, cx - w / 2, y, w, h, 10, fill, { shadow: 6, ink: 2.5 });
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

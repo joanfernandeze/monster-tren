@@ -263,10 +263,10 @@ export function createParents(game) {
 
   function drawSupport(ctx) {
     const { x, y, w, h } = area;
-    textBlock(ctx, tr('El juego es gratis y está completo. Si os gusta y queréis ayudar a que crezca, podéis invitarnos a un café.'), x + w / 2, y + 56, { size: 28, maxW: w - 60, color: DARK });
+    textBlock(ctx, tr('El juego es gratis y está completo. Si os gusta y queréis ayudar a que crezca, podéis invitarnos a un café.'), x + w / 2, y + 64, { size: 27, maxW: w - 50, color: DARK });
     const cw = (w - 60 - 32) / 3;
-    const top = y + 112;
-    const ch = h - 112 - 204;
+    const top = y + 126;
+    const ch = h - 126 - 204;
     SUPPORT.forEach((p, i) => {
       const cx = x + 30 + i * (cw + 16) + cw / 2;
       panel(ctx, cx - cw / 2, top, cw, ch, 16, '#ffffff', { shadow: 0, ink: 2 });
