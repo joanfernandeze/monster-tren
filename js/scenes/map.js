@@ -83,8 +83,9 @@ export function createMap(game) {
     const before = { ...stars, [res.level]: res.before };
     if (trophy(stars, w) !== trophy(before, w)) steps.push({ kind: 'trophy', w, cup: trophy(stars, w) });
     const next = nextStop(stars);
-    if (!(res.before & 1) && next === res.level + 1 && next < LEVELS.length) steps.push({ kind: 'open', i: next, world: next % PER_WORLD === 0 && next > (res.openBefore ?? 0) ? LEVELS[next].world : null });
-    if (!(res.before & 1) && firstOpen(stars) >= LEVELS.length) steps.push({ kind: 'end' });
+    const all = firstOpen(stars) >= LEVELS.length; // campaña entera: ya no se abre ninguna
+    if (!(res.before & 1) && !all && next === res.level + 1) steps.push({ kind: 'open', i: next, world: next % PER_WORLD === 0 && next > (res.openBefore ?? 0) ? LEVELS[next].world : null });
+    if (!(res.before & 1) && all) steps.push({ kind: 'end' });
     return steps;
   }
 

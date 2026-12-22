@@ -11,6 +11,7 @@ import { getTrain } from '../js/trains.js';
 import { makeRound } from '../js/cookies.js';
 import { findDots } from '../js/counting.js';
 import { answerNumber } from '../js/save.js';
+import { LEVELS } from '../js/levels.js';
 
 fakeDocument(); // el túnel de lavado prepara un lienzo al entrar
 
@@ -386,4 +387,31 @@ test('en galletas y vías, tocar el tren pita y no cuenta como fallo', () => {
     g.tap(train.x, train.y);
     assert.equal(honks, 1, name);
   }
+});
+
+test('vías: la primera pieza torcida se gira aunque el tren asome por encima', () => {
+  const level = LEVELS.findIndex((l) => l.kind === 'rails' && l.w === 1);
+  let seen = 0;
+  for (let i = 0; i < 400 && seen < 3; i++) {
+    const g = newGame({ stars: all });
+    g.go('rails', {}, level);
+    g.until((d) => d.phase === 'play', 20);
+    const d = g.scene.debug();
+    const cell = d.puzzle.cells[0];
+    if (!cell.loose) continue;
+    seen += 1;
+    const was = cell.piece;
+    g.tap(d.ox + (cell.c + 0.2) * d.S, d.oy + (cell.r + 0.5) * d.S);
+    assert.notEqual(cell.piece, was);
+  }
+  assert.ok(seen > 0, 'ha salido alguna vez');
+});
+
+test('mapa: al acabar la última parada pendiente no se anuncia como nueva una ya hecha', () => {
+  const stars = { ...Object.fromEntries(LEVELS.map((_, i) => [i, i < 9 ? 7 : 1])), 8: 7 };
+  const g = newGame({ stars });
+  g.game.lastResult = { level: 8, before: 0, after: 7, bits: 7, openBefore: 31 };
+  g.go('map');
+  const kinds = g.scene.debug().anim.steps.map((s) => s.kind);
+  assert.ok(kinds.includes('end') && !kinds.includes('open'), kinds.join());
 });
