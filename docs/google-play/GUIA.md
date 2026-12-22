@@ -69,15 +69,23 @@ Para probarlos sin pagar: añade tu correo en Configuración → [Prueba de lice
 
 ## 5. Ficha de la tienda
 
-- Textos: [es/ficha.md](es/ficha.md) y, añadiendo la traducción «Inglés (Estados Unidos)», [en/ficha.md](en/ficha.md).
+En Play Console, con la app abierta: **[Aumentar usuarios → Presencia en Google Play Store](https://support.google.com/googleplay/android-developer/answer/9859152) → Ficha de Play Store principal**.
+
+- Textos: [es/ficha.md](es/ficha.md).
 - Icono: `icono-512.png`.
 - Gráfico de funciones: `es/cabecera-1024x500.png` y `en/cabecera-1024x500.png`.
 - Capturas de teléfono: `movil-1` a `movil-6` de cada idioma.
 - Capturas de tablet de 7 y de 10 pulgadas: `tablet-1` a `tablet-6` en los dos sitios.
+- Inglés: en esa misma página, [Gestionar traducciones](https://support.google.com/googleplay/android-developer/answer/9844778) → Seleccionar idiomas → Inglés (Estados Unidos) → Aplicar y guardar. Textos en [en/ficha.md](en/ficha.md) e imágenes en la carpeta `en`.
+
+En **Presencia en Google Play Store → Configuración de la tienda**:
+
 - Categoría: Juegos → Educativos.
 - Correo de contacto: **será público**. Mejor uno creado para el juego que el personal o el del trabajo.
 
 ## 6. Contenido de la aplicación
+
+En **[Monitorizar y mejorar → Política y programas → Contenido de la aplicación](https://support.google.com/googleplay/android-developer/answer/9859455)**.
 
 | Apartado | Respuesta |
 | --- | --- |
