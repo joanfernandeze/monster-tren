@@ -45,13 +45,21 @@ Va antes que los cafés porque [Google no deja crear productos](https://develope
 
 ## 4. Los tres cafés (tú)
 
-Hace falta un perfil de pagos (Play Console lo pide la primera vez, con tus datos y tu cuenta bancaria). Después, en [Monetizar con Play → Productos → Productos de un solo pago](https://support.google.com/googleplay/android-developer/answer/1153481), crea estos tres con **exactamente** estos identificadores (no se pueden cambiar ni reutilizar), guarda cada uno y pulsa **Activar**. Los precios son una propuesta:
+Hace falta un perfil de pagos (Play Console lo pide la primera vez, con tus datos y tu cuenta bancaria). Después, en [Monetizar con Play → Productos → Productos únicos](https://support.google.com/googleplay/android-developer/answer/16430488), crea estos tres con **exactamente** estos identificadores (sin eñes ni tildes; no se pueden cambiar ni reutilizar). Los precios son una propuesta:
 
 | Identificador | Nombre | Regalo | Precio |
 | --- | --- | --- | --- |
 | `cafe_pequeno` | Un cafelito | Gorro de oro para todos los trenes | 1,99 € |
 | `cafe_grande` | Un café con leche | Gorro de oro y pegatinas brillantes | 4,99 € |
 | `cafe_merienda` | Café y merienda | Todo lo anterior y el Tren cafetero | 9,99 € |
+
+En la segunda pantalla, «Disponibilidad y precios», pon lo mismo en los tres:
+
+- **ID de opción de compra:** `compra`. El juego no lo usa, vale cualquiera.
+- **Tipo de compra:** Comprar.
+- **Etiquetas** y **Opciones avanzadas:** sin tocar. No actives la compra de varias unidades.
+- **Países y precio:** todos los países, y el precio de la tabla. Comprueba que en la fila de España queda ese precio; si no, corrígelo con el lápiz.
+- Pulsa **Activar**. Sin activar, el café no sale en el juego.
 
 Lo que se vende es el gorro, las pegatinas o el tren, así que en la descripción de cada producto pon el regalo y no uses la palabra «donación»: para Google es una [compra digital normal](https://support.google.com/googleplay/android-developer/answer/10281818), porque da algo a cambio.
 
