@@ -138,6 +138,7 @@ attachInput(canvas, toLogical, {
 
 let last = performance.now();
 let time = 0;
+let loading = document.getElementById('carga');
 function frame(now) {
   if (!view.portrait) quality.frame(now - last);
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -151,6 +152,7 @@ function frame(now) {
     if (current.update) current.update(dt);
     current.draw(ctx);
   }
+  if (loading) loading = loading.remove();
   requestAnimationFrame(frame);
 }
 

@@ -59,3 +59,11 @@ test('la build devuelve la lista de archivos copiados', () => {
     assert.ok(result.files.length >= 25);
   });
 });
+
+test('la página publicada pide todos los módulos a la vez', () => {
+  withBuild((out, { files }) => {
+    const html = readFileSync(join(out, 'index.html'), 'utf8');
+    const asked = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual([...asked].sort(), files.filter((f) => /^js\/.*\.js$/.test(f) && f !== 'js/main.js').sort());
+  });
+});

@@ -27,6 +27,11 @@ export function buildSite(outDir, stamp) {
   mkdirSync(out, { recursive: true });
   for (const item of PUBLIC) cpSync(join(ROOT, item), join(out, item), { recursive: true });
 
+  // El navegador pide todos los módulos a la vez, en vez de ir descubriéndolos de uno en uno.
+  const htmlPath = join(out, 'index.html');
+  const mods = walk(join(out, 'js')).map((p) => relative(out, p).split(sep).join('/')).filter((f) => f.endsWith('.js') && f !== 'js/main.js');
+  writeFileSync(htmlPath, readFileSync(htmlPath, 'utf8').replace('</head>', `${mods.map((f) => `  <link rel="modulepreload" href="${f}">\n`).join('')}</head>`));
+
   // Versión nueva de la copia sin conexión en cada publicación.
   const swPath = join(out, 'sw.js');
   const sw = readFileSync(swPath, 'utf8');
