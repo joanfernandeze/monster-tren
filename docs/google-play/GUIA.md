@@ -124,7 +124,7 @@ Producción → crear versión → usar la misma versión de la prueba → país
 ## Para las actualizaciones
 
 1. En `android/app/build.gradle.kts`, `versionCode` sube de uno en uno (2, 3...) y `versionName` es el número que se ve (1.0.1, 1.1...). La 1.0.1 ya está puesta.
-2. `npm run firmar` otra vez, con la misma contraseña. El archivo queda en `salida`.
+2. `npm run firmar` otra vez. Usa la clave que ya tienes, sin pedirte la contraseña, y deja el archivo en `salida`.
 3. Pruebas → Prueba interna → **Crear versión**, sube el archivo nuevo, y Siguiente → Guardar y publicar. No hay que tocar los testers ni los cafés.
 4. En la tablet o el móvil se actualiza solo desde Google Play; puede tardar un rato.
 
