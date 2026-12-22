@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from './lib/juego.js';
+import { TRAIN_IDS } from '../js/trains.js';
+import { buildPause } from '../js/scenes/build.js';
 
 const all = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [i, 1]));
 
@@ -173,4 +175,26 @@ test('la pantalla de descanso no se salta por el tren de los números', () => {
   }
   g.go('numbers', {}, 2);
   assert.equal(g.name, 'numbers', 'una parada empezada no se corta');
+});
+
+test('al montar el tren, el botón de pausa no tapa ninguna pieza, en ningún tamaño de pantalla', () => {
+  const g = newGame({ stars: all });
+  const { view } = g.game;
+  const before = { W: view.W, safe: { ...view.safe } };
+  try {
+    for (const [W, side] of [[960, 0], [1152, 0], [1280, 0], [1560, 59], [1599, 85], [1680, 0]]) {
+      Object.assign(view, { W, safe: { top: 0, bottom: 0, left: side, right: side } });
+      const b = buildPause(view);
+      for (const trainId of TRAIN_IDS) {
+        g.go('build', { trainId }, 0);
+        for (const { piece, homeX, homeY, trayScale } of g.scene.debug().pieces) {
+          const dx = Math.max(0, Math.abs(b.x - homeX) - (piece.w * trayScale) / 2);
+          const dy = Math.max(0, Math.abs(b.y - homeY) - (piece.h * trayScale) / 2);
+          assert.ok(Math.hypot(dx, dy) >= 40, `${trainId}, ${piece.id}, pantalla de ${W}`);
+        }
+      }
+    }
+  } finally {
+    Object.assign(view, before);
+  }
 });

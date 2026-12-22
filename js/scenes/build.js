@@ -7,6 +7,10 @@ import { drawScenery, drawHand, drawButton, hitButton } from '../draw.js';
 import { drawPiece, drawSlot, drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
 
+const trayWidth = (view) => Math.max(200, view.W * 0.17);
+// El botón de pausa va a la derecha de la bandeja izquierda: encima taparía la primera pieza.
+export const buildPause = (view) => ({ x: Math.max(view.W / 2 - Math.min(420, view.W * 0.31) - 46, view.safe.left + 16 + trayWidth(view) * 0.925 + 50), y: 56 });
+
 export function createBuild(game) {
   const { view } = game;
   let train;
@@ -36,7 +40,7 @@ export function createBuild(game) {
     const b = trainBounds(train);
     const groundY = view.H - 100;
     // Bandejas a los lados (hasta 6 piezas cada una) y el tren en medio, tan grande como quepa.
-    const trayW = Math.max(200, view.W * 0.17);
+    const trayW = trayWidth(view);
     const leftEdge = view.safe.left + 16;
     const rightEdge = view.W - view.safe.right - 16;
     const areaW = rightEdge - leftEdge - 2 * trayW - 30;
