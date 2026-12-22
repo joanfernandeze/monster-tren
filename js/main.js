@@ -11,6 +11,7 @@ import { drawRotateHint } from './draw.js';
 import { comic, clearStamps } from './comic.js';
 import { createQuality } from './quality.js';
 import { createScenes } from './scenes/index.js';
+import { restFirst } from './scenes/rest.js';
 import { shop, connectShop, appInsets, appDebug } from './bridge.js';
 
 const canvas = document.getElementById('game');
@@ -59,8 +60,7 @@ const game = {
     game.played = 0;
   },
   go(name, params = {}) {
-    const { rest } = game.store.state;
-    if (name === 'map' && rest && game.played >= rest * 60) name = 'rest'; // solo al acabar una parada
+    if (restFirst(name, params, game.store.state.rest, game.played)) name = 'rest';
     if (!scenes[name]) console.warn(`La pantalla "${name}" todavía no existe; vuelvo al inicio.`);
     const next = scenes[name] || scenes.home;
     if (current && current.exit) current.exit();
@@ -128,7 +128,7 @@ attachInput(canvas, toLogical, {
     if (!view.portrait && current.move) current.move(p);
   },
   up(p) {
-    if (!view.portrait && current.up) current.up(p);
+    if (current.up) current.up(p); // siempre: si no, al girar el aparato se queda algo en el dedo
   },
   key(code, isDown) {
     unlockAudio();

@@ -9,6 +9,12 @@ import { tr } from '../i18n.js';
 
 const TEXT = '¡Qué bien hemos jugado! El tren tiene sueño. ¡Hasta luego!';
 
+// ¿Toca descansar antes de ir a esa pantalla? Solo entre una parada y otra, nunca a media.
+export function restFirst(name, params, minutes, played) {
+  const between = name === 'map' || name === 'numhome' || (name === 'numbers' && !!params.free);
+  return between && minutes > 0 && played >= minutes * 60;
+}
+
 export function createRest(game) {
   const { view } = game;
   const parents = { x: 0, y: 0, r: 44, color: '#546e7a', icon: 'parents', pressed: false };

@@ -1,6 +1,7 @@
 // Fase C: túnel de lavado. Un cepillo giratorio cuelga de un raíl y se mueve a izquierda y derecha
 // con las flechas (o arrastrando el dedo por la pantalla). Por donde pasa frota el barro y saca espuma;
 // no hace falta apuntar: limpia el tren de arriba abajo.
+import { createPurse } from '../mission.js';
 import { minigameAt } from '../minigames.js';
 import { WASH, ECONOMY, DIRT } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
@@ -22,6 +23,7 @@ const SCRUB_STEP = 0.08;
 
 export function createWash(game) {
   const { view } = game;
+  const purse = createPurse(game);
   const leftBtn = { x: 0, y: 0, r: 96, color: '#1e88e5', icon: 'left', pressed: false };
   const rightBtn = { x: 0, y: 0, r: 96, color: '#1e88e5', icon: 'right', pressed: false };
   const leftIds = new Set();
@@ -31,7 +33,7 @@ export function createWash(game) {
   let dragId = null;
   let dragX = 0;
 
-  let train, bb, scale, origin, spots, coins, layer, lctx, region, initial, lastDirty;
+  let train, bb, scale, origin, spots, layer, lctx, region, initial, lastDirty;
   let brush, moving, idle, checkT, soundT, clean, done, doneT, t, fx, scrubT, scrubFrom;
 
   const brushTop = () => RAIL_Y + 34;
@@ -130,7 +132,8 @@ export function createWash(game) {
     done = true;
     doneT = 0;
     clean = 1;
-    coins += ECONOMY.washBonus;
+    purse.loose += ECONOMY.washBonus;
+    purse.bank();
     game.sound('fanfare');
     fx.text(view.W / 2, trainTop() - 20, '¡QUÉ LIMPIO!', { color: '#0277bd', size: 52, life: 2 });
   }
@@ -218,11 +221,11 @@ export function createWash(game) {
   }
 
   return {
-    enter({ trainId, coins: c = 0, spots: sp = [] } = {}) {
+    enter({ trainId, spots: sp = [], ...won } = {}) {
       game.music('mini');
       train = getTrain(trainId);
       bb = trainBounds(train);
-      coins = c;
+      purse.start(won);
       spots = sp.length ? sp : addSpots([], DIRT.base, createRng(Date.now() >>> 0), train);
       scale = Math.min((view.W * 0.62) / bb.w, (view.H * 0.52) / bb.h);
       origin = { x: view.W / 2 - ((bb.minX + bb.maxX) / 2) * scale, y: view.H * 0.7 };
@@ -251,6 +254,7 @@ export function createWash(game) {
       if (initial === 0) finish();
     },
     exit() {
+      purse.bank();
       leftIds.clear();
       rightIds.clear();
       keyL = false;
@@ -272,7 +276,7 @@ export function createWash(game) {
           });
         }
         // Y ahora, un minijuego distinto cada partida.
-        if (doneT > 2.8) game.go(minigameAt(game.store.state.world), { trainId: train.id, coins });
+        if (doneT > 2.8) game.go(minigameAt(game.store.state.world), { trainId: train.id, earned: purse.bank() });
         return;
       }
 
@@ -339,7 +343,7 @@ export function createWash(game) {
         drawButton(ctx, rightBtn, t);
       }
       drawMeter(ctx);
-      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + coins);
+      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + purse.loose);
     },
     down(p) {
       if (done) return;

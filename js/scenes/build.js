@@ -124,7 +124,10 @@ export function createBuild(game) {
       }
       if (done) {
         doneT += dt;
-        if (doneT > 2) game.go('paint', { trainId: train.id, coins: ECONOMY.buildBonus });
+        if (doneT > 2) {
+          game.store.addCoins(ECONOMY.buildBonus);
+          game.go('paint', { trainId: train.id, earned: ECONOMY.buildBonus });
+        }
         return;
       }
       if (hint) {

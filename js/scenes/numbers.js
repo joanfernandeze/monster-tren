@@ -40,6 +40,7 @@ export function createNumbers(game) {
   const { view } = game;
   let t, rng, fx, uiFx, world, train, bb, s, trainW, trainH;
   let x, speed, camX, base, phase, pt, gaps, cur, stones, help, tries, sayQ, board;
+  let idle, remind; // segundos sin tocar, y cuántos hacen falta para repetir la pregunta
   let level, egg; // parada del mapa (null: viaje suelto desde Mis números) y huevo dorado escondido
   let dy, vy, rot, spots, spotColor, cherry, heli, balloons, ending, stats, earned, learnedBefore, stationX, prevQ, shake;
 
@@ -62,6 +63,8 @@ export function createNumbers(game) {
   // ---------- Preguntas ----------
   function ask(again = false) {
     const g = gap();
+    idle = 0;
+    remind = 9;
     phase = 'ask';
     pt = 0;
     const cx = (g.x0 + g.x1) / 2;
@@ -428,6 +431,10 @@ export function createNumbers(game) {
       say('¡El tren de los números!', 0.3);
     },
     resize: layout,
+    resumed() {
+      idle = 0;
+      if (phase === 'ask') say(questionText(gap().q), 0.3); // la voz se cortó al parar
+    },
     debug: () => ({ phase, x, dy, rot, cur, q: gaps[cur] && gaps[cur].q, stones, help, tries, gaps, stats, earned, egg, ending: ending && ending.e.id }),
     update(dt) {
       t += dt;
@@ -456,6 +463,13 @@ export function createNumbers(game) {
         }
       } else if (phase === 'ask') {
         updateHelp();
+        // Si pasa un rato sin tocar, se repite la pregunta (cada vez más espaciada).
+        if (!help || help.upto >= help.total) idle += dt;
+        if (idle > remind) {
+          idle = 0;
+          remind = Math.min(30, remind * 1.6);
+          say(questionText(gap().q));
+        }
         for (const st of stones) {
           // Tras dos fallos, la buena se mueve para pedir que la toquen.
           st.wob = tries >= 2 && st.n === gap().q.answer && (!help || help.upto >= help.total) ? st.wob + dt : 0;

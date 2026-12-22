@@ -1,6 +1,7 @@
 // Minijuego: la gasolinera. Se arrastra una manguera (cada una de un color) hasta el depósito del
 // tren y se mantiene pulsado el botón rojo para llenarlo. Al llenarse, el tren eructa humo del
 // color elegido. No hay prisa ni fallos.
+import { createPurse } from '../mission.js';
 import { MINI } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import {
@@ -14,9 +15,10 @@ const FUELS = ['#ec407a', '#29b6f6', '#66bb6a'];
 
 export function createFuel(game) {
   const { view } = game;
+  const purse = createPurse(game);
   const pumpBtn = { x: 0, y: 0, r: 64, color: '#e53935', icon: 'drop', pressed: false };
   const holdIds = new Set();
-  let train, bb, scale, origin, coins, fx, t;
+  let train, bb, scale, origin, fx, t;
   let nozzles, held, attached, level, state, stateT, idle, rings, glugT, chosen;
 
   const groundY = () => view.H - 140;
@@ -183,11 +185,11 @@ export function createFuel(game) {
   }
 
   return {
-    enter({ trainId, coins: c = 0 } = {}) {
+    enter({ trainId, ...won } = {}) {
       game.music('mini');
       train = getTrain(trainId);
       bb = trainBounds(train);
-      coins = c;
+      purse.start(won);
       fx = createFx();
       t = 0;
       nozzles = FUELS.map((color) => ({ color, x: 0, y: 0, homeX: 0, homeY: 0, baseX: 0, baseY: 0, back: 0 }));
@@ -204,11 +206,12 @@ export function createFuel(game) {
       layout();
     },
     exit() {
+      purse.bank();
       holdIds.clear();
       held = null;
     },
     resize: layout,
-    debug: () => ({ state, level, nozzles, cap: cap(), pumpBtn, attached, coins }),
+    debug: () => ({ state, level, nozzles, cap: cap(), pumpBtn, attached, coins: purse.total() }),
     update(dt) {
       t += dt;
       stateT += dt;
@@ -252,13 +255,14 @@ export function createFuel(game) {
         }
         if (stateT > 1.2 && attached) {
           attached = null; // la manguera vuelve sola a su gancho
-          coins += MINI.fuelCoins;
+          purse.loose += MINI.fuelCoins;
+          purse.bank();
           game.horn();
           fx.text(view.W / 2, 160, `+${MINI.fuelCoins}`, { color: '#f9a825', size: 56 });
         }
         if (stateT > 1.8) finish();
       } else if (state === 'done' && stateT > 2.2) {
-        game.go('chest', { trainId: train.id, coins });
+        game.go('chest', { trainId: train.id, earned: purse.bank() });
       }
     },
     draw(ctx) {
@@ -298,7 +302,7 @@ export function createFuel(game) {
           drawHand(ctx, pumpBtn.x + 10, pumpBtn.y + 20 + Math.abs(Math.sin(t * 4)) * 14, 1.1);
         }
       }
-      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + coins);
+      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + purse.loose);
     },
     down(p) {
       idle = 0;

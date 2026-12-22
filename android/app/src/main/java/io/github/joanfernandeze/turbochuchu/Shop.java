@@ -60,7 +60,11 @@ final class Shop {
 
     /** La app vuelve a estar delante. */
     void resumed() {
-        if (client != null) refresh();
+        if (client == null) return;
+        // Al cerrarse la ventana de pago también se pasa por aquí: no hay que borrar el aviso
+        // («pendiente», «no se ha cobrado nada»), así que solo se miran las compras.
+        if (client.isReady() && !products.isEmpty()) loadPurchases();
+        else refresh();
     }
 
     private void connect() {

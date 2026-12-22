@@ -17,7 +17,7 @@ import { worldById } from '../worlds.js';
 import { createRng } from '../rng.js';
 import { createFx } from '../fx.js';
 import { inkFill } from '../comic.js';
-import { currentLevel, saveMission } from '../mission.js';
+import { createPurse, currentLevel, saveMission } from '../mission.js';
 
 const REST = -0.5; // hacia dónde apunta el cañón cuando espera
 const FLY = 0.55;
@@ -25,10 +25,11 @@ const EGG_R = 34;
 
 export function createCookie(game) {
   const { view } = game;
+  const purse = createPurse(game);
   const speakBtn = { x: 0, y: 0, r: 40, color: '#29b6f6', icon: 'speaker', pressed: false };
   let t, pt, phase, rng, fx, uiFx, level, world, train, bb, ts;
   let groundY, carX, R, spots;
-  let modes, round, cur, tries, idle, results, coins, streakBad;
+  let modes, round, cur, tries, idle, results, streakBad;
   let angle, aim, kick, shot, monsters, egg, eggFound, loadK, hint;
 
   function layout() {
@@ -128,7 +129,7 @@ export function createCookie(game) {
       results.push(first);
       streakBad = first ? 0 : streakBad + 1;
       const c = first ? COOKIE_COINS.first : COOKIE_COINS.retry;
-      coins += c;
+      purse.loose += c;
       game.sound('crunch');
       game.speak(yumText(round), { rate: 1.12 });
       const col = COLORS[round.cookie.color].hex;
@@ -159,7 +160,10 @@ export function createCookie(game) {
   function finish() {
     phase = 'end';
     pt = 0;
-    coins += COOKIE_COINS.end;
+    purse.loose += COOKIE_COINS.end;
+    // Se guarda ya: si se sale durante la fiesta, no se pierde nada.
+    purse.bank();
+    saveMission(game, level, { good: results.filter(Boolean).length >= GOOD_ROUNDS, egg: eggFound });
     game.store.addStats({ cookies: ROUNDS, eggs: eggFound ? 1 : 0, worlds: [level.world] });
     game.sound('fanfare');
     uiFx.confetti(view.W, 90);
@@ -214,7 +218,7 @@ export function createCookie(game) {
       cur = 0;
       results = [];
       streakBad = 0;
-      coins = 0;
+      purse.start();
       angle = REST;
       aim = null;
       kick = 0;
@@ -224,7 +228,13 @@ export function createCookie(game) {
       startRound();
     },
     resize: layout,
-    debug: () => ({ phase, round, cur, tries, monsters, results, coins, egg, eggFound, level: level.index, R }),
+    exit() {
+      purse.bank();
+    },
+    resumed() {
+      if (phase === 'ask') ask(); // la voz se cortó al parar
+    },
+    debug: () => ({ phase, round, cur, tries, monsters, results, coins: purse.total(), egg, eggFound, level: level.index, R }),
     update(dt) {
       t += dt;
       pt += dt;
@@ -298,9 +308,7 @@ export function createCookie(game) {
       } else if (phase === 'end') {
         if (pt > 3.6) {
           phase = 'done';
-          const good = results.filter(Boolean).length >= GOOD_ROUNDS;
-          saveMission(game, level, { good, egg: eggFound });
-          game.go('reward', { coins });
+          game.go('reward', { earned: purse.bank() });
         }
       }
     },
@@ -372,7 +380,7 @@ export function createCookie(game) {
       }
       if (showBoard) drawCookieBoard(ctx, round, cx, 84, t, Math.min(760, view.W - view.safe.left - view.safe.right - 60));
       drawButton(ctx, speakBtn, t);
-      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + coins);
+      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + purse.loose);
       if (eggFound) drawEgg(ctx, view.W - view.safe.right - 60, 136, 22, t);
       uiFx.draw(ctx);
     },

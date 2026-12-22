@@ -1,6 +1,7 @@
 // Minijuego: cambio de ruedas. Un gato levanta el tren, las ruedas viejas (pinchadas) se van rodando
 // y hay que arrastrar las nuevas a su sitio. Cada una se atornilla sola (¡rrrr!). Con todas puestas,
 // el gato baja y el tren se va pitando.
+import { createPurse } from '../mission.js';
 import { MINI } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { findSnapSlot, isComplete } from '../snap.js';
@@ -13,7 +14,8 @@ const LIFT = 70; // cuánto sube el tren con el gato (px)
 
 export function createWheels(game) {
   const { view } = game;
-  let train, bb, scale, ox, coins, fx, t;
+  const purse = createPurse(game);
+  let train, bb, scale, ox, fx, t;
   let slots, tires, old, dropped, drag, state, stateT, lift, idle, driveX, wheelRot;
 
   const groundY = () => view.H - 130;
@@ -92,11 +94,11 @@ export function createWheels(game) {
   }
 
   return {
-    enter({ trainId, coins: c = 0 } = {}) {
+    enter({ trainId, ...won } = {}) {
       game.music('mini');
       train = getTrain(trainId);
       bb = trainBounds(train);
-      coins = c;
+      purse.start(won);
       fx = createFx();
       t = 0;
       lift = 0;
@@ -114,10 +116,11 @@ export function createWheels(game) {
       game.sound('drill');
     },
     exit() {
+      purse.bank();
       drag = null;
     },
     resize: layout,
-    debug: () => ({ state, slots, tires, lift, coins }),
+    debug: () => ({ state, slots, tires, lift, coins: purse.total() }),
     update(dt) {
       t += dt;
       stateT += dt;
@@ -140,7 +143,8 @@ export function createWheels(game) {
         if (lift <= 0 && stateT > 0.8) {
           state = 'go';
           stateT = 0;
-          coins += MINI.wheelsCoins;
+          purse.loose += MINI.wheelsCoins;
+          purse.bank();
           game.horn();
           fx.text(view.W / 2, 160, `+${MINI.wheelsCoins}`, { color: '#f9a825', size: 56 });
           fx.confetti(view.W, 60);
@@ -152,7 +156,7 @@ export function createWheels(game) {
           wheelRot += dt * 12;
         }
         if (stateT > 1.2 && stateT - dt <= 1.2) game.sound('fanfare');
-        if (stateT > 3) game.go('chest', { trainId: train.id, coins });
+        if (stateT > 3) game.go('chest', { trainId: train.id, earned: purse.bank() });
       }
       for (const o of old) {
         o.delay -= dt;
@@ -290,7 +294,7 @@ export function createWheels(game) {
         ctx.fill();
         ctx.restore();
       }
-      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + coins);
+      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + purse.loose);
     },
     down(p) {
       if (state !== 'fit' || drag) return;

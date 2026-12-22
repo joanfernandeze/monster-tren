@@ -15,17 +15,18 @@ import { worldById } from '../worlds.js';
 import { createRng } from '../rng.js';
 import { createFx } from '../fx.js';
 import { inkFill, panel } from '../comic.js';
-import { currentLevel, saveMission } from '../mission.js';
+import { createPurse, currentLevel, saveMission } from '../mission.js';
 
 const TURN_TIME = 0.22;
 const SPEED = 2.6; // casillas por segundo
 
 export function createRails(game) {
   const { view } = game;
+  const purse = createPurse(game);
   const speakBtn = { x: 0, y: 0, r: 40, color: '#29b6f6', icon: 'speaker', pressed: false };
   let t, pt, phase, rng, fx, uiFx, level, world, train;
   let specs, n, puzzle, S, ox, oy, trayX, trayW, pieces, drag, turns;
-  let idle, wrongs, hints, hintT, coins, eggFound, eggAt, eggK, pts, dist, total, taken, slide, wiggle, horned;
+  let idle, wrongs, hints, hintT, eggFound, eggAt, eggK, pts, dist, total, taken, slide, wiggle, horned;
 
   const X = (c) => ox + (c + 0.5) * S;
   const Y = (r) => oy + (r + 0.5) * S;
@@ -140,7 +141,7 @@ export function createRails(game) {
     game.sound('yay');
     game.speak('¡Vía completa! ¡Nos vamos!');
     uiFx.text(view.W / 2, 210, '¡VÍA COMPLETA!', { style: 'boom', size: 52, life: 1.4 });
-    coins += RAIL_COINS.puzzle;
+    purse.loose += RAIL_COINS.puzzle;
   }
 
   function help() {
@@ -177,7 +178,10 @@ export function createRails(game) {
     if (n >= PUZZLES) {
       phase = 'end';
       pt = 0;
-      coins += RAIL_COINS.end;
+      purse.loose += RAIL_COINS.end;
+      // Se guarda ya: si se sale durante la fiesta, no se pierde nada.
+      purse.bank();
+      saveMission(game, level, { good: hints <= MAX_HINTS, egg: eggFound });
       game.store.addStats({ rails: PUZZLES, eggs: eggFound ? 1 : 0, worlds: [level.world] });
       game.sound('fanfare');
       uiFx.confetti(view.W, 90);
@@ -230,7 +234,7 @@ export function createRails(game) {
       uiFx = createFx();
       t = 0;
       n = 0;
-      coins = 0;
+      purse.start();
       hints = 0;
       eggFound = false;
       slide = 0;
@@ -243,7 +247,13 @@ export function createRails(game) {
       game.speak(instruction());
     },
     resize: layout,
-    debug: () => ({ phase, n, puzzle, pieces, S, ox, oy, hints, wrongs, coins, eggFound, eggAt, dist, total, level: level.index }),
+    exit() {
+      purse.bank();
+    },
+    resumed() {
+      if (phase === 'play') game.speak(instruction()); // la voz se cortó al parar
+    },
+    debug: () => ({ phase, n, puzzle, pieces, S, ox, oy, hints, wrongs, coins: purse.total(), eggFound, eggAt, dist, total, level: level.index }),
     // Para las pruebas en el ordenador: deja el tablero resuelto.
     solve() {
       for (const c of puzzle.cells) c.piece = c.need;
@@ -301,7 +311,7 @@ export function createRails(game) {
           if (i === 0 || taken.has(i)) return;
           if (Math.hypot(p.x - c.c - 0.5, p.y - c.r - 0.5) < 0.42) {
             taken.add(i);
-            coins += RAIL_COINS.cell;
+            purse.loose += RAIL_COINS.cell;
             game.sound('coin');
             fx.burst(X(c.c), Y(c.r), { count: 6, colors: ['#ffeb3b', '#ffffff'], speed: 200, gravity: 300, life: 0.5, size: 12, shape: 'star' });
           }
@@ -317,8 +327,7 @@ export function createRails(game) {
       } else if (phase === 'end') {
         if (pt > 3) {
           phase = 'done';
-          saveMission(game, level, { good: hints <= MAX_HINTS, egg: eggFound });
-          game.go('reward', { coins });
+          game.go('reward', { earned: purse.bank() });
         }
       }
     },
@@ -403,7 +412,7 @@ export function createRails(game) {
         drawRail(ctx, i % 2 ? '01' : '02', px, 52, 26, world);
       }
       drawButton(ctx, speakBtn, t);
-      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + coins);
+      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + purse.loose);
       if (eggFound) drawEgg(ctx, view.W - view.safe.right - 240, 58, 22, t);
       uiFx.draw(ctx);
     },

@@ -20,7 +20,7 @@ import {
 import { createParty } from '../party.js';
 import { worldById } from '../worlds.js';
 import { levelKinds } from '../levels.js';
-import { currentLevel, saveMission } from '../mission.js';
+import { createPurse, currentLevel, saveMission } from '../mission.js';
 import { drawTrampoline, drawBarrier, drawDrawbridge, drawCannon, cannonMouth, drawRope } from '../drawGadgets.js';
 import {
   createBoss, bossContact, stompBoss, updateBoss, jumpInFront, BOSS_OF, BOSS_INFO, honkBoss, shotHits,
@@ -43,6 +43,7 @@ const FIREWORK_COLORS = [['#ff1744', '#ffeb3b'], ['#00e5ff', '#ffffff'], ['#76ff
 
 export function createRun(game) {
   const { view } = game;
+  const purse = createPurse(game);
   const jumpBtn = { x: 0, y: 0, r: 100, color: '#fb8c00', icon: 'up', pressed: false };
   const hornBtn = { x: 0, y: 0, r: 100, color: '#fdd835', icon: 'horn', pressed: false };
   const jumpIds = new Set();
@@ -56,7 +57,7 @@ export function createRun(game) {
   let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT, startT, hookT;
   let party, partyEndT, fireworkT, crunchTextAt;
   let world, gravity, boss, laughAt, booms;
-  let coins, spots, camY, shake, arrived, arriveT, t, flying;
+  let spots, camY, shake, arrived, arriveT, t, flying;
   let station, board;
   let mission, cardT, surprises, chaseT, dino, camShift, fork;
   let level, eggFound, eggAlt, introSaid;
@@ -124,7 +125,7 @@ export function createRun(game) {
     // ¡Misión cumplida! Premio de monedas que salen del marcador.
     const h = hudPos();
     for (let i = 0; i < EXTRAS.missionCoins; i++) {
-      coins += 1;
+      purse.loose += 1;
       flying.push({ x: h.x + 40, y: h.y + 38, t: -i * 0.08, sound: true, arrived: false });
     }
     uiFx.text(view.W / 2, 210, '¡MISIÓN CUMPLIDA!', { style: 'boom', size: 50, life: 1.8 });
@@ -276,7 +277,7 @@ export function createRun(game) {
 
   function giveCoins(n, wx, walt) {
     for (let i = 0; i < n; i++) {
-      coins += 1;
+      purse.loose += 1;
       flyCoin(wx, walt, i * 0.12, true);
     }
     if (n > 0) tally('coin', n);
@@ -1134,7 +1135,7 @@ export function createRun(game) {
       if (it.kind === 'coin') {
         if (it.x + r > cl && it.x - r < cr && it.alt + r > alt && it.alt - r < alt + th) {
           it.done = true;
-          coins += 1;
+          purse.loose += 1;
           game.sound('coin');
           flyCoin(it.x, it.alt);
           tally('coin');
@@ -1453,7 +1454,7 @@ export function createRun(game) {
     const rects = wagonRects();
     const r = rects[0];
     for (const p of board.list) {
-      if (p.state !== 'wait') continue;
+      if (p.state === 'boarded') continue;
       p.state = 'held';
       dropPassenger(board, p, r.x + r.w / 2, r.y + r.h / 2, rects);
       boardPassenger(p);
@@ -1563,7 +1564,7 @@ export function createRun(game) {
   }
 
   return {
-    enter({ trainId, coins: startCoins = 0 } = {}) {
+    enter({ trainId, ...won } = {}) {
       train = getTrain(trainId);
       bb = trainBounds(train);
       s = Math.min(RUN.scale, (view.W * 0.55) / bb.w); // los trenes largos, algo más pequeños en pantallas estrechas
@@ -1613,7 +1614,7 @@ export function createRun(game) {
       party = null;
       partyEndT = 0;
       fireworkT = 0;
-      coins = startCoins;
+      purse.start(won);
       spots = [];
       camY = 0;
       shake = 0;
@@ -1662,6 +1663,7 @@ export function createRun(game) {
       layout();
     },
     exit() {
+      purse.bank();
       if (station) station.held = null;
       jumpIds.clear();
       hornIds.clear();
@@ -1678,7 +1680,7 @@ export function createRun(game) {
       introSaid = true;
     },
     debug: () => ({
-      x, alt, speed, airborne, coins, turboT, party, boss, world: world.id, front: front(), back: back(), items,
+      x, alt, speed, airborne, coins: purse.total(), turboT, party, boss, world: world.id, front: front(), back: back(), items,
       station, passengers: board.list, wagons: wagonRects(), cam: cam(), base: groundY() + camY,
       mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound, charge, power, superPower, race,
     }),
@@ -1752,6 +1754,7 @@ export function createRun(game) {
         // Estrellas de la vía: llegar, misión cumplida y huevo dorado.
         saveMission(game, level, { good: mission.complete, egg: eggFound, extra: { race: race ? race.state : null, boss: boss.kind } });
         game.store.addStats(runStats);
+        purse.bank();
         addDirt(DIRT.base);
         game.sound('fanfare');
         uiFx.confetti(view.W, 90);
@@ -1774,7 +1777,7 @@ export function createRun(game) {
         }
         if (party.done) partyEndT += dt;
         if (partyEndT > 1.2 || arriveT > 25) {
-          game.go('wash', { trainId: train.id, coins, spots });
+          game.go('wash', { trainId: train.id, earned: purse.bank(), spots });
           return;
         }
       }
@@ -1907,7 +1910,7 @@ export function createRun(game) {
       }
 
       // Interfaz
-      const total = game.store.state.coins + coins;
+      const total = game.store.state.coins + purse.loose;
       const target = coinCounterTarget(counterX(), 24, total);
       for (const f of flying) {
         if (f.t < 0) continue;
@@ -1972,13 +1975,14 @@ export function createRun(game) {
         if (b) {
           uiFx.burst(b.x + b.sx, b.y, { count: 22, colors: [b.color, '#ffffff', '#ffeb3b'], speed: 380, gravity: 500, life: 0.9, size: 16, shape: 'rect' });
           game.sound('balloon');
-          coins += 1;
+          purse.loose += 1;
           flying.push({ x: b.x + b.sx, y: b.y, t: 0, sound: true, arrived: false });
         }
         return;
       }
       if (station.state === 'boarding') {
-        // Coger a un viajero del andén.
+        // Coger a un viajero del andén (de uno en uno: el segundo dedo no coge a otro).
+        if (station.held) return;
         const pas = grabPassenger(board, p.x + cam(), p.y - (groundY() + camY));
         if (pas) {
           station.held = { pas, id: p.id };

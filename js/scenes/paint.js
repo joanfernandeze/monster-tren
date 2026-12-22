@@ -23,7 +23,7 @@ export function createPaint(game) {
   const hatBtn = { x: 0, y: 0, r: 50 };
   const hornBtn = { x: 0, y: 0, r: 50 };
   const owned = (kind) => (kind === 'hat' ? hatsOf(game.store.state) : kind === 'sticker' ? stickersOf(game.store.state) : ownedOf(game.store.state.gifts, kind));
-  let train, bb, custom, coins, scale, origin, groundY;
+  let train, bb, custom, earned, scale, origin, groundY;
   let pots = [];
   let tray = [];
   let selected = 0;
@@ -174,7 +174,7 @@ export function createPaint(game) {
 
   function goRun() {
     game.sound('click');
-    game.go('run', { trainId: train.id, coins });
+    game.go('run', { trainId: train.id, earned });
   }
 
   function drawPot(ctx, pot) {
@@ -210,12 +210,12 @@ export function createPaint(game) {
   }
 
   return {
-    enter({ trainId, coins: c = 0 } = {}) {
+    enter({ trainId, earned: e = 0 } = {}) {
       game.music('menu');
       train = getTrain(trainId);
       bb = trainBounds(train);
       custom = game.store.state.custom[train.id] || emptyCustom();
-      coins = c;
+      earned = e;
       selected = 0;
       held = null;
       fx = createFx();

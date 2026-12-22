@@ -1,6 +1,7 @@
 // Cofre sorpresa (al final de cada partida, antes de la hucha): se toca tres veces y se abre.
 // Dentro hay un regalo que aún no se tiene: un gorro, una bocina o una pegatina. Si ya se
 // tienen todos, trae monedas.
+import { createPurse } from '../mission.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { GIFT_COINS, giftKind, pickGift } from '../gifts.js';
 import { createRng } from '../rng.js';
@@ -23,7 +24,8 @@ const SAY = {
 
 export function createChest(game) {
   const { view } = game;
-  let train, bb, coins, fx, t, taps, wobble, openT, gift, kind, idle, doneT, hornT;
+  const purse = createPurse(game);
+  let train, bb, fx, t, taps, wobble, openT, gift, kind, idle, doneT, hornT;
 
   const groundY = () => view.H - 120;
   const chestPos = () => ({ x: view.W / 2 + 60, y: groundY() });
@@ -37,7 +39,8 @@ export function createChest(game) {
       game.store.addGift(gift); // los gorros y bocinas se ponen solos
     } else {
       kind = 'coins';
-      coins += GIFT_COINS;
+      purse.loose += GIFT_COINS;
+      purse.bank();
     }
     openT = 0;
     hornT = kind === 'horn' ? 0.9 : -1;
@@ -131,11 +134,11 @@ export function createChest(game) {
   }
 
   return {
-    enter({ trainId, coins: c = 0 } = {}) {
+    enter({ trainId, ...won } = {}) {
       game.music('mini');
       train = getTrain(trainId);
       bb = trainBounds(train);
-      coins = c;
+      purse.start(won);
       fx = createFx();
       t = 0;
       taps = 0;
@@ -147,7 +150,15 @@ export function createChest(game) {
       doneT = 0;
       hornT = -1;
     },
-    debug: () => ({ taps, gift, kind, openT, coins, chest: chestPos() }),
+    exit() {
+      purse.bank();
+    },
+    // «Repetir» con el cofre ya abierto no da otro regalo: se sigue adelante.
+    retry(params) {
+      if (openT >= 0) game.go('reward', { earned: purse.bank() });
+      else game.go('chest', params);
+    },
+    debug: () => ({ taps, gift, kind, openT, coins: purse.total(), chest: chestPos() }),
     update(dt) {
       t += dt;
       fx.update(dt);
@@ -162,7 +173,7 @@ export function createChest(game) {
         game.sound(`horn_${gift}`);
         hornT = openT < 3 ? openT + 1.1 : -1;
       }
-      if (openT > 4.5) game.go('reward', { coins });
+      if (openT > 4.5) game.go('reward', { earned: purse.bank() });
     },
     draw(ctx) {
       drawSky(ctx, view.W, view.H);
@@ -204,12 +215,12 @@ export function createChest(game) {
         for (let i = 0; i < TAPS; i++) circle(ctx, c.x - 40 + i * 40, c.y - 300, 13, i < taps ? '#ffd600' : 'rgba(255, 255, 255, 0.7)');
       }
       fx.draw(ctx);
-      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + coins);
+      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + purse.loose);
     },
     down(p) {
       const c = chestPos();
       if (openT >= 0) {
-        if (openT > 1.5) game.go('reward', { coins }); // ya visto: a la hucha
+        if (openT > 1.5) game.go('reward', { earned: purse.bank() }); // ya visto: a la hucha
         return;
       }
       if (Math.abs(p.x - c.x) > 220 || p.y < c.y - 360 || p.y > c.y + 60) return;

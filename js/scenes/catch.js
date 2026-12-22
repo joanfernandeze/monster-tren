@@ -1,6 +1,7 @@
 // Minijuego: carga el vagón. Una tolva va soltando cosas desde arriba y hay que ponerse debajo con
 // el tren (flechas o arrastrando el dedo) para que caigan dentro del vagón. Lo que cae fuera no pasa
 // nada; lo que da en la locomotora rebota (y aún puede caer en el vagón).
+import { createPurse } from '../mission.js';
 import { MINI } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import {
@@ -93,6 +94,7 @@ function drawThingRaw(ctx, id, x, y, r, rot = 0, seed = 0) {
 
 export function createCatch(game) {
   const { view } = game;
+  const purse = createPurse(game);
   const leftBtn = { x: 0, y: 0, r: 90, color: '#1e88e5', icon: 'left', pressed: false };
   const rightBtn = { x: 0, y: 0, r: 90, color: '#1e88e5', icon: 'right', pressed: false };
   const leftIds = new Set();
@@ -102,7 +104,7 @@ export function createCatch(game) {
   let dragId = null;
   let dragX = 0;
   let dragFrom = null; // dónde empezó el dedo y dónde estaba el tren: se mueve lo mismo que el dedo
-  let train, bb, scale, ox, coins, fx, t, things, spawned, spawnT, hopperX, piles, done, doneT, idle, moved;
+  let train, bb, scale, ox, fx, t, things, spawned, spawnT, hopperX, piles, done, doneT, idle, moved;
 
   const groundY = () => view.H - 210;
   const wagons = () => train.pieces.filter((p) => p.type === 'wagon');
@@ -148,7 +150,7 @@ export function createCatch(game) {
   function catchThing(th, m) {
     th.state = 'caught';
     piles[wagons().indexOf(m.pc)].push({ id: th.kind.id, seed: th.seed, rot: th.rot });
-    coins += th.kind.coins;
+    purse.loose += th.kind.coins;
     game.sound(th.kind.coins > 1 ? 'yay' : 'pop');
     game.sound('coin');
     fx.burst(th.x, th.y, { count: 10, colors: ['#fff59d', '#ffffff', '#ffeb3b'], speed: 260, gravity: 300, life: 0.7, size: 18, shape: 'star' });
@@ -191,7 +193,7 @@ export function createCatch(game) {
   }
 
   return {
-    enter({ trainId, coins: c = 0 } = {}) {
+    enter({ trainId, ...won } = {}) {
       game.music('mini');
       train = getTrain(trainId);
       bb = trainBounds(train);
@@ -199,7 +201,7 @@ export function createCatch(game) {
       ox = undefined;
       layout();
       ox = (minOx() + maxOx()) / 2;
-      coins = c;
+      purse.start(won);
       fx = createFx();
       t = 0;
       things = [];
@@ -218,12 +220,13 @@ export function createCatch(game) {
       dragId = null;
     },
     exit() {
+      purse.bank();
       leftIds.clear();
       rightIds.clear();
       dragId = null;
     },
     resize: layout,
-    debug: () => ({ things, spawned, done, coins, ox, mouths: mouths(), piles }),
+    debug: () => ({ things, spawned, done, coins: purse.total(), ox, mouths: mouths(), piles }),
     update(dt) {
       t += dt;
       fx.update(dt);
@@ -232,7 +235,7 @@ export function createCatch(game) {
       hopperX = view.W / 2 + Math.sin(t * 0.55) * span + Math.sin(t * 1.3) * span * 0.25;
       if (done) {
         doneT += dt;
-        if (doneT > 2.6) game.go('chest', { trainId: train.id, coins });
+        if (doneT > 2.6) game.go('chest', { trainId: train.id, earned: purse.bank() });
         return;
       }
       // Mover el tren.
@@ -324,7 +327,7 @@ export function createCatch(game) {
           drawHand(ctx, ox + (Math.sin(k * Math.PI * 2) * 80), groundY() - 40, 1.1);
         }
       }
-      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + coins);
+      drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins + purse.loose);
     },
     down(p) {
       if (done) return;

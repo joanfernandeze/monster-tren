@@ -24,6 +24,7 @@ export function withShell(game, name, inner, cfg = {}) {
     { id: 'help', r: 70, color: '#1e88e5', icon: 'help', label: 'Ayuda' },
     { id: 'map', r: 70, color: '#8e24aa', icon: 'map', label: 'Mapa' },
   ].map((b) => ({ x: 0, y: 0, pressed: false, ...b }));
+  const touching = new Map(); // dedos que está usando el juego: id → último punto
   let mode = 'play'; // play | card | pause
   let t = 0;
   let cardT = 0;
@@ -70,8 +71,16 @@ export function withShell(game, name, inner, cfg = {}) {
     if (inner.started) inner.started();
   }
 
+  // Al parar, el juego deja de enterarse de los dedos: lo que llevaran se suelta donde esté.
+  function letGo() {
+    const list = [...touching.values()];
+    touching.clear();
+    for (const p of list) if (inner.up) inner.up(p);
+  }
+
   function setPause(on, quiet = false) {
     if (on && mode === 'play') {
+      letGo();
       hush();
       if (!quiet) game.sound('click');
       for (const b of menu) b.pressed = false;
@@ -80,6 +89,7 @@ export function withShell(game, name, inner, cfg = {}) {
     } else if (!on) {
       game.sound('click');
       mode = 'play';
+      if (inner.resumed) inner.resumed();
     }
   }
 
@@ -88,7 +98,8 @@ export function withShell(game, name, inner, cfg = {}) {
     else if (id === 'help') showHelp();
     else {
       game.sound('click');
-      if (id === 'retry') game.go(name, params);
+      if (id === 'retry' && inner.retry) inner.retry(params);
+      else if (id === 'retry') game.go(name, params);
       else game.go('map');
     }
   }
@@ -137,6 +148,7 @@ export function withShell(game, name, inner, cfg = {}) {
     enter(p = {}) {
       params = p;
       t = 0;
+      touching.clear();
       tipT = 0;
       mode = 'play';
       pauseBtn.pressed = false;
@@ -203,7 +215,12 @@ export function withShell(game, name, inner, cfg = {}) {
         return;
       }
       if (mode === 'pause') {
-        for (const b of menu) if (hitButton(b, p)) b.pressed = true;
+        for (const b of menu) {
+          if (hitButton(b, p)) {
+            b.pressed = true;
+            b.finger = p.id;
+          }
+        }
         return;
       }
       if (hitButton(pauseBtn, p)) {
@@ -211,10 +228,13 @@ export function withShell(game, name, inner, cfg = {}) {
         pauseBtn.id = p.id;
         return;
       }
+      touching.set(p.id, p);
       if (inner.down) inner.down(p);
     },
     move(p) {
-      if (mode === 'play' && !(pauseBtn.pressed && pauseBtn.id === p.id) && inner.move) inner.move(p);
+      if (mode !== 'play' || (pauseBtn.pressed && pauseBtn.id === p.id)) return;
+      if (touching.has(p.id)) touching.set(p.id, p);
+      if (inner.move) inner.move(p);
     },
     up(p) {
       if (mode === 'card') {
@@ -225,9 +245,11 @@ export function withShell(game, name, inner, cfg = {}) {
         return;
       }
       if (mode === 'pause') {
-        const b = menu.find((o) => o.pressed && hitButton(o, p));
-        for (const o of menu) o.pressed = false;
-        if (b) choose(b.id);
+        const b = menu.find((o) => o.pressed && o.finger === p.id);
+        if (!b) return; // un dedo que ya estaba puesto al parar
+        b.pressed = false;
+        if (!hitButton(b, p)) return;
+        choose(b.id);
         return;
       }
       if (pauseBtn.pressed && pauseBtn.id === p.id) {
@@ -235,6 +257,7 @@ export function withShell(game, name, inner, cfg = {}) {
         if (hitButton(pauseBtn, p)) setPause(true);
         return;
       }
+      touching.delete(p.id);
       if (inner.up) inner.up(p);
     },
     key(code, isDown) {

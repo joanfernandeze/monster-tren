@@ -21,3 +21,25 @@ export function saveMission(game, level, { good = false, egg = false, extra = {}
   };
   return bits;
 }
+
+// Monedas de una parada. «loose» son las que aún no están guardadas: se guardan al acabar cada pantalla y
+// también al salir a medias, para que nunca se pierda lo que ya se ha visto en el contador.
+export function createPurse(game) {
+  const purse = {
+    loose: 0,
+    saved: 0,
+    start({ coins = 0, earned = 0 } = {}) {
+      purse.loose = coins;
+      purse.saved = earned;
+    },
+    // Las guarda y dice cuántas van en toda la parada.
+    bank() {
+      if (purse.loose) game.store.addCoins(purse.loose);
+      purse.saved += purse.loose;
+      purse.loose = 0;
+      return purse.saved;
+    },
+    total: () => purse.saved + purse.loose,
+  };
+  return purse;
+}
