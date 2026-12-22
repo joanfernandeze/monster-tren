@@ -1,22 +1,27 @@
-// Mapa de vías: un camino de estaciones por los 8 mundos. Se arrastra a los lados; tocando una
-// estación abierta se juega esa vía. Al volver de una partida, las estrellas nuevas vuelan a su
+// Mapa: un camino de paradas por los 8 mundos. Se arrastra a los lados; tocando una parada abierta
+// se juega (cada una lleva el dibujo de su pantalla: tren, galleta, números o vías). Al volver de una partida, las estrellas nuevas vuelan a su
 // estación, se abre la siguiente y el tren avanza hasta ella.
 import {
-  LEVELS, MAP_WORLDS, PER_WORLD, starCount, totalStars, firstOpen, isUnlocked, trophy, newInLevel,
+  LEVELS, MAP_WORLDS, PER_WORLD, WORLD_NAMES, totalStars, firstOpen, isUnlocked, trophy, newInLevel,
 } from '../levels.js';
 import { worldById } from '../worlds.js';
 import {
-  FONT, drawHills, drawButton, hitButton, drawCoinCounter, drawLock, drawHand, circle, fillRoundRect, starPath,
+  FONT, drawHills, drawButton, hitButton, drawCoinCounter, drawLock, drawHand, circle, starPath,
 } from '../draw.js';
 import { drawLevelStars, drawTrophy, drawNewThing } from '../drawExtras.js';
 import { drawAnimal } from '../animals.js';
 import { drawTrain } from '../drawTrain.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { createFx } from '../fx.js';
-import { INK, panel, inkFill, inkStroke } from '../comic.js';
+import { INK, panel, inkFill, comicWord, burstPath } from '../comic.js';
+import { drawCookie } from '../drawCookies.js';
+import { drawDigits } from '../drawNumbers.js';
+import { drawRail } from '../drawRails.js';
+import { drawPill, caption } from '../ui.js';
+import { tr } from '../i18n.js';
 
-const RW = 640; // ancho de cada mundo en el mapa
-const NODE_R = 60;
+const RW = 900; // ancho de cada mundo en el mapa
+const NODE_R = 68;
 const LEFT = 150; // sitio antes de la primera estación
 
 export function createMap(game) {
@@ -25,13 +30,23 @@ export function createMap(game) {
   let camX, camTarget, drag, t, fx, idleT;
   let shownStars; // estrellas que se ven (durante la animación van por detrás de las guardadas)
   let marker; // dónde está el tren: { i, from, k }
+  let banner; // cartel de mundo nuevo
   let anim; // pasos de la animación de vuelta de una partida
   let shakeNode;
+  let shownReach; // hasta dónde estaba abierto con el mapa antiguo
+  let tipT; // cartela con lo que hay que hacer
 
   const totalW = () => LEFT * 2 + MAP_WORLDS.length * RW;
   const nodeX = (i) => LEFT + Math.floor(i / PER_WORLD) * RW + RW * ((i % PER_WORLD) + 0.5) / PER_WORLD;
   const nodeY = (i) => view.H * 0.56 + Math.sin(i * 1.3 + 0.4) * 105;
   const clampCam = (c) => Math.max(0, Math.min(totalW() - view.W, c));
+  // Parada que toca ahora: la primera sin terminar de las que ya están abiertas.
+  const nextStop = (stars) => {
+    const a = firstOpen(stars);
+    if (a >= shownReach) return a;
+    for (let i = shownReach; i < LEVELS.length; i++) if (!((stars[i] || 0) & 1)) return i;
+    return a;
+  };
   const focus = (i) => clampCam(nodeX(Math.min(i, LEVELS.length - 1)) - view.W / 2);
 
   function layout() {
@@ -57,8 +72,8 @@ export function createMap(game) {
     const stars = game.store.state.stars;
     const before = { ...stars, [res.level]: res.before };
     if (trophy(stars, w) !== trophy(before, w)) steps.push({ kind: 'trophy', w, cup: trophy(stars, w) });
-    const next = firstOpen(stars);
-    if (!(res.before & 1) && next === res.level + 1 && next < LEVELS.length) steps.push({ kind: 'open', i: next });
+    const next = nextStop(stars);
+    if (!(res.before & 1) && next === res.level + 1 && next < LEVELS.length) steps.push({ kind: 'open', i: next, world: next % PER_WORLD === 0 && next > (res.openBefore ?? 0) ? LEVELS[next].world : null });
     return steps;
   }
 
@@ -78,13 +93,21 @@ export function createMap(game) {
       game.sound('pop');
       marker = { i: step.i, from: marker.i, k: 0 };
       camTarget = focus(step.i);
+      if (step.world) {
+        game.sound('fanfare');
+        fx.confetti(view.W, 80);
+        banner = { t: 0, text: WORLD_NAMES[step.world] };
+        game.speak(['¡Mundo nuevo!', WORLD_NAMES[step.world]]);
+      }
     }
   }
 
   function play(i) {
     game.sound('click');
     game.level = i;
-    game.go('build', { trainId: game.store.state.selected });
+    const kind = LEVELS[i].kind;
+    if (kind === 'run') game.go('build', { trainId: game.store.state.selected });
+    else game.go(kind);
   }
 
   return {
@@ -97,6 +120,9 @@ export function createMap(game) {
       drag = null;
       shakeNode = null;
       const stars = game.store.state.stars;
+      shownReach = game.store.state.reach;
+      banner = null;
+      tipT = 0;
       const res = game.lastResult;
       game.lastResult = null;
       if (res) {
@@ -109,9 +135,15 @@ export function createMap(game) {
         if (anim.steps.length === 0) shownStars = { ...stars };
       } else {
         shownStars = { ...stars };
-        marker = { i: Math.min(firstOpen(stars), LEVELS.length - 1), from: 0, k: 1 };
+        marker = { i: Math.min(nextStop(stars), LEVELS.length - 1), from: 0, k: 1 };
         marker.from = marker.i;
         anim = null;
+        // Las primeras veces, se explica qué hacer.
+        if ((game.store.state.seen.map || 0) < 4) {
+          game.store.sawHelp('map');
+          tipT = 6;
+          game.speak('¡Toca la parada que brilla!');
+        }
       }
       camX = focus(marker.i);
       camTarget = camX;
@@ -125,6 +157,11 @@ export function createMap(game) {
     update(dt) {
       t += dt;
       idleT += dt;
+      tipT = Math.max(0, tipT - dt);
+      if (banner) {
+        banner.t += dt;
+        if (banner.t > 3.2) banner = null;
+      }
       fx.update(dt);
       if (anim) {
         anim.wait -= dt;
@@ -175,10 +212,11 @@ export function createMap(game) {
         const cx = LEFT + w * RW + RW / 2 - camX;
         drawAnimal(ctx, world.animals[0], LEFT + w * RW + 70 - camX, groundY + 4, { t, scale: 0.75, flip: true, walk: false });
         drawTrophy(ctx, cx, 175, 0.85, trophy(shownStars, w), t);
+        drawPill(ctx, `${w + 1}. ${tr(WORLD_NAMES[id]).replace(/[¡!]/g, '')}`, cx + 40, 236, 27, '#fffde7');
       });
 
       // La vía que une las estaciones (hasta la abierta, en color; después, apagada).
-      const open = Math.min(firstOpen(shownStars), LEVELS.length - 1);
+      const open = Math.min(Math.max(firstOpen(shownStars), shownReach), LEVELS.length - 1);
       const pts = LEVELS.map((_, i) => ({ x: nodeX(i) - camX, y: nodeY(i) }));
       const rail = (from, to, alpha) => {
         ctx.save();
@@ -217,39 +255,39 @@ export function createMap(game) {
       if (open > 0) rail(0, open, 1);
       if (open < LEVELS.length - 1) rail(open, LEVELS.length - 1, 0.4);
 
-      // Estaciones.
+      // Paradas.
+      const stop = nextStop(shownStars);
       LEVELS.forEach((lv, i) => {
         const p = pts[i];
         if (p.x < -NODE_R * 2 || p.x > view.W + NODE_R * 2) return;
         const bits = shownStars[i] || 0;
-        const unlocked = isUnlocked(shownStars, i);
-        const current = unlocked && !(bits & 1);
+        const unlocked = isUnlocked(shownStars, i, shownReach);
+        const current = i === stop;
         const shake = shakeNode && shakeNode.i === i ? Math.sin(shakeNode.t * 50) * 8 : 0;
         const pulse = current ? 1 + Math.sin(t * 5) * 0.06 : 1;
         const r = NODE_R * pulse;
         const x = p.x + shake;
+        if (current) {
+          // Un halo que late: «aquí».
+          const g = 0.5 + 0.5 * Math.sin(t * 5);
+          circle(ctx, x, p.y, r + 16 + g * 12, `rgba(255, 235, 59, ${0.55 - g * 0.3})`);
+        }
         circle(ctx, x + 6, p.y + 9, r + 3, INK);
         ctx.beginPath();
         ctx.arc(x, p.y, r, 0, Math.PI * 2);
-        inkFill(ctx, !unlocked ? '#90a4ae' : current ? '#fb8c00' : '#43a047', 3);
+        inkFill(ctx, !unlocked ? '#90a4ae' : current ? '#ffb300' : bits & 1 ? '#66bb6a' : '#29b6f6', 3);
         ctx.lineWidth = 8;
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.beginPath();
         ctx.arc(x, p.y, r - 6, 0, Math.PI * 2);
         ctx.stroke();
-        if (!unlocked) {
-          drawLock(ctx, x, p.y - 4, 62);
-        } else {
-          ctx.font = `bold 56px ${FONT}`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.lineJoin = 'round';
-          ctx.lineWidth = 9;
-          ctx.strokeStyle = INK;
-          ctx.strokeText(String(i + 1), x, p.y + 3);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(String(i + 1), x, p.y + 3);
-        }
+        ctx.save();
+        ctx.translate(x, p.y);
+        ctx.scale(pulse, pulse);
+        if (!unlocked) ctx.globalAlpha *= 0.4;
+        kindIcon(ctx, lv, t);
+        ctx.restore();
+        if (!unlocked) drawLock(ctx, x + 34, p.y + 30, 44);
         if (unlocked) drawLevelStars(ctx, x, p.y + NODE_R + 30, bits, 16, t);
         // Carrera contra el rival: banderita de cuadros.
         if (lv.race) drawFlag(ctx, x + r * 0.62, p.y - r * 0.62);
@@ -281,8 +319,8 @@ export function createMap(game) {
       fx.draw(ctx, -camX, 0);
 
       // Una mano señala la estación que toca, si el niño no hace nada.
-      if (!anim && idleT > 2.5 && firstOpen(shownStars) < LEVELS.length) {
-        const i = firstOpen(shownStars);
+      if (!anim && idleT > 2.5 && nextStop(shownStars) < LEVELS.length) {
+        const i = nextStop(shownStars);
         const k = Math.abs(Math.sin(t * 3));
         drawHand(ctx, nodeX(i) - camX + 30, nodeY(i) + 10 + k * 14, 0.9);
       }
@@ -302,6 +340,27 @@ export function createMap(game) {
       ctx.textBaseline = 'middle';
       ctx.fillText(text, sx + 76, 60);
       drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins);
+      if (tipT > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, tipT * 2);
+        caption(ctx, '¡Toca la parada que brilla!', view.W / 2, 108);
+        ctx.restore();
+      }
+      if (banner) {
+        const k = Math.min(1, banner.t / 0.3);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (3.2 - banner.t) * 3);
+        ctx.translate(view.W / 2, view.H * 0.42);
+        ctx.rotate(-0.04);
+        ctx.scale(2 - k, 2 - k);
+        burstPath(ctx, 470, 215, 20, 3);
+        inkFill(ctx, '#e53935', 7);
+        ctx.translate(0, -36);
+        comicWord(ctx, tr('¡Mundo nuevo!').toUpperCase(), 54, '#ffffff', 560);
+        ctx.translate(0, 82);
+        comicWord(ctx, tr(banner.text).toUpperCase(), 66, '#ffeb3b', 600);
+        ctx.restore();
+      }
     },
     down(p) {
       idleT = 0;
@@ -333,10 +392,12 @@ export function createMap(game) {
       if (moved || anim) return;
       for (let i = 0; i < LEVELS.length; i++) {
         if (Math.hypot(p.x - (nodeX(i) - camX), p.y - nodeY(i)) > NODE_R * 1.25) continue;
-        if (isUnlocked(game.store.state.stars, i)) play(i);
+        if (isUnlocked(game.store.state.stars, i, game.store.state.reach)) play(i);
         else {
           shakeNode = { i, t: 0.4 };
           game.sound('bonk');
+          game.speak('¡Uy! Primero termina la parada de antes.');
+          camTarget = focus(nextStop(game.store.state.stars));
         }
         return;
       }
@@ -344,11 +405,27 @@ export function createMap(game) {
     key(code, isDown) {
       if (!isDown) return;
       if (code === 'Escape') game.go('home');
-      if (code === 'Enter' || code === 'Space') play(Math.min(firstOpen(game.store.state.stars), LEVELS.length - 1));
+      if (code === 'Enter' || code === 'Space') play(Math.min(nextStop(game.store.state.stars), LEVELS.length - 1));
       if (code === 'ArrowRight') camTarget = clampCam(camTarget + 400);
       if (code === 'ArrowLeft') camTarget = clampCam(camTarget - 400);
     },
   };
+}
+
+// Dibujo de cada tipo de parada, centrado en (0, 0).
+function kindIcon(ctx, lv, t) {
+  if (lv.kind === 'cookie') {
+    drawCookie(ctx, 0, 0, 40, { color: ['rojo', 'azul', 'verde', 'amarillo'][lv.w % 4], shape: ['circulo', 'estrella', 'corazon', 'cuadrado'][lv.w % 4] });
+  } else if (lv.kind === 'numbers') {
+    drawDigits(ctx, '123', 0, 0, 50, '#ffffff');
+  } else if (lv.kind === 'rails') {
+    drawRail(ctx, ['01', '02', '12', '02'][lv.w % 4], 0, 0, 74, worldById(lv.world));
+  } else {
+    const train = getTrain('vapor');
+    const b = trainBounds(train);
+    const s = 104 / b.w;
+    drawTrain(ctx, train, -((b.minX + b.maxX) / 2) * s, 26, s, {});
+  }
 }
 
 function drawFlag(ctx, x, y) {

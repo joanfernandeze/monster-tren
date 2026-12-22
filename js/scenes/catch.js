@@ -8,7 +8,7 @@ import {
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
-import { INK, inked, inkify, fillDots } from '../comic.js';
+import { INK, inked, stamp, fillDots } from '../comic.js';
 
 // Cosas que caen: valor en monedas y peso para elegirlas al azar.
 const KINDS = [
@@ -352,5 +352,12 @@ export function createCatch(game) {
   };
 }
 
-// Con contorno de cómic.
-export const drawThing = inkify(drawThingRaw, (id, x, y, r) => [x - r * 1.7, y - r * 1.7, x + r * 1.7, y + r * 1.7, 3]);
+// Con contorno de cómic, guardado como pegatina (el giro se aplica fuera, para reutilizarla).
+export function drawThing(ctx, id, x, y, r, rot = 0, seed = 0) {
+  const v = seed % 20; // los trozos y colores se repiten cada pocos
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  stamp(ctx, `cae|${id}|${Math.round(r)}|${v}`, 0, 0, [-r * 1.7, -r * 1.7, r * 1.7, r * 1.7], (c) => drawThingRaw(c, id, 0, 0, r, 0, v), { w: 3 });
+  ctx.restore();
+}

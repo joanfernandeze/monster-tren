@@ -1,6 +1,6 @@
 // Fase B: el tren recorre la vía. Avanza solo; el niño salta y toca la bocina.
 import { RUN, SIZES, DIRT, BOSS, EXTRAS, TRACK, GADGETS } from '../config.js';
-import { getTrain, trainBounds, TRAIN_IDS } from '../trains.js';
+import { TRAINS, getTrain, trainBounds } from '../trains.js';
 import { RACE, createRace, updateRace } from '../race.js';
 import { generateTrack, barrelGroupSize, CAR_STEP, itemReach, itemWidth } from '../track.js';
 import { POWER, powerOf, placeStars, drawPowerStar, drawPowerButton } from '../powers.js';
@@ -9,7 +9,7 @@ import { createRng, shuffle } from '../rng.js';
 import {
   drawScenery, drawButton, hitButton, drawCoin, drawCoinCounter, coinCounterTarget,
   drawStation, drawBox, drawRock, drawRamp, drawMud, drawProgress, drawBarrels, drawRollBarrel, BOX_COLORS,
-  drawCar, CAR_COLORS, drawTurbo, drawBalloon, drawPlatform, drawHand, drawFence, FENCE_COLORS, fillRoundRect, circle,
+  drawCar, CAR_COLORS, drawTurbo, drawBalloon, drawPlatform, drawHand, drawFence, FENCE_COLORS, circle, starPath,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
@@ -19,15 +19,17 @@ import {
 } from '../passengers.js';
 import { createParty } from '../party.js';
 import { worldById } from '../worlds.js';
-import { LEVELS, firstOpen, STAR, levelKinds } from '../levels.js';
-import { drawTrampoline, drawBarrier, drawDrawbridge, drawCannon, cannonMouth } from '../drawGadgets.js';
+import { levelKinds } from '../levels.js';
+import { currentLevel, saveMission } from '../mission.js';
+import { drawTrampoline, drawBarrier, drawDrawbridge, drawCannon, cannonMouth, drawRope } from '../drawGadgets.js';
 import {
   createBoss, bossContact, stompBoss, updateBoss, jumpInFront, BOSS_OF, BOSS_INFO, honkBoss, shotHits,
 } from '../boss.js';
 import { drawBoss, drawShot } from '../drawBosses.js';
 import { pickMission, missionEvent } from '../missions.js';
 import { planSurprises } from '../surprises.js';
-import { panel, speedLines, createWarmer } from '../comic.js';
+import { inkFill, panel, speedLines, createWarmer } from '../comic.js';
+import { tr } from '../i18n.js';
 import {
   drawMissionHud, drawMissionCard, drawGiantDino, createDarkness, drawNightSky, drawRouteButton, drawForkSign,
   drawBridgeZone, drawCaveBack, drawCaveMouths, drawGem, GEM_COLORS, GEM_R, drawEgg,
@@ -51,13 +53,13 @@ export function createRun(game) {
   const darkness = createDarkness();
 
   let train, bb, s, th, wheelR, track, items, rng, fx, uiFx;
-  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT, startT, webT;
+  let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT, startT, hookT;
   let party, partyEndT, fireworkT, crunchTextAt;
   let world, gravity, boss, laughAt, booms;
   let coins, spots, camY, shake, arrived, arriveT, t, flying;
   let station, board;
   let mission, cardT, surprises, chaseT, dino, camShift, fork;
-  let level, eggFound, eggAlt;
+  let level, eggFound, eggAlt, introSaid;
   let runStats; // lo hecho en esta partida, para el álbum de cromos
   let race, rival, rivalBB, rivalS; // carrera contra el tren rival (solo en algunas vías)
   let zaps, rings; // rayos y ondas del superpoder (solo dibujo)
@@ -112,7 +114,7 @@ export function createRun(game) {
   }
 
   // ---------- Misión ----------
-  const hudPos = () => ({ x: view.safe.left + 20, y: 16 });
+  const hudPos = () => ({ x: view.safe.left + 116, y: 16 }); // a su izquierda, el botón de pausa
 
   const STAT_OF = { car: 'cars', box: 'boxes', jump: 'jumps', fence: 'fences' };
 
@@ -311,14 +313,14 @@ export function createRun(game) {
     onRamp = false;
     vy = RUN.jumpVel;
     game.sound('jump');
-    if (train.power === 'web') {
-      // Tren araña: lanza una telaraña al cielo al saltar.
-      webT = 0.5;
+    if (train.power === 'hook') {
+      // Súper Gancho: lanza su gancho al cielo al saltar.
+      hookT = 0.5;
       game.sound('whoosh');
     }
   }
 
-  // Tren gigante: al caer de un salto, la tierra tiembla.
+  // Súper Toro: al caer de un salto, la tierra tiembla.
   function smashLanding() {
     shake = 0.4;
     game.sound('bonk');
@@ -540,7 +542,7 @@ export function createRun(game) {
     power = { t: 0, time };
     game.sound(superPower.sound);
     game.speak(superPower.say);
-    uiFx.text(view.W / 2, 200, superPower.say.toUpperCase(), { style: 'boom', size: 46, life: 1.6 });
+    uiFx.text(view.W / 2, 200, tr(superPower.say).toUpperCase(), { style: 'boom', size: 46, life: 1.6 });
     if (k === 'blast') {
       blast();
     } else if (k === 'fly') {
@@ -608,7 +610,7 @@ export function createRun(game) {
         return false;
     }
     // Lo que se ve, según el tren.
-    if (st === 'zap') zaps.push({ x: cx, t: 0 });
+    if (st === 'comets') zaps.push({ x: cx, t: 0 });
     if (st === 'water') fx.burst(cx, -60, { count: 18, colors: ['#4fc3f7', '#e1f5fe', '#ffffff'], speed: 320, gravity: 900, life: 0.8, size: 16, up: 200 });
     else fx.burst(cx, -60, { count: 10, colors, speed: 300, gravity: 400, life: 0.8, size: 18, shape: 'star' });
     return true;
@@ -690,7 +692,7 @@ export function createRun(game) {
     if (power.t >= power.time) power = null;
   }
 
-  // Dibujo del poder en marcha, detrás del tren (globos, telaraña, imán).
+  // Dibujo del poder en marcha, detrás del tren (globos, gancho, imán).
   function drawPowerBehind(ctx, base) {
     const st = superPower.style;
     const tx = trainScreenX();
@@ -710,17 +712,12 @@ export function createRun(game) {
         drawBalloon(ctx, bx, by, 38, colors[i], t + i);
       }
     } else if (st === 'swing') {
-      // Telaraña colgada del cielo.
+      // Cuerda del gancho, colgada del cielo.
       const ax = tx + bb.maxX * s * 0.3;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(ax, top + 20);
-      ctx.lineTo(ax + 160, -20);
-      ctx.stroke();
-    } else if (st === 'magnet' || st === 'vacuum') {
+      drawRope(ctx, ax, top + 20, ax + 160, -20);
+    } else if (st === 'magnet' || st === 'vacuum' || st === 'coffee') {
       const k = (t * 2) % 1;
-      ctx.strokeStyle = st === 'magnet' ? 'rgba(229, 57, 53, 0.5)' : 'rgba(67, 160, 71, 0.5)';
+      ctx.strokeStyle = { magnet: 'rgba(229, 57, 53, 0.5)', vacuum: 'rgba(67, 160, 71, 0.5)', coffee: 'rgba(121, 85, 72, 0.5)' }[st];
       ctx.lineWidth = 6;
       for (let i = 0; i < 3; i++) {
         const r = 80 + ((k + i / 3) % 1) * 260;
@@ -738,21 +735,25 @@ export function createRun(game) {
     }
   }
 
-  // Delante del tren: sirena, llamas del cohete, rayos y ondas del rugido.
+  // Delante del tren: sirena, llamas del cohete, estrellas fugaces y ondas del rugido.
   function drawPowerFront(ctx, camX, base) {
     for (const z of zaps) {
-      // Rayo del cielo a lo que rompe.
-      const zx = z.x - camX;
-      ctx.globalAlpha = 1 - z.t / 0.4;
-      ctx.strokeStyle = '#fff176';
-      ctx.lineWidth = 12;
-      ctx.beginPath();
-      ctx.moveTo(zx + 40, 0);
-      for (let i = 1; i <= 6; i++) ctx.lineTo(zx + (i % 2 ? -30 : 30), (base * i) / 6);
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      // Estrella fugaz que cae del cielo sobre lo que rompe.
+      const k = Math.min(1, z.t / 0.22);
+      const zx = z.x - camX + 260 * (1 - k);
+      const zy = -60 + (base - 10) * k;
+      ctx.globalAlpha = z.t < 0.22 ? 1 : 1 - (z.t - 0.22) / 0.18;
+      ctx.strokeStyle = 'rgba(38, 198, 218, 0.7)';
+      ctx.lineCap = 'round';
+      for (const [w, len] of [[22, 150], [10, 210]]) {
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(zx, zy);
+        ctx.lineTo(zx + len * 0.4, zy - len);
+        ctx.stroke();
+      }
+      starPath(ctx, zx, zy, 38);
+      inkFill(ctx, '#fff59d', 4);
       ctx.globalAlpha = 1;
     }
     for (const r of rings) {
@@ -972,8 +973,8 @@ export function createRun(game) {
     if (boss.seen || boss.state !== 'wait' || boss.x - front() > 1050) return;
     boss.seen = true;
     const info = BOSS_INFO[boss.kind];
-    game.speak(`¡Cuidado, ${info.name}!${info.say ? ` ${info.say}` : ''}`);
-    uiFx.text(view.W / 2, 220, `¡${info.name.toUpperCase()}!`, { style: 'boom', size: 44, life: 2 });
+    game.speak(info.say);
+    uiFx.text(view.W / 2, 220, info.title, { style: 'boom', size: 44, life: 2 });
     game.sound(boss.kind === 'truck' ? 'laugh' : boss.kind === 'bear' || boss.kind === 'gorilla' ? 'growl' : 'boing');
   }
 
@@ -1570,7 +1571,7 @@ export function createRun(game) {
       wheelR = train.pieces.find((p) => p.type === 'wheel').w / 2;
       rng = createRng(Date.now() >>> 0);
       // La vía del mapa que toca (sin elegir: la primera sin terminar).
-      level = LEVELS[Math.min(game.level ?? firstOpen(game.store.state.stars), LEVELS.length - 1)];
+      level = currentLevel(game, 'run');
       track = generateTrack(rng, TRACK, { difficulty: level.difficulty, kinds: levelKinds(level.index) });
       world = worldById(level.world);
       game.store.nextWorld(); // cuenta la partida (para el minijuego del final)
@@ -1606,7 +1607,7 @@ export function createRun(game) {
       wheelRot = 0;
       hornT = 0;
       turboT = 0;
-      webT = 0;
+      hookT = 0;
       startT = RUN.startDelay;
       crunchTextAt = -1;
       party = null;
@@ -1627,7 +1628,7 @@ export function createRun(game) {
       // Misión (se dice en alto), sorpresas y desvío de esta partida.
       mission = pickMission(rng, track.items);
       cardT = 0;
-      game.speak(`Misión: ${mission.text}`);
+      introSaid = false;
       surprises = planSurprises(rng, track).map((sp) => ({ ...sp, state: 'wait' }));
       chaseT = 0;
       dino = null;
@@ -1636,7 +1637,7 @@ export function createRun(game) {
       runStats = { cars: 0, boxes: 0, jumps: 0, fences: 0, eggs: 0, races: 0, powers: 0, cannons: 0, bosses: [], worlds: [world.id] };
       race = null;
       if (level.race) {
-        const pool = TRAIN_IDS.filter((id) => id !== train.id);
+        const pool = TRAINS.filter((o) => o.id !== train.id && !o.gift).map((o) => o.id);
         race = createRace(track, pool[(level.index * 7 + 3) % pool.length]);
         race.intro = false;
         rival = getTrain(race.rivalId);
@@ -1671,6 +1672,11 @@ export function createRun(game) {
       relayoutStation();
     },
     // Para las pruebas en el ordenador (ver main.js).
+    // La misión se dice al cerrar el cartel de ayuda (o al empezar, si no sale).
+    started() {
+      if (!introSaid) game.speak(mission.text);
+      introSaid = true;
+    },
     debug: () => ({
       x, alt, speed, airborne, coins, turboT, party, boss, world: world.id, front: front(), back: back(), items,
       station, passengers: board.list, wagons: wagonRects(), cam: cam(), base: groundY() + camY,
@@ -1697,7 +1703,7 @@ export function createRun(game) {
       shake = Math.max(0, shake - dt);
       hornT = Math.max(0, hornT - dt);
       turboT = Math.max(0, turboT - dt);
-      webT = Math.max(0, webT - dt);
+      hookT = Math.max(0, hookT - dt);
       if (station.state === 'ahead' && x >= station.stopX - RUN.stationBrake) {
         station.state = 'braking';
         turboT = 0;
@@ -1714,9 +1720,9 @@ export function createRun(game) {
         for (let i = 0; i < 2; i++) fx.flame(back() + 10, -(alt + th * 0.3), speed * 0.2);
       }
       if (train.power === 'spark' && speed > 150 && !arrived && Math.random() < 0.7) {
-        // Tren rayo: va soltando chispas amarillas.
+        // Súper Cometa: va dejando un rastro de estrellas.
         fx.burst(back() + 10, -(alt + th * (0.2 + Math.random() * 0.6)), {
-          count: 1, colors: ['#ffd600', '#fff59d', '#ffffff'], speed: 70, gravity: 0, life: 0.45, size: 16, shape: 'star',
+          count: 1, colors: ['#26c6da', '#fff59d', '#ffffff'], speed: 70, gravity: 0, life: 0.55, size: 18, shape: 'star',
         });
       }
       updateMovers(dt);
@@ -1744,10 +1750,8 @@ export function createRun(game) {
       if (arrived && arriveT === 0 && track.length + 200 - x < 4) {
         arriveT = 0.001;
         // Estrellas de la vía: llegar, misión cumplida y huevo dorado.
-        const before = game.store.state.stars[level.index] || 0;
-        game.store.completeLevel(level.index, STAR.arrive | (mission.complete ? STAR.mission : 0) | (eggFound ? STAR.egg : 0));
+        saveMission(game, level, { good: mission.complete, egg: eggFound, extra: { race: race ? race.state : null, boss: boss.kind } });
         game.store.addStats(runStats);
-        game.lastResult = { level: level.index, before, after: game.store.state.stars[level.index] || 0, race: race ? race.state : null, boss: boss.kind };
         addDirt(DIRT.base);
         game.sound('fanfare');
         uiFx.confetti(view.W, 90);
@@ -1850,26 +1854,17 @@ export function createRun(game) {
       for (const sh of boss.shots) drawShot(ctx, sh, sh.x - camX, base - sh.alt);
       const bounce = !airborne && speed > 20 ? Math.abs(Math.sin(t * 14)) * 4 : 0;
       if (!cannon) drawRiders(ctx, camX, base, bounce);
-      if (webT > 0) {
-        // Hilo de telaraña desde el morro hasta arriba del todo, con la red pegada al cielo.
-        const k = webT / 0.5;
-        const wx0 = trainScreenX() + bb.maxX * s * 0.5;
-        const wy0 = base - alt - th * 0.8;
-        const wx1 = wx0 + 220;
-        const wy1 = 110 + (1 - k) * 20;
+      if (hookT > 0) {
+        // La cuerda sale disparada hacia arriba con el gancho en la punta.
+        const k = hookT / 0.5;
+        const wx0 = trainScreenX() + bb.maxX * s * 0.3;
+        const wy0 = base - alt - th * 0.9;
+        const out = Math.min(1, (1 - k) * 3);
+        const wx1 = wx0 + 220 * out;
+        const wy1 = wy0 + (90 - wy0) * out;
         ctx.save();
-        ctx.globalAlpha = Math.min(1, k * 2);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(wx0, wy0);
-        ctx.lineTo(wx1, wy1);
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2;
-          ctx.moveTo(wx1, wy1);
-          ctx.lineTo(wx1 + Math.cos(a) * 34, wy1 + Math.sin(a) * 34);
-        }
-        ctx.stroke();
+        ctx.globalAlpha = Math.min(1, k * 3);
+        drawRope(ctx, wx0, wy0, wx1, wy1, 30);
         ctx.restore();
       }
       if (power) drawPowerBehind(ctx, base);

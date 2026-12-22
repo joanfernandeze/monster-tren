@@ -3,13 +3,16 @@
 // se convierte en puente; con una falsa, el tren se cae al hueco (12 finales distintos), lo
 // rescatan y se vuelve a preguntar con ayuda (contando juntos). Lógica en counting.js.
 import {
-  makeQuestion, questionText, helpCount, numberWord, tripEndings, ENDINGS, GAPS_PER_TRIP, COUNT_COINS, isLearned, MAX_NUM,
+  makeQuestion, questionText, helpCount, tripEndings, ENDINGS, GAPS_PER_TRIP, COUNT_COINS, isLearned, MAX_NUM,
 } from '../counting.js';
-import { drawScenery, drawButton, hitButton, drawCoinCounter, drawStation, circle } from '../draw.js';
+import { drawScenery, drawCoinCounter, drawStation, drawBalloon, circle } from '../draw.js';
+import { drawEgg } from '../drawExtras.js';
+import { PRAISE, numberPhrases as P } from '../phrases.js';
+import { currentLevel, saveMission } from '../mission.js';
 import { drawTrain } from '../drawTrain.js';
 import { inkFill } from '../comic.js';
 import { getTrain, trainBounds } from '../trains.js';
-import { WORLDS } from '../worlds.js';
+import { WORLDS, worldById } from '../worlds.js';
 import { createRng } from '../rng.js';
 import { addSpots } from '../dirt.js';
 import { createFx } from '../fx.js';
@@ -24,7 +27,8 @@ const GAP_EVERY = 1900;
 const STONE_R = 64;
 const STONE_DX = 160;
 const BOARD_TOP = 74;
-const PRAISE = ['¡Muy bien!', '¡Genial!', '¡Bravo!', '¡Eso es!', '¡Sí, señor!'];
+const GOOD_TRIP = 5; // aciertos a la primera para la segunda estrella
+const EGG_R = 36;
 const SPLASH = {
   volcan: ['#ff5722', '#ff9800', '#ffeb3b'], mar: ['#4fc3f7', '#ffffff', '#0288d1'], barro: ['#6d4c2f', '#8d6e63'],
   nieve: ['#ffffff', '#e3f2fd'], gelatina: ['#66bb6a', '#a5d6a7'], nubes: ['#ffffff'], telarana: ['#ffffff'],
@@ -34,15 +38,13 @@ const SPLASH = {
 
 export function createNumbers(game) {
   const { view } = game;
-  const homeBtn = { x: 0, y: 0, r: 44, color: '#1e88e5', icon: 'home', pressed: false };
   let t, rng, fx, uiFx, world, train, bb, s, trainW, trainH;
   let x, speed, camX, base, phase, pt, gaps, cur, stones, help, tries, sayQ, board;
+  let level, egg; // parada del mapa (null: viaje suelto desde Mis números) y huevo dorado escondido
   let dy, vy, rot, spots, spotColor, cherry, heli, balloons, ending, stats, earned, learnedBefore, stationX, prevQ, shake;
 
   function layout() {
     base = Math.round(view.H * 0.68);
-    homeBtn.x = view.safe.left + 60;
-    homeBtn.y = 56;
   }
 
   // ---------- Voz ----------
@@ -77,7 +79,7 @@ export function createNumbers(game) {
         say('¡Vamos a contar juntos!', 0.1);
       } else {
         help = null;
-        say(`Busca el ${numberWord(g.q.answer)}.`, 0.2);
+        say(P.where(g.q.answer), 0.2);
       }
     }
   }
@@ -92,10 +94,9 @@ export function createNumbers(game) {
     const n = q.type === 'next' ? (help.upto <= q.seq.length ? q.seq[help.upto - 1] : q.answer) : help.upto;
     if (q.type === 'next' && help.upto === 1) help.total = q.seq.length + 1;
     if (help.upto >= help.total) {
-      const w = numberWord(q.answer);
-      say(q.type === 'next' ? `¡${cap(w)}! ¿Dónde está el ${w}?` : `¡Son ${w}! ¿Dónde está el ${w}?`);
+      say([q.type === 'next' || q.answer === 1 ? P.name(q.answer) : P.total(q.answer), P.where(q.answer)]);
     } else {
-      say(cap(numberWord(n)));
+      say(P.name(n));
     }
   }
 
@@ -111,12 +112,12 @@ export function createNumbers(game) {
     if (right) {
       game.sound('yay');
       const praise = PRAISE[Math.floor(rng() * PRAISE.length)];
-      say(`${praise} ¡El ${numberWord(stone.n)}!`);
+      say([praise, P.yes(stone.n)]);
       stats[cur] = { n: stone.n, first: isFirst };
       for (const o of stones) if (o !== stone) o.pop = 0.001;
     } else {
       game.sound('no');
-      say(`Ese es el ${numberWord(stone.n)}.`);
+      say(P.that(stone.n));
       stone.wrong = true;
       tries += 1;
     }
@@ -334,11 +335,32 @@ export function createNumbers(game) {
     const fresh = [];
     for (let n = 1; n <= MAX_NUM; n++) if (isLearned(nums, n) && !learnedBefore.has(n)) fresh.push(n);
     stats.learned = fresh;
-    if (fresh.length) say(`¡Has llegado! ¡Ya sabes el ${fresh.map((n) => numberWord(n)).join(' y el ')}!`, 0.4);
-    else say('¡Has llegado a la estación! ¡Muy bien!', 0.4);
+    say(['¡Has llegado a la estación!', ...(fresh.length ? fresh.slice(0, 3).map((n) => P.learned(n)) : ['¡Muy bien!'])], 0.4);
+    if (level) {
+      game.store.addStats({ eggs: egg.found ? 1 : 0, worlds: [level.world] });
+      saveMission(game, level, { good: stats.filter((o) => o.first).length >= GOOD_TRIP, egg: egg.found });
+    }
+  }
+
+  // ---------- Huevo dorado ----------
+  // Cuelga de un globo sobre la vía, entre dos huecos: se toca al pasar.
+  const eggPos = () => ({ x: egg.x - camX, y: base - 330 + Math.sin(t * 1.8) * 18 });
+  const eggSeen = () => level && !egg.found && egg.x - camX > -80 && egg.x - camX < view.W + 80;
+
+  function catchEgg() {
+    const p = eggPos();
+    egg.found = true;
+    game.sound('yay');
+    game.speak('¡Huevo dorado!');
+    uiFx.burst(p.x, p.y, { count: 34, colors: ['#ffeb3b', '#ffffff', '#ff9800'], speed: 480, gravity: 300, life: 1.1, size: 22, shape: 'star' });
+    uiFx.text(view.W / 2, 220, '¡HUEVO DORADO!', { style: 'boom', size: 48, life: 1.7 });
   }
 
   function leave() {
+    if (level) {
+      game.go('reward', { coins: 0, earned });
+      return;
+    }
     const freshStickers = game.store.checkAlbum();
     if (freshStickers.length) game.go('album', { fresh: freshStickers, after: 'numhome' });
     else game.go('numhome', { learned: stats.learned || [] });
@@ -353,19 +375,16 @@ export function createNumbers(game) {
     return y + Math.sin(t * 2.2 + st.seed * 2) * 6;
   }
 
-  function cap(w) {
-    return w.charAt(0).toUpperCase() + w.slice(1);
-  }
-
   return {
-    enter() {
+    enter({ free = false } = {}) {
       layout();
       t = 0;
       rng = createRng(Date.now() >>> 0);
       fx = createFx();
       uiFx = createFx();
       const c = game.store.state.count;
-      world = WORLDS[c.trips % WORLDS.length];
+      level = free ? null : currentLevel(game, 'numbers');
+      world = level ? worldById(level.world) : WORLDS[c.trips % WORLDS.length];
       game.music('run', world.tune);
       train = getTrain(game.store.state.selected);
       bb = trainBounds(train);
@@ -381,6 +400,7 @@ export function createNumbers(game) {
         gaps.push({ x0, x1: x0 + GAP_W, kind: kinds[i], q: null, bridge: null, plank: null, st: {} });
       }
       stationX = gaps[gaps.length - 1].x1 + 1500;
+      egg = { found: false, x: gaps[2 + Math.floor(rng() * 4)].x1 + 820 };
       cur = 0;
       x = 300;
       speed = 0;
@@ -405,10 +425,10 @@ export function createNumbers(game) {
       earned = 0;
       learnedBefore = new Set();
       for (let n = 1; n <= MAX_NUM; n++) if (isLearned(c.nums, n)) learnedBefore.add(n);
-      say('¡Al tren de los números! ¡Chu, chu!', 0.3);
+      say('¡El tren de los números!', 0.3);
     },
     resize: layout,
-    debug: () => ({ phase, x, dy, rot, cur, q: gaps[cur] && gaps[cur].q, stones, help, tries, gaps, stats, earned, ending: ending && ending.e.id }),
+    debug: () => ({ phase, x, dy, rot, cur, q: gaps[cur] && gaps[cur].q, stones, help, tries, gaps, stats, earned, egg, ending: ending && ending.e.id }),
     update(dt) {
       t += dt;
       pt += dt;
@@ -583,6 +603,17 @@ export function createNumbers(game) {
       }
       fx.draw(ctx);
       ctx.restore();
+      if (eggSeen()) {
+        const p = eggPos();
+        drawBalloon(ctx, p.x, p.y - 100, 42, '#ec407a', t);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - 50);
+        ctx.lineTo(p.x, p.y - EGG_R);
+        ctx.stroke();
+        drawEgg(ctx, p.x, p.y, EGG_R, t);
+      }
       // Panel de la pregunta
       board = null;
       const g = gaps[cur];
@@ -603,14 +634,16 @@ export function createNumbers(game) {
           inkFill(ctx, i === cur ? '#ffffff' : 'rgba(255, 255, 255, 0.6)', 2);
         }
       }
-      drawButton(ctx, homeBtn, t);
       drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins);
       uiFx.draw(ctx);
     },
     down(p) {
-      if (hitButton(homeBtn, p)) {
-        homeBtn.pressed = true;
-        return;
+      if (eggSeen()) {
+        const e = eggPos();
+        if (Math.hypot(p.x - e.x, p.y - (e.y - 40)) < 105) {
+          catchEgg();
+          return;
+        }
       }
       if (board && (Math.hypot(p.x - board.speaker.x, p.y - board.speaker.y) < board.speaker.r * 1.4
         || (p.x > board.x && p.x < board.x + board.w && p.y > board.y && p.y < board.y + board.h))) {
@@ -633,20 +666,8 @@ export function createNumbers(game) {
       }
       if (best) choose(best);
     },
-    up() {
-      if (homeBtn.pressed) {
-        homeBtn.pressed = false;
-        hush();
-        game.sound('click');
-        game.go('numhome');
-      }
-    },
     key(code, isDown) {
       if (!isDown) return;
-      if (code === 'Escape') {
-        game.go('numhome');
-        return;
-      }
       const m = /^Digit(\d)$/.exec(code);
       if (m && phase === 'ask') {
         const st = stones.find((o) => !o.gone && o.n % 10 === Number(m[1]));

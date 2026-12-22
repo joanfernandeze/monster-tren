@@ -447,6 +447,14 @@ function drawDeco(ctx, W, groundY, scroll, kind, t) {
   }
 }
 
+// Un adorno suelto (los del tablero de vías). v: variante.
+export function drawDecoItem(ctx, kind, x, base, s, v = 0) {
+  const info = DECO_INFO[kind];
+  if (!info) return;
+  const k = v % info.variants;
+  stamp(ctx, `deco|${kind}|${s}|${k}|0`, x, base, [-88 * s, -196 * s, 88 * s, 16 * s], (c) => DECO[kind](c, 0, 0, s, k, 0), { w: 5, loose: true });
+}
+
 // variants: cuántos dibujos distintos salen según el sitio; period y frames: los que se mueven.
 const DECO_INFO = {
   tree: { variants: 1 }, cactus: { variants: 1 }, pine: { variants: 4 }, palm: { variants: 1 },
@@ -797,6 +805,87 @@ export function drawIcon(ctx, icon, r) {
       ctx.lineTo(r * 0.55, r * 0.55);
       ctx.stroke();
     }
+  } else if (icon === 'pause') {
+    ctx.rect(-r * 0.36, -r * 0.42, r * 0.26, r * 0.84);
+    ctx.rect(r * 0.1, -r * 0.42, r * 0.26, r * 0.84);
+    ctx.fill();
+  } else if (icon === 'help') {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${r * 1.15}px ${FONT}`;
+    ctx.fillText('?', 0, r * 0.06);
+  } else if (icon === 'retry') {
+    // Flecha que da la vuelta.
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = r * 0.18;
+    ctx.lineCap = 'round';
+    ctx.arc(0, r * 0.03, r * 0.36, -0.35, Math.PI * 1.45);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(r * 0.12, -r * 0.58);
+    ctx.lineTo(r * 0.2, -r * 0.08);
+    ctx.lineTo(-r * 0.26, -r * 0.28);
+    ctx.closePath();
+    ctx.fill();
+  } else if (icon === 'map') {
+    // Mapa plegado con un camino.
+    ctx.moveTo(-r * 0.55, -r * 0.3);
+    ctx.lineTo(-r * 0.18, -r * 0.44);
+    ctx.lineTo(r * 0.18, -r * 0.3);
+    ctx.lineTo(r * 0.55, -r * 0.44);
+    ctx.lineTo(r * 0.55, r * 0.32);
+    ctx.lineTo(r * 0.18, r * 0.46);
+    ctx.lineTo(-r * 0.18, r * 0.32);
+    ctx.lineTo(-r * 0.55, r * 0.46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.setLineDash([r * 0.12, r * 0.1]);
+    ctx.strokeStyle = '#e53935';
+    ctx.lineWidth = r * 0.09;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.4, r * 0.18);
+    ctx.quadraticCurveTo(-r * 0.05, -r * 0.3, r * 0.34, -r * 0.1);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (icon === 'parents') {
+    // Una persona grande y una pequeña.
+    ctx.arc(-r * 0.18, -r * 0.28, r * 0.19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-r * 0.18, r * 0.36, r * 0.36, Math.PI, 0);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(r * 0.34, r * 0.02, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(r * 0.34, r * 0.42, r * 0.24, Math.PI, 0);
+    ctx.fill();
+  } else if (icon === 'speaker') {
+    ctx.moveTo(-r * 0.5, -r * 0.16);
+    ctx.lineTo(-r * 0.24, -r * 0.16);
+    ctx.lineTo(r * 0.06, -r * 0.42);
+    ctx.lineTo(r * 0.06, r * 0.42);
+    ctx.lineTo(-r * 0.24, r * 0.16);
+    ctx.lineTo(-r * 0.5, r * 0.16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = r * 0.1;
+    ctx.lineCap = 'round';
+    for (const rr of [0.24, 0.44]) {
+      ctx.beginPath();
+      ctx.arc(r * 0.12, 0, r * rr, -0.8, 0.8);
+      ctx.stroke();
+    }
+  } else if (icon === 'check') {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = r * 0.22;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.moveTo(-r * 0.38, r * 0.02);
+    ctx.lineTo(-r * 0.1, r * 0.3);
+    ctx.lineTo(r * 0.42, -r * 0.3);
+    ctx.stroke();
   } else if (icon === 'horn') {
     // Bocina: boquilla, tubo y campana, con ondas de sonido.
     ctx.moveTo(-r * 0.55, -r * 0.12);

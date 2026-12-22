@@ -1,8 +1,14 @@
 // Sonidos sintetizados con Web Audio (sin archivos).
 // En iOS el audio solo puede arrancar dentro de un toque: unlockAudio() se llama en cada toque.
 let ac = null;
-let master = null;
+let master = null; // efectos
+let voiceGain = null; // voz
+let out = null; // salida (con un limitador, para que no sature)
 let noiseBuf = null;
+const vol = { music: 0.7, sfx: 1, voice: 1 };
+const MUSIC_K = 0.47; // la música va siempre por debajo de los efectos y de la voz
+const DUCK = 0.3; // lo que queda de la música mientras se habla
+let ducked = false;
 
 export function unlockAudio() {
   try {
@@ -10,15 +16,25 @@ export function unlockAudio() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       ac = new AC();
+      out = ac.destination;
+      if (ac.createDynamicsCompressor) {
+        out = ac.createDynamicsCompressor();
+        out.threshold.value = -8;
+        out.ratio.value = 6;
+        out.connect(ac.destination);
+      }
       master = ac.createGain();
-      master.gain.value = 0.6;
-      master.connect(ac.destination);
+      master.gain.value = 0.6 * vol.sfx;
+      master.connect(out);
+      voiceGain = ac.createGain();
+      voiceGain.gain.value = 1.25 * vol.voice;
+      voiceGain.connect(out);
       const silent = ac.createBufferSource();
       silent.buffer = ac.createBuffer(1, 1, 22050);
       silent.connect(ac.destination);
       silent.start(0);
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state !== 'running') ac.resume(); // en el iPhone también puede quedar «interrupted»
     syncMusic();
   } catch {
     ac = null;
@@ -208,22 +224,32 @@ const SOUNDS = {
   },
 };
 
-// Voz: dice en alto la misión (para quien aún no sabe leer). Si el aparato no tiene voz, nada.
-export function speak(text) {
-  try {
-    const ss = window.speechSynthesis;
-    if (!ss) return;
-    ss.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'es-ES';
-    const voice = ss.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith('es'));
-    if (voice) u.voice = voice;
-    u.rate = 0.95;
-    u.pitch = 1.15;
-    ss.speak(u);
-  } catch {
-    // Sin voz: el juego sigue igual.
-  }
+// Para la voz (voice.js): el contexto de audio y por dónde sale, si ya está en marcha.
+export function voiceOut() {
+  return ac && voiceGain ? { ac, node: voiceGain, volume: vol.voice } : null;
+}
+
+// Baja la música mientras se habla y la vuelve a subir después.
+export function duckMusic(on) {
+  if (ducked === on) return;
+  ducked = on;
+  applyMusicVolume(on ? 0.12 : 0.5);
+}
+
+function applyMusicVolume(time = 0.05) {
+  if (!musicGain) return;
+  const v = vol.music * MUSIC_K * (ducked ? DUCK : 1);
+  musicGain.gain.cancelScheduledValues(ac.currentTime);
+  musicGain.gain.setTargetAtTime(v, ac.currentTime, time);
+}
+
+// Volúmenes de la zona de padres (0 a 1).
+export function setVolumes(v) {
+  Object.assign(vol, v);
+  if (!ac) return;
+  master.gain.setTargetAtTime(0.6 * vol.sfx, ac.currentTime, 0.03);
+  voiceGain.gain.setTargetAtTime(1.25 * vol.voice, ac.currentTime, 0.03);
+  applyMusicVolume();
 }
 
 // ---------- Música ----------
@@ -293,8 +319,8 @@ function syncMusic() {
   playing = key;
   if (!musicGain) {
     musicGain = ac.createGain();
-    musicGain.gain.value = 0.55;
-    musicGain.connect(master);
+    musicGain.gain.value = vol.music * MUSIC_K;
+    musicGain.connect(out);
   }
   if (key) {
     const song = SONGS[wanted.name];

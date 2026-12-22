@@ -34,72 +34,30 @@ function clipped(ctx, fn) {
   ctx.restore();
 }
 
-// Telaraña: radios desde (cx, cy) y anillos combados hacia el centro. Solo el trazado.
-function webPath(ctx, cx, cy, R, spokes = 8, rings = 4, a0 = 0) {
-  ctx.beginPath();
-  for (let i = 0; i < spokes; i++) {
-    const a = a0 + (i * Math.PI * 2) / spokes;
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
-  }
-  for (let k = 1; k <= rings; k++) {
-    const r = (R * k) / rings;
-    for (let i = 0; i <= spokes; i++) {
-      const a = a0 + (i * Math.PI * 2) / spokes;
-      const px = cx + Math.cos(a) * r;
-      const py = cy + Math.sin(a) * r;
-      if (i === 0) {
-        ctx.moveTo(px, py);
-      } else {
-        const am = a - Math.PI / spokes;
-        ctx.quadraticCurveTo(cx + Math.cos(am) * r * 0.86, cy + Math.sin(am) * r * 0.86, px, py);
-      }
-    }
-  }
-}
-
-function strokeWeb(ctx, cx, cy, R, color, lw, a0 = 0) {
-  webPath(ctx, cx, cy, R, 8, 4, a0);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
-  ctx.stroke();
-}
-
-// Araña de dibujos animados, simpática, con ojos grandes (s = escala).
-function cartoonSpider(ctx, x, y, s, color = '#212121') {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 6 * s;
+// Gancho de tres puntas, solo el trazado (centrado en (cx, cy), de tamaño r).
+function hookPath(ctx, cx, cy, r) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
-      ctx.moveTo(x + side * 12 * s, y + (i - 1.5) * 7 * s);
-      ctx.lineTo(x + side * (30 + i * 3) * s, y - (16 - i * 9) * s);
-      ctx.lineTo(x + side * (44 + i * 2) * s, y + (6 + i * 6) * s);
-    }
-  }
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(x, y, 22 * s, 19 * s, 0, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  for (const ex of [-8, 8]) {
-    circle(ctx, x + ex * s, y - 4 * s, 7 * s, '#ffffff');
-    circle(ctx, x + ex * s, y - 3 * s, 3.5 * s, '#212121');
-  }
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.5 * s;
-  ctx.beginPath();
-  ctx.arc(x, y + 5 * s, 7 * s, 0.2 * Math.PI, 0.8 * Math.PI);
-  ctx.stroke();
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx, cy + r * 0.75);
+  ctx.moveTo(cx - r * 0.8, cy);
+  ctx.quadraticCurveTo(cx - r * 0.75, cy + r * 0.85, cx, cy + r * 0.8);
+  ctx.quadraticCurveTo(cx + r * 0.75, cy + r * 0.85, cx + r * 0.8, cy);
+  ctx.moveTo(cx - r * 0.28, cy - r);
+  ctx.lineTo(cx + r * 0.28, cy - r);
 }
 
-// Rayo clásico en zigzag, centrado en (cx, cy), de alto s.
-function boltPath(ctx, cx, cy, s) {
-  const pts = [[0.12, -0.5], [-0.3, 0.06], [-0.03, 0.06], [-0.14, 0.5], [0.32, -0.1], [0.05, -0.1]];
+// Cola de cometa hacia la izquierda, con tres puntas. r: medio alto; len: largo.
+function cometPath(ctx, x, y, r, len = r * 3.4) {
   ctx.beginPath();
-  pts.forEach(([px, py], i) => (i ? ctx.lineTo(cx + px * s, cy + py * s) : ctx.moveTo(cx + px * s, cy + py * s)));
+  ctx.moveTo(x + r * 0.2, y - r * 0.8);
+  ctx.quadraticCurveTo(x - len * 0.4, y - r * 0.9, x - len, y - r * 0.55);
+  ctx.quadraticCurveTo(x - len * 0.7, y - r * 0.3, x - len * 0.55, y - r * 0.22);
+  ctx.quadraticCurveTo(x - len * 0.9, y - r * 0.05, x - len * 1.05, y + r * 0.12);
+  ctx.quadraticCurveTo(x - len * 0.7, y + r * 0.18, x - len * 0.55, y + r * 0.3);
+  ctx.quadraticCurveTo(x - len * 0.8, y + r * 0.55, x - len * 0.92, y + r * 0.8);
+  ctx.quadraticCurveTo(x - len * 0.35, y + r * 0.95, x + r * 0.2, y + r * 0.8);
   ctx.closePath();
 }
 
@@ -851,152 +809,256 @@ const SHAPES = {
     ctx.fill();
     circle(ctx, 0, -h / 2 + 10, 8, c.steel);
   },
-  // ---------- Tren araña ----------
-  webbody(ctx, w, h, c) {
-    roundRectPath(ctx, -w / 2, -h / 2, w, h, 18);
+  // ---------- Súper Gancho: morado y amarillo, con cabrestante y visor ----------
+  hookbody(ctx, w, h, c) {
+    // Cuerpo con el morro en cuña, a franjas en ángulo.
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 + 16, -h / 2);
+      ctx.lineTo(w / 2 - 34, -h / 2);
+      ctx.quadraticCurveTo(w / 2, -h / 2, w / 2, -h * 0.1);
+      ctx.lineTo(w / 2, h / 2);
+      ctx.lineTo(-w / 2, h / 2);
+      ctx.lineTo(-w / 2, -h / 2 + 16);
+      ctx.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + 16, -h / 2);
+      ctx.closePath();
+    };
+    path();
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    if (!c.detail) return;
+    clipped(ctx, () => {
+      ctx.fillStyle = c.dark;
+      ctx.fillRect(-w / 2, h * 0.24, w, h * 0.3);
+      ctx.fillStyle = c.accent;
+      for (const fx0 of [-0.44, -0.33, 0.27, 0.38]) {
+        ctx.beginPath();
+        ctx.moveTo(fx0 * w, -h / 2);
+        ctx.lineTo(fx0 * w + 16, -h / 2);
+        ctx.lineTo(fx0 * w + 44, h * 0.24);
+        ctx.lineTo(fx0 * w + 28, h * 0.24);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fillRect(-w / 2, -h / 2 + 10, w, h * 0.1);
+    });
+    // Escudo redondo con un gancho.
+    circle(ctx, 0, -h * 0.06, h * 0.34, c.dark);
+    circle(ctx, 0, -h * 0.06, h * 0.29, c.accent);
+    hookPath(ctx, 0, -h * 0.06, h * 0.23);
+    ctx.lineWidth = h * 0.075;
+    ctx.strokeStyle = c.dark;
+    ctx.stroke();
+  },
+  visorcabin(ctx, w, h, c) {
+    // Un casco: cúpula redonda, cresta y un visor ancho que brilla.
+    const dome = () => {
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, h / 2);
+      ctx.lineTo(-w / 2, -h * 0.12);
+      ctx.bezierCurveTo(-w / 2, -h * 0.56, w / 2, -h * 0.56, w / 2, -h * 0.12);
+      ctx.lineTo(w / 2, h / 2);
+      ctx.closePath();
+    };
+    dome();
     ctx.fillStyle = c.main;
     ctx.fill();
     if (!c.detail) return;
     clipped(ctx, () => {
       ctx.fillStyle = c.accent;
-      ctx.fillRect(-w / 2, h * 0.14, w, h);
-      strokeWeb(ctx, 0, -h * 0.05, w * 0.62, 'rgba(0, 0, 0, 0.55)', 3);
+      ctx.fillRect(-w * 0.07, -h / 2, w * 0.14, h * 0.32);
+      ctx.fillStyle = c.dark;
+      ctx.fillRect(-w / 2, h * 0.3, w, h * 0.22);
     });
-    cartoonSpider(ctx, 0, -h * 0.05, h * 0.016);
-  },
-  maskcabin(ctx, w, h, c) {
-    const roof = h * 0.14;
-    roundRectPath(ctx, -w / 2, -h / 2 + roof * 0.5, w, h - roof * 0.5, 18);
-    ctx.fillStyle = c.main;
-    ctx.fill();
-    roundRectPath(ctx, -w / 2, -h / 2, w, roof, 8);
+    roundRectPath(ctx, -w * 0.4, -h * 0.2, w * 0.84, h * 0.3, h * 0.13);
     ctx.fillStyle = c.dark;
     ctx.fill();
-    if (!c.detail) return;
-    roundRectPath(ctx, -w / 2, -h / 2 + roof * 0.5, w, h - roof * 0.5, 18);
-    clipped(ctx, () => strokeWeb(ctx, 0, -h * 0.12, w * 0.75, 'rgba(0, 0, 0, 0.5)', 3, Math.PI / 8));
-    // Dos ojos blancos grandes con borde negro, como una máscara.
-    for (const sd of [-1, 1]) {
-      ctx.save();
-      ctx.translate(sd * w * 0.2, -h * 0.1);
-      ctx.rotate(sd * 0.5);
+    roundRectPath(ctx, -w * 0.35, -h * 0.155, w * 0.74, h * 0.21, h * 0.1);
+    ctx.fillStyle = '#4dd0e1';
+    ctx.fill();
+    clipped(ctx, () => {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
       ctx.beginPath();
-      ctx.ellipse(0, 0, w * 0.17, h * 0.13, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#212121';
+      ctx.moveTo(-w * 0.2, -h * 0.2);
+      ctx.lineTo(-w * 0.08, -h * 0.2);
+      ctx.lineTo(-w * 0.18, h * 0.1);
+      ctx.lineTo(-w * 0.3, h * 0.1);
       ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, w * 0.13, h * 0.095, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.restore();
-    }
+    });
+    ctx.fillStyle = c.accent;
+    for (const gx of [-0.24, 0, 0.24]) ctx.fillRect(gx * w - 9, h * 0.36, 18, 8);
   },
-  spider(ctx, w, h, c) {
-    // Araña mascota sentada encima, saludando.
-    if (!c.detail) {
+  winch(ctx, w, h, c) {
+    // Cabrestante: tambor de cuerda, brazo y el gancho colgando.
+    const bx = -w * 0.24;
+    ctx.fillStyle = own(c, c.dark);
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, h / 2);
+    ctx.lineTo(-w * 0.36, -h * 0.05);
+    ctx.lineTo(-w * 0.12, -h * 0.05);
+    ctx.lineTo(0, h / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = own(c, c.accent);
+    ctx.lineWidth = h * 0.17;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx, 0);
+    ctx.lineTo(w * 0.16, -h * 0.4);
+    ctx.lineTo(w * 0.36, -h * 0.4);
+    ctx.stroke();
+    circle(ctx, bx, 0, h * 0.34, c.detail ? c.dark : c.main);
+    if (c.detail) {
+      circle(ctx, bx, 0, h * 0.26, '#d7ccc8');
+      circle(ctx, bx, 0, h * 0.13, '#a1887f');
+      ctx.strokeStyle = '#d7ccc8';
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.ellipse(0, h * 0.1, w * 0.45, h * 0.4, 0, 0, Math.PI * 2);
-      ctx.fillStyle = c.main;
+      ctx.moveTo(w * 0.36, -h * 0.36);
+      ctx.lineTo(w * 0.36, -h * 0.08);
+      ctx.stroke();
+    }
+    hookPath(ctx, w * 0.36, h * 0.18, h * 0.3);
+    ctx.lineWidth = h * 0.12;
+    ctx.strokeStyle = c.detail ? '#cfd8dc' : c.main;
+    ctx.stroke();
+  },
+  // ---------- Súper Toro: marrón y crema, con cuernos, aro y guantes ----------
+  bullbody(ctx, w, h, c) {
+    const top = -h / 2 + 22;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, h / 2);
+    ctx.lineTo(-w / 2, top + 26);
+    ctx.quadraticCurveTo(-w * 0.44, top - 4, -w * 0.18, top + 6);
+    ctx.quadraticCurveTo(w * 0.1, top + 10, w * 0.24, -h / 2 + 6);
+    ctx.quadraticCurveTo(w * 0.46, -h / 2 - 2, w / 2, top + 34);
+    ctx.lineTo(w / 2, h / 2);
+    ctx.closePath();
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    if (!c.detail) return;
+    clipped(ctx, () => {
+      // Tripa clara y cinturón de campeón.
+      ctx.fillStyle = c.accent;
+      ctx.beginPath();
+      ctx.ellipse(-w * 0.02, h * 0.62, w * 0.5, h * 0.42, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#c62828';
+      ctx.fillRect(-w / 2, h * 0.08, w, h * 0.17);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(w * 0.26, -h * 0.28, w * 0.13, h * 0.08, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = c.dark;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(w * 0.12, -h * 0.02, h * 0.3, Math.PI * 1.25, Math.PI * 1.7);
+      ctx.moveTo(-w * 0.3, -h * 0.12);
+      ctx.quadraticCurveTo(-w * 0.24, -h * 0.02, -w * 0.16, -h * 0.08);
+      ctx.stroke();
+    });
+    circle(ctx, -w * 0.02, h * 0.165, h * 0.2, '#ff8f00');
+    circle(ctx, -w * 0.02, h * 0.165, h * 0.16, '#ffd54f');
+    starPath(ctx, -w * 0.02, h * 0.165, h * 0.11);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  },
+  bullcabin(ctx, w, h, c) {
+    // La cabina es su cabeza: ojos simpáticos y hocico con aro.
+    roundRectPath(ctx, -w / 2, -h / 2, w, h, 34);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    if (!c.detail) return;
+    for (const s of [-1, 1]) {
+      circle(ctx, s * w * 0.2, -h * 0.16, w * 0.14, '#ffffff');
+      circle(ctx, s * w * 0.2 + w * 0.03, -h * 0.13, w * 0.07, '#3e2723');
+      circle(ctx, s * w * 0.2 + w * 0.05, -h * 0.16, w * 0.024, '#ffffff');
+      // Cejas decididas
+      ctx.strokeStyle = c.dark;
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(s * w * 0.34, -h * 0.34);
+      ctx.lineTo(s * w * 0.09, -h * 0.29);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, h * 0.23, w * 0.42, h * 0.23, 0, 0, Math.PI * 2);
+    ctx.fillStyle = c.accent;
+    ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(s * w * 0.15, h * 0.17, w * 0.05, h * 0.045, 0, 0, Math.PI * 2);
+      ctx.fillStyle = c.dark;
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#ffb300';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(0, h * 0.27, w * 0.12, 0.05 * Math.PI, 0.95 * Math.PI);
+    ctx.stroke();
+  },
+  horns(ctx, w, h, c) {
+    ctx.fillStyle = own(c, '#fff8e1');
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * w * 0.12, h * 0.5);
+      ctx.quadraticCurveTo(s * w * 0.44, h * 0.46, s * w * 0.5, -h * 0.5);
+      ctx.quadraticCurveTo(s * w * 0.32, h * 0.02, s * w * 0.1, h * 0.04);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (!c.detail) {
+      ctx.fillRect(-w * 0.14, h * 0.05, w * 0.28, h * 0.45);
       return;
     }
-    cartoonSpider(ctx, 0, h * 0.12, Math.min(w / 100, h / 46), c.accent);
-  },
-  // ---------- Tren gigante verde ----------
-  musclebody(ctx, w, h, c) {
-    const top = -h / 2 + 24;
-    roundRectPath(ctx, -w / 2, top, w, h / 2 - top, 16);
-    ctx.fillStyle = c.main;
-    ctx.fill();
-    // Músculos que asoman por arriba.
-    for (const bx of [-0.3, 0, 0.3]) circle(ctx, bx * w, -h / 2 + 34, 30, c.main);
-    if (!c.detail) return;
-    ctx.strokeStyle = c.dark;
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (const bx of [-0.3, 0, 0.3]) ctx.arc(bx * w, -h / 2 + 40, 20, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.13)';
-    for (let i = 0; i < 3; i++) {
-      for (const ax of [-16, 6]) {
-        roundRectPath(ctx, w * 0.22 + ax, top + 26 + i * 22, 18, 16, 5);
-        ctx.fill();
-      }
-    }
-    // Pantalón morado roto (recortado a la forma del cuerpo).
-    ctx.save();
-    roundRectPath(ctx, -w / 2, top, w, h / 2 - top, 16);
-    ctx.clip();
-    ctx.fillStyle = c.accent;
-    ctx.beginPath();
-    ctx.moveTo(-w / 2, h / 2);
-    ctx.lineTo(-w / 2, h * 0.2);
-    const n = 9;
-    for (let i = 1; i <= n; i++) ctx.lineTo(-w / 2 + (w * i) / n, h * (i % 2 ? 0.1 : 0.24));
-    ctx.lineTo(w / 2, h / 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  },
-  browcabin(ctx, w, h, c) {
-    SHAPES.cabin(ctx, w, h, c);
-    if (!c.detail) return;
-    // Cejas de enfadado (de broma).
-    const wy = -h / 2 + h * 0.14 + 8;
-    ctx.strokeStyle = '#1b5e20';
-    ctx.lineWidth = 12;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.34, wy - 10);
-    ctx.lineTo(-w * 0.06, wy + 2);
-    ctx.moveTo(w * 0.34, wy - 10);
-    ctx.lineTo(w * 0.06, wy + 2);
-    ctx.stroke();
-  },
-  hair(ctx, w, h, c) {
-    ctx.beginPath();
-    ctx.moveTo(-w / 2, h / 2);
-    const n = 7;
-    for (let i = 0; i <= n; i++) {
-      const px = -w / 2 + (w * i) / n;
-      ctx.lineTo(px - w / n / 2, h / 2 - (i % 2 ? h * 0.55 : h * 0.95));
-      ctx.lineTo(px, h / 2 - h * 0.3);
-    }
-    ctx.lineTo(w / 2, h / 2);
-    ctx.closePath();
-    ctx.fillStyle = own(c, '#263238');
-    ctx.fill();
-  },
-  fist(ctx, w, h, c) {
-    // Antebrazo con muñequera y puño cerrado hacia arriba.
-    const fh = h * 0.44;
-    roundRectPath(ctx, -w * 0.3, -h / 2 + fh * 0.6, w * 0.6, h - fh * 0.6, 14);
-    ctx.fillStyle = c.main;
-    ctx.fill();
-    roundRectPath(ctx, -w / 2, -h / 2, w, fh, 20);
-    ctx.fill();
-    if (!c.detail) return;
-    ctx.fillStyle = c.accent;
-    ctx.fillRect(-w * 0.34, -h / 2 + fh + 10, w * 0.68, 16);
-    ctx.strokeStyle = c.dark;
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (const fx0 of [-0.22, 0, 0.22]) {
-      ctx.moveTo(fx0 * w, -h / 2 + 6);
-      ctx.lineTo(fx0 * w, -h / 2 + fh * 0.45);
-    }
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(-w * 0.08, -h / 2 + fh * 0.72, w * 0.32, fh * 0.17, -0.1, 0, Math.PI * 2);
     ctx.fillStyle = c.dark;
-    ctx.globalAlpha = 0.35;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * w * 0.5, -h * 0.5);
+      ctx.quadraticCurveTo(s * w * 0.47, -h * 0.12, s * w * 0.42, h * 0.02);
+      ctx.quadraticCurveTo(s * w * 0.43, -h * 0.12, s * w * 0.5, -h * 0.5);
+      ctx.fill();
+    }
+    // Flequillo
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.16, h * 0.5);
+    ctx.quadraticCurveTo(-w * 0.16, -h * 0.2, 0, -h * 0.12);
+    ctx.quadraticCurveTo(w * 0.16, -h * 0.2, w * 0.16, h * 0.5);
+    ctx.closePath();
     ctx.fill();
-    ctx.globalAlpha = 1;
   },
-  // ---------- Tren rayo ----------
-  boltbody(ctx, w, h, c) {
+  glove(ctx, w, h, c) {
+    // Brazo levantado con guante de boxeo.
+    roundRectPath(ctx, -w * 0.2, -h * 0.02, w * 0.4, h * 0.52, 12);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    ctx.fillStyle = c.detail ? c.paint || '#e53935' : c.main;
+    ctx.beginPath();
+    ctx.ellipse(w * 0.02, -h * 0.24, w * 0.46, h * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-w * 0.33, -h * 0.12, w * 0.17, h * 0.13, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (!c.detail) return;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(-w * 0.3, -h * 0.14, w * 0.18, -0.9, 0.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(w * 0.16, -h * 0.36, w * 0.14, h * 0.05, 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.fill();
+    roundRectPath(ctx, -w * 0.28, -h * 0.03, w * 0.56, h * 0.13, 7);
+    ctx.fillStyle = c.accent;
+    ctx.fill();
+  },
+  // ---------- Súper Cometa: azul noche y turquesa, con una estrella y su cola ----------
+  cometbody(ctx, w, h, c) {
     SHAPES.nose(ctx, w, h, { ...c, detail: false });
     if (!c.detail) return;
     ctx.save();
@@ -1008,40 +1070,127 @@ const SHAPES = {
     ctx.lineTo(-w / 2, h / 2);
     ctx.closePath();
     ctx.clip();
-    ctx.fillStyle = c.accent;
-    ctx.fillRect(-w / 2, h * 0.3, w, h * 0.1);
-    // Rayas de velocidad atrás.
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-    for (const [ly, lw] of [[-0.25, 0.3], [-0.05, 0.22], [0.15, 0.28]]) ctx.fillRect(-w / 2, ly * h, lw * w, 7);
+    // Cielo con estrellitas
+    for (const [sx, sy, r] of [[-0.42, -0.32, 4], [-0.3, -0.12, 3], [-0.36, 0.2, 4], [-0.12, -0.36, 3], [0.08, 0.3, 4], [0.24, 0.24, 3], [-0.2, 0.32, 3]]) circle(ctx, sx * w, sy * h, r, 'rgba(255, 255, 255, 0.85)');
     ctx.fillStyle = c.window;
     roundRectPath(ctx, w / 2 - h * 0.95, -h * 0.36, h * 0.6, h * 0.28, 10);
     ctx.fill();
     ctx.restore();
-    for (const [bx, by, bs] of [[-w * 0.05, h * 0.02, h * 0.62], [w * 0.22, h * 0.12, h * 0.42]]) {
-      boltPath(ctx, bx, by, bs);
-      ctx.fillStyle = c.accent;
-      ctx.fill();
-      ctx.strokeStyle = c.dark;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    }
+    cometPath(ctx, 0, 0, h * 0.36);
+    ctx.fillStyle = c.accent;
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(-h * 0.98, h * 0.05);
+    ctx.quadraticCurveTo(-h * 0.4, -h * 0.02, 0, -h * 0.05);
+    ctx.quadraticCurveTo(-h * 0.4, h * 0.08, -h * 0.98, h * 0.05);
+    ctx.fill();
+    starPath(ctx, h * 0.08, 0, h * 0.34);
+    ctx.fillStyle = '#fff59d';
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = c.dark;
+    ctx.stroke();
   },
-  boltwings(ctx, w, h, c) {
-    // Dos rayos hacia atrás, como alas en el techo.
-    for (const [bx, sc] of [[-w * 0.2, 1], [w * 0.22, 0.8]]) {
-      ctx.save();
-      ctx.translate(bx, h * 0.1);
-      ctx.rotate(-1.1);
-      boltPath(ctx, 0, 0, h * 1.25 * sc);
-      ctx.fillStyle = own(c, c.accent);
-      ctx.fill();
-      if (c.detail) {
-        ctx.strokeStyle = c.dark;
-        ctx.lineWidth = 3;
-        ctx.stroke();
+  comettail(ctx, w, h, c) {
+    // Estrella en el techo, con la cola hacia atrás.
+    ctx.save();
+    ctx.translate(w * 0.2, h * 0.02);
+    cometPath(ctx, 0, 0, h * 0.42, w * 0.7);
+    ctx.fillStyle = own(c, c.accent);
+    ctx.fill();
+    starPath(ctx, 0, 0, h * 0.52);
+    ctx.fillStyle = c.detail ? '#fff59d' : c.main;
+    ctx.fill();
+    ctx.restore();
+    if (!c.detail) return;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.fillRect(-w * 0.34, h * 0.0, w * 0.3, 5);
+  },
+  // ---------- Tren cafetero (regalo por apoyar el juego) ----------
+  coffeebody(ctx, w, h, c) {
+    roundRectPath(ctx, -w / 2, -h / 2, w, h, h * 0.4);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+    if (!c.detail) return;
+    clipped(ctx, () => {
+      ctx.fillStyle = c.accent;
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, -h / 2);
+      ctx.lineTo(w / 2, -h / 2);
+      ctx.lineTo(w / 2, -h * 0.12);
+      for (let i = 0; i < 6; i++) {
+        const x0 = w / 2 - (i * w) / 6;
+        ctx.quadraticCurveTo(x0 - w / 12, h * (i % 2 ? 0.02 : 0.16), x0 - w / 6, -h * 0.12);
       }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect(-w / 2, -h / 2 + 10, w, 10);
+    });
+    // Grano de café
+    for (const [bx, by, a] of [[-w * 0.24, h * 0.18, 0.5], [0, h * 0.2, -0.4]]) {
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, h * 0.2, h * 0.14, 0, 0, Math.PI * 2);
+      ctx.fillStyle = c.dark;
+      ctx.fill();
+      ctx.strokeStyle = c.accent;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-h * 0.18, 0);
+      ctx.quadraticCurveTo(-h * 0.05, -h * 0.07, 0, 0);
+      ctx.quadraticCurveTo(h * 0.05, h * 0.07, h * 0.18, 0);
+      ctx.stroke();
       ctx.restore();
     }
+    circle(ctx, w / 2 - h * 0.3, 0, h * 0.26, c.dark);
+    circle(ctx, w / 2 - h * 0.3, 0, h * 0.13, '#fff59d');
+  },
+  cupchimney(ctx, w, h, c) {
+    // Taza de café con corazón y vapor.
+    if (c.detail) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const sx of [-0.18, 0.12]) {
+        ctx.moveTo(sx * w, -h * 0.2);
+        ctx.quadraticCurveTo(sx * w - 12, -h * 0.32, sx * w, -h * 0.4);
+        ctx.quadraticCurveTo(sx * w + 10, -h * 0.46, sx * w + 2, -h * 0.5 + 4);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = own(c, '#ffffff');
+    ctx.lineWidth = w * 0.12;
+    ctx.beginPath();
+    ctx.arc(w * 0.32, h * 0.12, w * 0.15, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.42, -h * 0.12);
+    ctx.lineTo(w * 0.34, -h * 0.12);
+    ctx.quadraticCurveTo(w * 0.32, h / 2, w * 0.1, h / 2);
+    ctx.lineTo(-w * 0.18, h / 2);
+    ctx.quadraticCurveTo(-w * 0.4, h / 2, -w * 0.42, -h * 0.12);
+    ctx.closePath();
+    ctx.fillStyle = own(c, '#ffffff');
+    ctx.fill();
+    if (!c.detail) return;
+    ctx.fillStyle = '#6d4c41';
+    ctx.fillRect(-w * 0.38, -h * 0.12, w * 0.7, h * 0.07);
+    ctx.save();
+    ctx.translate(-w * 0.04, h * 0.2);
+    ctx.scale(w * 0.0028, w * 0.0028);
+    ctx.beginPath();
+    ctx.moveTo(0, 34);
+    ctx.bezierCurveTo(-54, -4, -30, -44, 0, -16);
+    ctx.bezierCurveTo(30, -44, 54, -4, 0, 34);
+    ctx.fillStyle = '#e53935';
+    ctx.fill();
+    ctx.restore();
   },
   wheel(ctx, w, h, c, rot) {
     const r = w / 2;
@@ -1153,45 +1302,71 @@ const SHAPES = {
         ctx.fillStyle = c.accent;
         ctx.fillRect(-w / 2 + 6, bodyBottom - 28, w - 12, 12);
       }
-    } else if (cargo === 'web') {
-      // Vagón con telarañas y una arañita colgando.
+    } else if (cargo === 'ropes') {
+      // Vagón con rollos de cuerda y ganchos.
       roundRectPath(ctx, -w / 2 + 6, -h / 2 + 10, w - 12, bodyBottom + h / 2 - 10, 18);
       ctx.fillStyle = c.main;
       ctx.fill();
       if (c.detail) {
+        const my = (-h / 2 + 10 + bodyBottom) / 2;
         clipped(ctx, () => {
           ctx.fillStyle = c.accent;
-          ctx.fillRect(-w / 2, bodyBottom - 46, w, 60);
-          strokeWeb(ctx, -w / 2 + 6, -h / 2 + 10, w * 0.8, 'rgba(0, 0, 0, 0.5)', 3);
+          ctx.fillRect(-w / 2, bodyBottom - 22, w, 10);
+          ctx.fillStyle = c.dark;
+          ctx.fillRect(-w / 2, bodyBottom - 12, w, 20);
         });
-        ctx.strokeStyle = '#eceff1';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.22, -h / 2 + 10);
-        ctx.lineTo(w * 0.22, -h / 2 + 62);
+        for (const rx of [-w * 0.25, w * 0.25]) {
+          circle(ctx, rx, my - 6, 38, c.dark);
+          for (const [r, col] of [[33, '#d7ccc8'], [24, '#a1887f'], [16, '#d7ccc8'], [7, '#5d4037']]) circle(ctx, rx, my - 6, r, col);
+        }
+        hookPath(ctx, 0, my - 4, 26);
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = c.accent;
         ctx.stroke();
-        cartoonSpider(ctx, w * 0.22, -h / 2 + 76, 0.5);
       }
-    } else if (cargo === 'bolts') {
-      // Vagón rojo con un rayo amarillo de punta a punta.
+    } else if (cargo === 'comets') {
+      // Vagón de noche con un cometa que lo cruza.
       roundRectPath(ctx, -w / 2 + 6, -h / 2 + 10, w - 12, bodyBottom + h / 2 - 10, 18);
       ctx.fillStyle = c.main;
       ctx.fill();
       if (c.detail) {
         const my = (-h / 2 + 10 + bodyBottom) / 2 - 6;
-        ctx.strokeStyle = c.accent;
-        ctx.lineWidth = 16;
-        ctx.lineJoin = 'miter';
-        ctx.beginPath();
-        ctx.moveTo(-w / 2 + 10, my - 18);
-        ctx.lineTo(-w * 0.15, my - 18);
-        ctx.lineTo(-w * 0.25, my + 18);
-        ctx.lineTo(w * 0.2, my + 18);
-        ctx.lineTo(w * 0.1, my - 18);
-        ctx.lineTo(w / 2 - 10, my - 18);
-        ctx.stroke();
-        ctx.fillStyle = c.dark;
-        ctx.fillRect(-w / 2 + 6, bodyBottom - 26, w - 12, 10);
+        clipped(ctx, () => {
+          for (const [sx, sy, r] of [[-0.38, -30, 3], [-0.2, -38, 4], [0.05, -34, 3], [0.38, -30, 4], [-0.32, 34, 4], [0.02, 38, 3], [0.3, 36, 3]]) circle(ctx, sx * w, my + sy, r, 'rgba(255, 255, 255, 0.85)');
+          ctx.fillStyle = c.accent;
+          ctx.fillRect(-w / 2, bodyBottom - 20, w, 8);
+        });
+        cometPath(ctx, w * 0.12, my, 28, 110);
+        ctx.fillStyle = c.accent;
+        ctx.fill();
+        starPath(ctx, w * 0.16, my, 32);
+        ctx.fillStyle = '#fff59d';
+        ctx.fill();
+      }
+    } else if (cargo === 'cakes') {
+      // Vagón de la merienda: vitrina con dónuts.
+      roundRectPath(ctx, -w / 2 + 6, -h / 2 + 10, w - 12, bodyBottom + h / 2 - 10, 18);
+      ctx.fillStyle = c.main;
+      ctx.fill();
+      if (c.detail) {
+        const top = -h / 2 + 28;
+        const ph = bodyBottom - top - 30;
+        roundRectPath(ctx, -w / 2 + 22, top, w - 44, ph, 10);
+        ctx.fillStyle = '#fff8e1';
+        ctx.fill();
+        for (const [k, col] of [[-1, '#f06292'], [0, '#6d4c41'], [1, '#4fc3f7']]) {
+          const dx = k * w * 0.26;
+          const dy = top + ph * 0.56;
+          circle(ctx, dx, dy, 27, '#d9984a');
+          circle(ctx, dx, dy - 2, 23, col);
+          circle(ctx, dx, dy, 8, '#fff8e1');
+          for (let i = 0; i < 6; i++) circle(ctx, dx + Math.cos(i * 1.05) * 15, dy - 2 + Math.sin(i * 1.05) * 15, 2.5, '#ffffff');
+        }
+        // Toldo a rayas
+        for (let i = 0; i < 8; i++) {
+          ctx.fillStyle = i % 2 ? '#ffffff' : c.accent;
+          ctx.fillRect(-w / 2 + 6 + (i * (w - 12)) / 8, -h / 2 + 10, (w - 12) / 8, 20);
+        }
       }
     } else if (cargo === 'water') {
       // Cisterna de agua.
@@ -1611,13 +1786,37 @@ export function drawSlot(ctx, train, piece, x, y, scale, glow = 0) {
 
 // ---------- Pegatinas del taller ----------
 // Con borde blanco, como una pegatina de verdad.
-function stick(ctx, r, color) {
+function stick(ctx, r, color, gold = false) {
   ctx.lineJoin = 'round';
   ctx.lineWidth = r * 0.24;
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
-  ctx.fillStyle = color;
+  ctx.fillStyle = gold ? '#ffc107' : color;
   ctx.fill();
+  if (!gold) return;
+  clipped(ctx, () => {
+    ctx.fillStyle = '#fff59d';
+    for (const k of [-0.55, 0.25]) {
+      ctx.beginPath();
+      ctx.moveTo(r * k, -r * 1.1);
+      ctx.lineTo(r * (k + 0.3), -r * 1.1);
+      ctx.lineTo(r * (k - 0.35), r * 1.1);
+      ctx.lineTo(r * (k - 0.65), r * 1.1);
+      ctx.fill();
+    }
+  });
+  ctx.fillStyle = '#ffffff';
+  for (const [sx, sy, q] of [[0.62, -0.62, 0.3], [-0.62, 0.5, 0.22]]) {
+    // Destellos de cuatro puntas
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const d = r * q * (i % 2 ? 0.28 : 1);
+      ctx.lineTo(sx * r + Math.cos(a) * d, sy * r + Math.sin(a) * d);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function flamePath(ctx, r) {
@@ -1672,6 +1871,27 @@ export function drawHat(ctx, id, x, y, w) {
     circle(ctx, -20, -12, 7, '#e53935');
     circle(ctx, 0, -12, 7, '#1e88e5');
     circle(ctx, 20, -12, 7, '#43a047');
+  } else if (id === 'oro') {
+    // Chistera de oro (gracias por apoyar el juego).
+    ctx.fillStyle = '#ff8f00';
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 56, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffca28';
+    ctx.beginPath();
+    ctx.moveTo(-34, -10);
+    ctx.lineTo(-38, -72);
+    ctx.quadraticCurveTo(0, -84, 38, -72);
+    ctx.lineTo(34, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e53935';
+    ctx.fillRect(-36, -28, 72, 14);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.fillRect(-24, -70, 9, 38);
+    starPath(ctx, 12, -50, 12);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
   } else if (id === 'vaquero') {
     ctx.fillStyle = '#8d6e63';
     ctx.beginPath();
@@ -1744,25 +1964,31 @@ export function drawHat(ctx, id, x, y, w) {
   ctx.restore();
 }
 
-export function drawSticker(ctx, kind, x, y, size) {
+export function drawSticker(ctx, kind, x, y, size, gold = false) {
   const r = size / 2;
   ctx.save();
   ctx.translate(x, y);
+  if (kind.startsWith('oro_')) {
+    // Brillantes: la misma forma en oro, con destellos.
+    ctx.restore();
+    drawSticker(ctx, kind.slice(4), x, y, size, true);
+    return;
+  }
   if (kind === 'star') {
     starPath(ctx, 0, 0, r);
-    stick(ctx, r, '#ffd600');
+    stick(ctx, r, '#ffd600', gold);
   } else if (kind === 'rayo') {
     ctx.beginPath();
     for (const [px, py] of [[0.3, -1], [-0.55, 0.12], [-0.05, 0.12], [-0.3, 1], [0.58, -0.22], [0.08, -0.22]]) ctx.lineTo(px * r, py * r);
     ctx.closePath();
-    stick(ctx, r, '#ffab00');
+    stick(ctx, r, '#ffab00', gold);
   } else if (kind === 'corazon') {
     ctx.beginPath();
     ctx.moveTo(0, r * 0.85);
     ctx.bezierCurveTo(-r * 1.3, -r * 0.1, -r * 0.55, -r * 1.1, 0, -r * 0.45);
     ctx.bezierCurveTo(r * 0.55, -r * 1.1, r * 1.3, -r * 0.1, 0, r * 0.85);
     ctx.closePath();
-    stick(ctx, r, '#e53935');
+    stick(ctx, r, '#e53935', gold);
     circle(ctx, -r * 0.38, -r * 0.4, r * 0.14, 'rgba(255, 255, 255, 0.6)');
   } else if (kind === 'llama') {
     flamePath(ctx, r);

@@ -2,6 +2,7 @@
 import { starPath } from './draw.js';
 import { INK, COMIC_FONT, burstPath, comicWord, inkFill, focusLines, stamp } from './comic.js';
 import { view } from './view.js';
+import { tr } from './i18n.js';
 
 const BOOM_WORDS = ['¡BUM!', '¡PUM!', '¡BAM!', '¡POW!'];
 
@@ -25,16 +26,19 @@ function drawText(ctx, p, k) {
   const w = p.tw;
   const r = w * 0.5 + 18;
   const hw = boom ? r * 1.35 + 8 : w / 2 + 34;
-  const hh = boom ? r + 8 : p.size / 2 + 46;
+  const hh = boom ? tallOf(p, r) + 8 : p.size / 2 + 46;
   stamp(ctx, `texto|${p.style}|${p.text}|${p.size}|${p.color}|${boom ? p.seed % 3 : 0}`, 0, 0, [-hw, -hh, hw, hh], (c) => textFace(c, p, w, r), { w: 0, base: s });
 }
+
+// Medio alto del globo amarillo: los textos largos lo hacen ancho, no enorme (no tapan el tren).
+const tallOf = (p, r) => Math.min(r, p.size * 1.7 + 24);
 
 function textFace(ctx, p, w, r) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (p.style === 'boom') {
     // Explosión de cómic: picos amarillos con tinta negra y la palabra en rojo, un poco torcida.
-    burstPath(ctx, r * 1.35, r, 14, p.seed % 3);
+    burstPath(ctx, r * 1.35, tallOf(p, r), 14, p.seed % 3);
     ctx.fillStyle = '#ffeb3b';
     ctx.fill();
     ctx.lineJoin = 'round';
@@ -139,7 +143,7 @@ export function createFx() {
     },
     // vx: para que viaje con algo que se mueve (el tren).
     text(x, y, text, { style = 'say', size = 40, color = '#37474f', life = 1.1, vx = 0 } = {}) {
-      add({ x, y, vx, vy: -50, life, size, shape: 'text', text, style, color, tilt: (Math.random() - 0.5) * 0.24, seed: Math.floor(Math.random() * 7) });
+      add({ x, y, vx, vy: -50, life, size, shape: 'text', text: tr(text), style, color, tilt: (Math.random() - 0.5) * 0.24, seed: Math.floor(Math.random() * 7) });
     },
     // Rayos de cómic hacia un punto, un instante (golpes gordos).
     impact(x, y, scale = 1) {

@@ -2,16 +2,20 @@
 import { TRAINS, trainBounds } from '../trains.js';
 import { canBuy } from '../save.js';
 import {
-  drawSky, drawButton, hitButton, drawCoinCounter, fillRoundRect, roundRectPath, drawLock, drawCoin, circle, FONT,
+  drawSky, drawButton, hitButton, drawCoinCounter, roundRectPath, drawLock, drawCoin, circle, FONT,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
-import { INK, panel } from '../comic.js';
+import { INK, comicWord, panel } from '../comic.js';
+import { fitFont } from '../ui.js';
+import { tr } from '../i18n.js';
+import { supportGifts } from '../support.js';
 
 export function createGarage(game) {
   const { view } = game;
   const back = { x: 0, y: 0, r: 62, color: '#1e88e5', icon: 'home', pressed: false };
   let cards = [];
+  let trains = TRAINS;
   let pressedCard = null;
   let shake = { id: null, t: 0 };
   let fx = createFx();
@@ -19,18 +23,20 @@ export function createGarage(game) {
 
   // Tarjetas centradas: dos filas hasta 12 trenes; con más, tres filas.
   function layout() {
+    // El Tren cafetero (regalo por apoyar el juego) solo se ve si se tiene.
+    trains = TRAINS.filter((tr2) => !tr2.gift || supportGifts(game.store.state.support).train);
     const left = view.safe.left + 40;
     const right = view.W - view.safe.right - 40;
-    const gap = 24;
-    const perRow = Math.ceil(TRAINS.length / (TRAINS.length > 12 ? 3 : 2));
-    const top = 170;
-    const bottom = view.H - 20;
-    const rows = Math.ceil(TRAINS.length / perRow);
+    const gap = 20;
+    const perRow = Math.ceil(trains.length / (trains.length > 12 ? 3 : 2));
+    const top = 150;
+    const bottom = view.H - 24;
+    const rows = Math.ceil(trains.length / perRow);
     const w = Math.min(300, (right - left - gap * (perRow - 1)) / perRow);
     const h = Math.min(w, (bottom - top - gap * (rows - 1)) / rows);
-    cards = TRAINS.map((train, i) => {
+    cards = trains.map((train, i) => {
       const row = Math.floor(i / perRow);
-      const inRow = Math.min(perRow, TRAINS.length - row * perRow);
+      const inRow = Math.min(perRow, trains.length - row * perRow);
       const x0 = (left + right) / 2 - (w * inRow + gap * (inRow - 1)) / 2;
       return { train, x: x0 + (i % perRow) * (w + gap), y: top + row * (h + gap), w, h };
     });
@@ -47,13 +53,16 @@ export function createGarage(game) {
     if (game.store.state.unlocked.includes(id)) {
       game.store.select(id);
       game.sound('pop');
+      game.speak(c.train.name);
       fx.burst(cx, cy, { count: 12, colors: ['#43a047', '#ffeb3b', '#ffffff'], speed: 280, gravity: 300, shape: 'star', size: 20 });
     } else if (game.store.buy(c.train)) {
       game.sound('fanfare');
+      game.speak(['¡Tren nuevo!', c.train.name]);
       fx.confetti(view.W, 120);
       fx.burst(cx, cy, { count: 30, colors: ['#ffeb3b', '#ff9800', '#ffffff'], speed: 520, gravity: 400, shape: 'star', size: 26 });
     } else {
       game.sound('no');
+      game.speak('¡Uy! Te faltan monedas.');
       shake = { id, t: 0.4 };
     }
   }
@@ -91,20 +100,28 @@ export function createGarage(game) {
       ctx.stroke();
     }
     const b = trainBounds(c.train);
-    const sc = Math.min((c.w - 24) / b.w, (c.h * 0.5) / b.h);
-    const groundY = c.h * 0.12;
+    const sc = Math.min((c.w - 24) / b.w, (c.h * 0.56) / b.h);
+    const groundY = c.h * 0.2;
     drawTrain(ctx, c.train, -((b.minX + b.maxX) / 2) * sc, groundY, sc, unlocked ? { custom: game.store.state.custom[c.train.id] } : { flat: '#90a4ae', ink: true });
     if (!unlocked) {
       drawLock(ctx, 0, groundY - (b.h * sc) / 2, c.w * 0.26);
-      ctx.font = `bold 44px ${FONT}`;
+      ctx.font = `bold 38px ${FONT}`;
       const label = String(c.train.price);
       const total = 48 + 8 + ctx.measureText(label).width;
-      drawCoin(ctx, -total / 2 + 24, c.h * 0.33, 24);
+      drawCoin(ctx, -total / 2 + 24, c.h * 0.36, 21);
       ctx.fillStyle = '#37474f';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, -total / 2 + 56, c.h * 0.33 + 2);
-    } else if (selected) {
+      ctx.fillText(label, -total / 2 + 56, c.h * 0.36 + 2);
+    } else {
+      const name = tr(c.train.name);
+      fitFont(ctx, name, 27, c.w - 28, 800);
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(name, 0, c.h * 0.37);
+    }
+    if (selected) {
       circle(ctx, c.w / 2 - 34, -c.h / 2 + 34, 26, '#43a047');
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 8;
@@ -126,6 +143,10 @@ export function createGarage(game) {
       shake = { id: null, t: 0 };
       fx = createFx();
       layout();
+      if ((game.store.state.seen.garage || 0) < 4) {
+        game.store.sawHelp('garage');
+        game.speak('¡Elige tu tren!');
+      }
     },
     resize: layout,
     update(dt) {
@@ -139,6 +160,11 @@ export function createGarage(game) {
       ctx.fillRect(0, view.H * 0.86, view.W, view.H * 0.14);
       for (const c of cards) drawCard(ctx, c);
       drawButton(ctx, back, t);
+      ctx.save();
+      ctx.translate(view.W / 2, 78);
+      ctx.rotate(-0.02);
+      comicWord(ctx, tr('¡Elige tu tren!'), 62, '#ffeb3b', view.W * 0.5);
+      ctx.restore();
       drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins);
       fx.draw(ctx);
     },

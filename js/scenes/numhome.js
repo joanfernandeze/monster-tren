@@ -1,8 +1,9 @@
 // Mis números: la puerta del Tren de los Números. Se ven los números del 1 al 20 (los aprendidos,
 // en color con estrella). Tocando uno se oye su nombre y se ven sus puntos. El botón verde
 // empieza el viaje. Al volver de un viaje, los números recién aprendidos saltan con fiesta.
-import { MAX_NUM, isLearned, levelOf, NUM_LEVELS, numberWord, numColor } from '../counting.js';
-import { drawScenery, drawButton, hitButton, drawCoinCounter, fillRoundRect, starPath, FONT } from '../draw.js';
+import { MAX_NUM, isLearned, levelOf, NUM_LEVELS, numColor } from '../counting.js';
+import { numberPhrases as P } from '../phrases.js';
+import { drawScenery, drawButton, hitButton, drawCoinCounter, starPath, FONT } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { drawNumStone, drawDots, drawDigits } from '../drawNumbers.js';
@@ -11,7 +12,7 @@ import { INK, panel, inkFill } from '../comic.js';
 
 export function createNumHome(game) {
   const { view } = game;
-  const back = { x: 0, y: 0, r: 52, color: '#1e88e5', icon: 'home', pressed: false };
+  const back = { x: 0, y: 0, r: 52, color: '#1e88e5', icon: 'album', pressed: false };
   const play = { x: 0, y: 0, r: 96, color: '#43a047', icon: 'play', pulse: true, pressed: false };
   let t, fx, cells, show, fresh, freshT, groundY;
 
@@ -36,7 +37,7 @@ export function createNumHome(game) {
   function tapNumber(c) {
     show = { n: c.n, t: 0 };
     game.sound('pop');
-    game.speak(numberWord(c.n));
+    game.speak(P.name(c.n));
   }
 
   return {
@@ -68,7 +69,7 @@ export function createNumHome(game) {
           fx.burst(c.x, c.y, { count: 24, colors: ['#ffeb3b', '#ffffff', numColor(n)], speed: 420, gravity: 300, life: 1, size: 20, shape: 'star' });
           fx.confetti(view.W, 30);
           game.sound('fanfare');
-          game.speak(`¡Ya sabes el ${numberWord(n)}!`);
+          game.speak(P.learned(n));
           freshT = 2.2;
         }
       }
@@ -142,19 +143,19 @@ export function createNumHome(game) {
     up(p) {
       if (back.pressed && hitButton(back, p)) {
         game.sound('click');
-        game.go('home');
+        game.go('album');
       }
       if (play.pressed && hitButton(play, p)) {
         game.sound('click');
-        game.go('numbers');
+        game.go('numbers', { free: true });
       }
       back.pressed = false;
       play.pressed = false;
     },
     key(code, isDown) {
       if (!isDown) return;
-      if (code === 'Enter' || code === 'Space') game.go('numbers');
-      if (code === 'Escape') game.go('home');
+      if (code === 'Enter' || code === 'Space') game.go('numbers', { free: true });
+      if (code === 'Escape') game.go('album');
     },
   };
 }

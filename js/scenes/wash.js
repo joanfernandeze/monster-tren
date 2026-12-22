@@ -7,11 +7,11 @@ import { getTrain, trainBounds } from '../trains.js';
 import { addSpots, dirtAmount, cleanFraction } from '../dirt.js';
 import { createRng } from '../rng.js';
 import {
-  blobPath, MUD, drawCoinCounter, drawButton, hitButton, drawBrush, fillRoundRect, circle, starPath, roundRectPath,
+  blobPath, MUD, drawCoinCounter, drawButton, hitButton, drawBrush, fillRoundRect, starPath, roundRectPath,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
-import { INK, fillDots, inkFill, inkStroke } from '../comic.js';
+import { INK, fillDots, inkFill, } from '../comic.js';
 
 const RES = 0.5; // la capa de suciedad va a media resolución: más rápida de medir
 const RAIL_Y = 96;

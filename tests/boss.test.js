@@ -57,7 +57,7 @@ import { MAP_WORLDS } from '../js/levels.js';
 test('cada mundo del mapa tiene su jefe, todos distintos', () => {
   const kinds = MAP_WORLDS.map((w) => BOSS_OF[w]);
   assert.equal(new Set(kinds).size, MAP_WORLDS.length);
-  for (const k of kinds) assert.ok(BOSS_INFO[k] && BOSS_INFO[k].name, k);
+  for (const k of kinds) assert.ok(BOSS_INFO[k] && BOSS_INFO[k].say && BOSS_INFO[k].title && BOSS_INFO[k].album, k);
 });
 
 test('el oso tapado no se deja pisar; con la bocina se destapa un rato', () => {

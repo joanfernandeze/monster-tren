@@ -1,4 +1,5 @@
 // Dibujos de las misiones, sorpresas y desvíos de la vía (los usa run.js).
+import { tr } from './i18n.js';
 import { SIZES } from './config.js';
 import {
   FONT, fillRoundRect, circle, roundRectPath, starPath, drawBox, drawCar, drawCoin, drawFence, drawIcon,
@@ -77,7 +78,7 @@ export function drawMissionCard(ctx, m, cx, cy, world, scale = 1) {
   ctx.save();
   ctx.translate(0, -128);
   ctx.rotate(-0.04);
-  comicWord(ctx, '¡MISIÓN!', 54, '#ffeb3b');
+  comicWord(ctx, tr('¡MISIÓN!'), 54, '#ffeb3b');
   ctx.restore();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

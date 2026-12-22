@@ -7,6 +7,7 @@ import { getTrain, trainBounds } from '../trains.js';
 import { drawScenery, drawButton, hitButton, roundRectPath, fillRoundRect, circle, drawIcon } from '../draw.js';
 import { drawTrain, drawSticker, drawHat } from '../drawTrain.js';
 import { ownedOf } from '../gifts.js';
+import { hatsOf, stickersOf } from '../support.js';
 import { createFx } from '../fx.js';
 import { INK, inked, panel, inkFill } from '../comic.js';
 import {
@@ -21,7 +22,7 @@ export function createPaint(game) {
   const goBtn = { x: 0, y: 0, r: 92, color: '#43a047', icon: 'right', pulse: true, pressed: false };
   const hatBtn = { x: 0, y: 0, r: 50 };
   const hornBtn = { x: 0, y: 0, r: 50 };
-  const owned = (kind) => ownedOf(game.store.state.gifts, kind);
+  const owned = (kind) => (kind === 'hat' ? hatsOf(game.store.state) : kind === 'sticker' ? stickersOf(game.store.state) : ownedOf(game.store.state.gifts, kind));
   let train, bb, custom, coins, scale, origin, groundY;
   let pots = [];
   let tray = [];
@@ -49,7 +50,7 @@ export function createPaint(game) {
     const kinds = [...STICKERS, ...owned('sticker')];
     const cols = kinds.length > 6 ? 3 : 2;
     const cell = cols === 3 ? 78 : 112;
-    const rowH = cols === 3 ? 96 : 120;
+    const rowH = cols === 3 ? Math.min(96, 480 / Math.ceil(kinds.length / 3)) : 120;
     tray = kinds.map((kind, i) => ({
       kind, x: left + 72 + (i % cols) * cell - (cols === 3 ? 18 : 0), y: 130 + Math.floor(i / cols) * rowH, size: cols === 3 ? 66 : 84,
     }));

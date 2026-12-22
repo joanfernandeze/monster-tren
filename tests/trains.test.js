@@ -3,16 +3,19 @@ import assert from 'node:assert/strict';
 import { TRAINS, TRAIN_IDS, getTrain, trainBounds } from '../js/trains.js';
 import { BUILD } from '../js/config.js';
 import { SHAPE_NAMES } from '../js/drawTrain.js';
+import { GIFT_TRAIN } from '../js/support.js';
 
-test('hay 15 trenes con ids únicos', () => {
-  assert.equal(TRAINS.length, 15);
-  assert.equal(new Set(TRAIN_IDS).size, 15);
+test('hay 15 trenes con ids únicos, y el de regalo aparte', () => {
+  assert.equal(TRAINS.filter((t) => !t.gift).length, 15);
+  assert.equal(new Set(TRAIN_IDS).size, 16);
+  assert.deepEqual(TRAINS.filter((t) => t.gift).map((t) => t.id), [GIFT_TRAIN]);
 });
 
 test('el primero es el de vapor, gratis, y los precios nunca bajan', () => {
   assert.equal(TRAINS[0].id, 'vapor');
   assert.equal(TRAINS[0].price, 0);
-  for (let i = 1; i < TRAINS.length; i++) assert.ok(TRAINS[i].price >= TRAINS[i - 1].price);
+  const list = TRAINS.filter((t) => !t.gift);
+  for (let i = 1; i < list.length; i++) assert.ok(list[i].price >= list[i - 1].price);
 });
 
 test('los trenes nuevos: dinosaurio y policía de 10 piezas; cohete y circo de 12', () => {
@@ -91,7 +94,7 @@ test('trainBounds calcula la caja del tren de vapor, con su vagón', () => {
 test('los tres trenes de superhéroes cuestan 50 y cada uno tiene su poder', () => {
   const ids = ['arana', 'gigante', 'rayo'];
   assert.deepEqual(ids.map((id) => getTrain(id).price), [50, 50, 50]);
-  assert.deepEqual(ids.map((id) => getTrain(id).power), ['web', 'smash', 'spark']);
+  assert.deepEqual(ids.map((id) => getTrain(id).power), ['hook', 'smash', 'spark']);
   const size = (id) => getTrain(id).pieces.filter((p) => !BUILD.preplaced.includes(p.type)).length;
   assert.deepEqual(ids.map(size), [8, 10, 8]);
 });

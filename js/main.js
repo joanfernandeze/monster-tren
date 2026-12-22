@@ -4,11 +4,14 @@ import { view } from './view.js';
 import { createStore } from './save.js';
 import { TRAIN_IDS, TRAINS } from './trains.js';
 import { attachInput } from './input.js';
-import { unlockAudio, playSound, setMusic, setMusicEnabled, speak } from './audio.js';
+import { unlockAudio, playSound, setMusic, setMusicEnabled, setVolumes } from './audio.js';
+import { speak, hush } from './voice.js';
+import { detectLang, setLang } from './i18n.js';
 import { drawRotateHint } from './draw.js';
 import { comic, clearStamps } from './comic.js';
 import { createQuality } from './quality.js';
 import { createScenes } from './scenes/index.js';
+import { connectShop } from './bridge.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false }); // opaco: se pinta más rápido
@@ -38,10 +41,26 @@ const game = {
     playSound(h ? `horn_${h}` : 'horn');
   },
   setMusicEnabled,
+  setVolumes,
   speak,
+  hush,
+  // Idioma: el elegido en la zona de padres o, si no, el del aparato.
+  applyLang() {
+    const lang = game.store.state.lang || detectLang(navigator.languages || [navigator.language]);
+    setLang(lang);
+    document.documentElement.lang = lang;
+    clearStamps();
+  },
   level: null, // vía del mapa que se está jugando (la elige el mapa)
   lastResult: null, // estrellas de la última vía, para la animación del mapa
+  // Descansos (zona de padres): segundos jugados desde el último.
+  played: 0,
+  rested() {
+    game.played = 0;
+  },
   go(name, params = {}) {
+    const { rest } = game.store.state;
+    if (name === 'map' && rest && game.played >= rest * 60) name = 'rest'; // solo al acabar una parada
     if (!scenes[name]) console.warn(`La pantalla "${name}" todavía no existe; vuelvo al inicio.`);
     const next = scenes[name] || scenes.home;
     if (current && current.exit) current.exit();
@@ -122,6 +141,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   time += dt;
+  game.played += dt;
   ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale, 0, 0);
   if (view.portrait) {
     drawRotateHint(ctx, view.W, view.H, time);
@@ -132,11 +152,28 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// Al salir de la app: silencio y juego en pausa. Diez minutos fuera cuentan como descanso.
+let leftAt = 0;
+document.addEventListener('visibilitychange', () => {
+  const away = document.hidden;
+  if (!away && leftAt && Date.now() - leftAt > 600000) game.rested();
+  if (away) {
+    leftAt = Date.now();
+    hush();
+    if (current && current.sleep) current.sleep();
+  }
+  last = performance.now();
+  quality.pause();
+});
+
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 resize();
+game.applyLang();
+setVolumes(game.store.state.vol);
 setMusicEnabled(game.store.state.music);
 scenes = createScenes(game);
+connectShop({ onOwned: (ids) => game.store.setSupport(ids) });
 game.go('home');
 // Solo al probar en el ordenador: permite saltar a cualquier pantalla desde la consola.
 if (location.hostname === 'localhost') {

@@ -19,8 +19,14 @@ function fakeStorage(initial = {}) {
   };
 }
 
+// Lo que hay además de monedas y trenes cuando no se ha tocado nada.
+const REST = {
+  world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [], count: emptyCount(),
+  ver: 2, reach: 0, seen: {}, lang: null, vol: { music: 0.7, sfx: 1, voice: 1 }, rest: 0, support: [],
+};
+
 test('estado inicial: 0 monedas y solo el tren de vapor', () => {
-  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [], count: emptyCount() });
+  assert.deepEqual(defaultState(), { coins: 0, unlocked: ['vapor'], selected: 'vapor', ...REST });
 });
 
 test('sin almacenamiento se usa el estado inicial', () => {
@@ -42,7 +48,7 @@ test('un almacenamiento que lanza errores no rompe nada', () => {
 
 test('sanitize limpia valores raros', () => {
   const s = sanitize({ coins: -5, unlocked: ['bala', 'inventado', 'bala'], selected: 'inventado' }, IDS);
-  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [], count: emptyCount() });
+  assert.deepEqual(s, { coins: 0, unlocked: ['vapor', 'bala'], selected: 'vapor', ...REST });
 });
 
 test('addCoins suma monedas enteras', () => {
@@ -57,7 +63,7 @@ test('no se puede comprar sin monedas suficientes', () => {
 
 test('comprar descuenta monedas, desbloquea y selecciona', () => {
   const s = buy({ ...defaultState(), coins: 45 }, bala);
-  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [], count: emptyCount() });
+  assert.deepEqual(s, { coins: 15, unlocked: ['vapor', 'bala'], selected: 'bala', ...REST });
 });
 
 test('no se compra dos veces el mismo tren', () => {
@@ -79,7 +85,7 @@ test('la tienda guarda y recupera el progreso', () => {
   assert.equal(store.buy(bala), true);
   assert.equal(store.buy(bala), false);
   const again = createStore(storage, IDS);
-  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', world: 0, custom: {}, music: true, gifts: [], hat: null, horn: null, stars: {}, stats: emptyStats(), album: [], count: emptyCount() });
+  assert.deepEqual(again.state, { coins: 10, unlocked: ['vapor', 'bala'], selected: 'bala', ...REST });
 });
 
 test('el mundo avanza en cada partida y se guarda', () => {
@@ -160,4 +166,37 @@ test('el progreso del Tren de los Números se guarda y se valida', async () => {
   assert.equal(s.count.trips, 1);
   const raw = san({ count: { skill: 99, nums: { 3: 2, 0: 4, 25: 1, x: 2, 5: -1, 7: 1.5 }, trips: 2, streak: 'a', best: 4 } }, ['vapor']);
   assert.deepEqual(raw.count, { skill: 9.99, nums: { 3: 2 }, trips: 2, streak: 0, best: 4 });
+});
+
+test('ajustes de la zona de padres: se validan y se recuerdan', async () => {
+  const { setOption, sawHelp, resetProgress, setSupport } = await import('../js/save.js');
+  let s = defaultState();
+  assert.equal(setOption(s, 'lang', 'fr'), s, 'idioma desconocido');
+  s = setOption(s, 'lang', 'en');
+  s = setOption(s, 'music', 3);
+  s = setOption(s, 'rest', 30);
+  s = sawHelp(sawHelp(s, 'cookie'), 'cookie');
+  s = setSupport({ ...s, coins: 50 }, ['cafe_grande', 'inventado']);
+  assert.deepEqual([s.lang, s.vol.music, s.rest, s.seen.cookie, s.support], ['en', 1, 30, 2, ['cafe_grande']]);
+  assert.deepEqual(sanitize(JSON.parse(JSON.stringify(s)), IDS), s, 'guardar y cargar no cambia nada');
+  const r = resetProgress(s);
+  assert.deepEqual([r.coins, r.seen, r.lang, r.support], [0, {}, 'en', ['cafe_grande']], 'empezar de cero respeta ajustes y apoyo');
+  const bad = sanitize({ ver: 2, lang: 'xx', vol: { music: 'alta', voice: 0.5 }, rest: 7, seen: { 'x y': 3, run: -1, map: 500 }, support: 'todo', reach: 999 }, IDS);
+  assert.deepEqual([bad.lang, bad.vol, bad.rest, bad.seen, bad.support, bad.reach], [null, { music: 0.7, sfx: 1, voice: 0.5 }, 0, { map: 99 }, [], 31]);
+});
+
+test('los regalos por apoyar el juego van y vienen con lo comprado', async () => {
+  const { setSupport } = await import('../js/save.js');
+  const { TRAIN_IDS } = await import('../js/trains.js');
+  let s = setSupport(defaultState(), ['cafe_pequeno']);
+  assert.equal(equip(s, 'hat', 'oro').hat, 'oro');
+  assert.ok(!s.unlocked.includes('cafetero'));
+  assert.equal(canBuy({ ...defaultState(), coins: 9999 }, { id: 'cafetero', price: 0, gift: true }), false, 'no se compra con monedas');
+  s = setSupport(s, ['cafe_merienda']);
+  s = select(equip(s, 'hat', 'oro'), 'cafetero');
+  assert.equal(s.selected, 'cafetero');
+  assert.deepEqual(sanitize(JSON.parse(JSON.stringify(s)), TRAIN_IDS), s);
+  s = setSupport(s, []); // devolución
+  assert.deepEqual([s.selected, s.hat, s.unlocked], ['vapor', null, ['vapor']]);
+  assert.deepEqual(sanitize({ ver: 2, unlocked: ['cafetero'], hat: 'oro' }, TRAIN_IDS).unlocked, ['vapor']);
 });

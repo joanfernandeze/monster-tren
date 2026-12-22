@@ -2,6 +2,9 @@
 // con números para elegir, números aprendidos y los finales cuando el tren se cae a un hueco.
 // Diseño: docs/superpowers/specs/2026-12-21-tren-de-los-numeros-design.md
 import { pick, shuffle } from './rng.js';
+import { tr, getLang, numberWord, cap } from './i18n.js';
+
+export { numberWord };
 
 export const MAX_NUM = 20;
 export const LEARN_AT = 3; // aciertos a la primera para que un número cuente como aprendido
@@ -25,26 +28,19 @@ export const NUM_LEVELS = [
   { max: 20, count: 10, add: 10, types: ['find', 'count', 'next', 'add'] },
 ];
 
-const WORDS = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez',
-  'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte'];
-
-// Nombre del número en voz alta. g = 'f' para contar cosas femeninas (una vaca).
-export function numberWord(n, g = 'm') {
-  if (n === 1 && g === 'f') return 'una';
-  return WORDS[n] ?? String(n);
-}
-
 // Lo que se cuenta: animales que ya existen en el juego, con su nombre para la voz.
 export const COUNT_THINGS = [
-  { id: 'vaca', one: 'vaca', many: 'vacas', g: 'f' },
-  { id: 'oveja', one: 'oveja', many: 'ovejas', g: 'f' },
-  { id: 'cerdo', one: 'cerdito', many: 'cerditos', g: 'm' },
-  { id: 'pinguino', one: 'pingüino', many: 'pingüinos', g: 'm' },
-  { id: 'conejo', one: 'conejito', many: 'conejitos', g: 'm' },
-  { id: 'pulpo', one: 'pulpo', many: 'pulpos', g: 'm' },
-  { id: 'cangrejo', one: 'cangrejo', many: 'cangrejos', g: 'm' },
-  { id: 'oso', one: 'osito', many: 'ositos', g: 'm' },
+  { id: 'vaca', one: 'vaca', many: 'vacas', g: 'f', en: ['cow', 'cows'] },
+  { id: 'oveja', one: 'oveja', many: 'ovejas', g: 'f', en: ['sheep', 'sheep'] },
+  { id: 'cerdo', one: 'cerdito', many: 'cerditos', g: 'm', en: ['piggy', 'piggies'] },
+  { id: 'pinguino', one: 'pingüino', many: 'pingüinos', g: 'm', en: ['penguin', 'penguins'] },
+  { id: 'conejo', one: 'conejito', many: 'conejitos', g: 'm', en: ['bunny', 'bunnies'] },
+  { id: 'pulpo', one: 'pulpo', many: 'pulpos', g: 'm', en: ['octopus', 'octopuses'] },
+  { id: 'cangrejo', one: 'cangrejo', many: 'cangrejos', g: 'm', en: ['crab', 'crabs'] },
+  { id: 'oso', one: 'osito', many: 'ositos', g: 'm', en: ['bear', 'bears'] },
 ];
+// Para sumar, solo algunos (hay que grabar una frase por cada suma).
+export const ADD_THINGS = COUNT_THINGS.filter((t) => ['vaca', 'cerdo', 'pinguino'].includes(t.id));
 
 // Números que se confunden con facilidad (para las piedras falsas de "buscar", más adelante).
 const LOOKALIKE = { 6: [9], 9: [6], 2: [5], 5: [2], 1: [7], 7: [1], 3: [8], 8: [3] };
@@ -134,7 +130,7 @@ export function makeQuestion(rng, { skill = 0, nums = {}, i = 0, prev = null } =
     q.answer = pickTarget(rng, 2, L.add, { nums, fresh: Math.min(fresh, L.add - 1), avoid });
     q.a = 1 + Math.floor(rng() * (q.answer - 1));
     q.b = q.answer - q.a;
-    q.thing = pick(rng, COUNT_THINGS);
+    q.thing = pick(rng, ADD_THINGS);
   }
   q.options = makeOptions(rng, type, q.answer, L.max, level);
   return q;
@@ -142,17 +138,18 @@ export function makeQuestion(rng, { skill = 0, nums = {}, i = 0, prev = null } =
 
 // Lo que se dice en voz alta para preguntar.
 export function questionText(q) {
-  const w = (n, g) => numberWord(n, g);
-  if (q.type === 'find') return `¿Dónde está el ${w(q.answer)}?`;
+  const w = numberWord;
+  if (q.type === 'find') return tr('¿Dónde está el {w}?', { w: w(q.answer) });
+  if (getLang() === 'en') {
+    if (q.type === 'count') return `How many ${q.thing.en[1]} are there?`;
+    if (q.type === 'next') return `${cap(q.seq.map((n) => w(n)).join(', '))}... what comes next?`;
+    return `${cap(w(q.a))} ${q.thing.en[q.a === 1 ? 0 : 1]} and ${w(q.b)} more. How many is that?`;
+  }
   if (q.type === 'count') return `¿Cuánt${q.thing.g === 'f' ? 'as' : 'os'} ${q.thing.many} hay?`;
-  if (q.type === 'next') return `${q.seq.map((n) => w(n)).join(', ')}... ¿y después?`;
+  if (q.type === 'next') return `${cap(q.seq.map((n) => w(n)).join(', '))}... ¿y después?`;
   const t = q.thing;
   const first = q.a === 1 ? `${t.g === 'f' ? 'Una' : 'Un'} ${t.one}` : `${cap(w(q.a))} ${t.many}`;
-  return `${first} y ${w(q.b, t.g)} más, ¿cuánt${t.g === 'f' ? 'as' : 'os'} son?`;
-}
-
-function cap(s) {
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return `${first} y ${w(q.b, t.g)} más. ¿Cuánt${t.g === 'f' ? 'as' : 'os'} son?`;
 }
 
 // Cuántas cosas se cuentan en voz alta en la ayuda (contar juntos), o null si no hay que contar.

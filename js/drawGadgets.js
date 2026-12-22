@@ -2,7 +2,7 @@
 // puente levadizo y cañón. (x, base): esquina inferior izquierda, en la vía.
 import { GADGETS } from './config.js';
 import { circle, fillRoundRect, roundRectPath, starPath } from './draw.js';
-import { inkify, frameOf } from './comic.js';
+import { INK, inkify, frameOf } from './comic.js';
 
 // squash: 0..1, se hunde al botar el tren.
 function drawTrampolineRaw(ctx, x, base, squash = 0, t = 0) {
@@ -218,3 +218,39 @@ export const drawTrampoline = inkify(drawTrampolineRaw, (x, base) => [x - 40, ba
 export const drawBarrier = inkify(drawBarrierRaw, (x, base) => [x - 80, base - GADGETS.barrier.h - 160, x + GADGETS.barrier.w + 260, base + 16], { norm: (k = 0, t = 0) => [Math.round(k * 8) / 8, k >= 1 ? 0 : frameOf(t, Math.PI / 5, 2) + 0.05] });
 export const drawDrawbridge = inkify(drawDrawbridgeRaw, (x, base) => [x - 120, base - GADGETS.drawbridge.h - 320, x + GADGETS.drawbridge.w + 120, base + 220], { live: true });
 export const drawCannon = inkify(drawCannonRaw, (x, base) => [x - 80, base - GADGETS.cannon.h - 200, x + GADGETS.cannon.w + 120, base + 16], { shade: true, live: (state, k) => state === 'loaded' || (state === 'fired' && k < 0.34), norm: (state) => (state === 'fired' ? ['fired', 1, 0] : [state, 0, 0]) });
+
+// Cuerda del Súper Gancho, de (x0, y0) a (x1, y1). hook: tamaño del gancho de la punta (0: sin él).
+export function drawRope(ctx, x0, y0, x1, y1, hook = 0) {
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.lineWidth = 11;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#d7ccc8';
+  ctx.stroke();
+  if (!hook) return;
+  ctx.save();
+  ctx.translate(x1, y1);
+  ctx.rotate(Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2);
+  // Puntas hacia arriba y hacia los lados
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, hook * 0.6);
+    ctx.lineTo(0, -hook * 0.7);
+    ctx.moveTo(-hook * 0.9, hook * 0.15);
+    ctx.quadraticCurveTo(-hook * 0.8, -hook * 0.7, 0, -hook * 0.7);
+    ctx.quadraticCurveTo(hook * 0.8, -hook * 0.7, hook * 0.9, hook * 0.15);
+  };
+  path();
+  ctx.lineWidth = hook * 0.42;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  path();
+  ctx.lineWidth = hook * 0.24;
+  ctx.strokeStyle = '#ffca28';
+  ctx.stroke();
+  ctx.restore();
+}

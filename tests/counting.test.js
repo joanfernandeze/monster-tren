@@ -109,9 +109,9 @@ test('las frases de las preguntas', () => {
   const oso = { id: 'oso', one: 'osito', many: 'ositos', g: 'm' };
   assert.equal(questionText({ type: 'find', answer: 4 }), '¿Dónde está el cuatro?');
   assert.equal(questionText({ type: 'count', answer: 3, thing: vaca }), '¿Cuántas vacas hay?');
-  assert.equal(questionText({ type: 'next', answer: 4, seq: [1, 2, 3] }), 'uno, dos, tres... ¿y después?');
-  assert.equal(questionText({ type: 'add', answer: 3, a: 2, b: 1, thing: vaca }), 'Dos vacas y una más, ¿cuántas son?');
-  assert.equal(questionText({ type: 'add', answer: 3, a: 1, b: 2, thing: oso }), 'Un osito y dos más, ¿cuántos son?');
+  assert.equal(questionText({ type: 'next', answer: 4, seq: [1, 2, 3] }), 'Uno, dos, tres... ¿y después?');
+  assert.equal(questionText({ type: 'add', answer: 3, a: 2, b: 1, thing: vaca }), 'Dos vacas y una más. ¿Cuántas son?');
+  assert.equal(questionText({ type: 'add', answer: 3, a: 1, b: 2, thing: oso }), 'Un osito y dos más. ¿Cuántos son?');
   assert.equal(helpCount({ type: 'find', answer: 4 }), null);
   assert.equal(helpCount({ type: 'add', answer: 5 }), 5);
 });

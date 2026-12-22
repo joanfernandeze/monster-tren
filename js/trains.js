@@ -9,7 +9,8 @@ function wheels({ r, xs }) {
 
 // Vagón enganchado detrás (a la izquierda), con ruedas del mismo tamaño que la locomotora.
 // Su caja llega hasta el suelo; cargo: 'coal' | 'windows' | 'logs' | 'water' | 'eggs' | 'bones' | 'stars'
-// | 'cage' | 'firegear' | 'trash' | 'sand' | 'web' | 'boulders' | 'bolts'.
+// | 'cage' | 'firegear' | 'trash' | 'sand' | 'ropes' | 'boulders'
+// | 'comets' | 'cakes'.
 function wagon6(cargo) {
   return { id: 'vagon', type: 'wagon', shape: 'wagon', cargo, r: 72, x: -375, y: -140, w: 310, h: 280 };
 }
@@ -27,6 +28,7 @@ const CHASSIS_8 = { id: 'chasis', type: 'chassis', shape: 'chassis', x: 0, y: -1
 export const TRAINS = [
   {
     id: 'vapor',
+    name: 'Tren de vapor',
     price: 0,
     colors: { main: '#e53935', accent: '#ffd54f', dark: '#8e0000' },
     pieces: [
@@ -40,6 +42,7 @@ export const TRAINS = [
   },
   {
     id: 'bala',
+    name: 'Tren bala',
     price: 30,
     colors: { main: '#1e88e5', accent: '#ffffff', dark: '#0d47a1' },
     pieces: [
@@ -51,55 +54,59 @@ export const TRAINS = [
       ...wheels(WHEELS_6),
     ],
   },
-  // Trenes de superhéroes inventados (araña, gigante verde y rayo), baratos para jugar ya.
-  // power: lo que hacen en la vía ('web' lanza telaraña al saltar, 'smash' hace temblar al aterrizar,
-  // 'spark' deja chispas al correr).
+  // Trenes de superhéroes inventados, baratos para jugar ya.
+  // power: lo que hacen en la vía ('hook' lanza un gancho al saltar, 'smash' hace temblar al aterrizar,
+  // 'spark' va dejando estrellas al correr).
   {
     id: 'arana',
+    name: 'Súper Gancho',
     price: 50,
-    power: 'web',
-    colors: { main: '#e53935', accent: '#1565c0', dark: '#0d47a1' },
+    power: 'hook',
+    colors: { main: '#7e57c2', accent: '#ffca28', dark: '#4527a0' },
     pieces: [
-      wagon8('web'),
+      wagon8('ropes'),
       CHASSIS_8,
-      { id: 'cuerpo', type: 'body', shape: 'webbody', x: -80, y: -212, w: 330, h: 130 },
-      { id: 'cabina', type: 'cabin', shape: 'maskcabin', x: 170, y: -222, w: 160, h: 150 },
-      { id: 'accesorio', type: 'accessory', shape: 'spider', x: -110, y: -302, w: 120, h: 56 },
+      { id: 'cuerpo', type: 'body', shape: 'hookbody', x: -80, y: -212, w: 330, h: 130 },
+      { id: 'cabina', type: 'cabin', shape: 'visorcabin', x: 170, y: -222, w: 160, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'winch', x: -90, y: -315, w: 180, h: 84 },
       ...wheels(WHEELS_8),
     ],
   },
   {
     id: 'gigante',
+    name: 'Súper Toro',
     price: 50,
     power: 'smash',
-    colors: { main: '#66bb6a', accent: '#7b1fa2', dark: '#2e7d32' },
+    colors: { main: '#a1623a', accent: '#ffe0b2', dark: '#5d3416' },
     pieces: [
       wagon8('boulders'),
       CHASSIS_8,
-      { id: 'cuerpo', type: 'body', shape: 'musclebody', x: -80, y: -217, w: 330, h: 140 },
-      { id: 'cabina', type: 'cabin', shape: 'browcabin', x: 170, y: -222, w: 160, h: 150 },
-      { id: 'accesorio', type: 'accessory', shape: 'hair', x: 170, y: -314, w: 170, h: 46 },
-      { id: 'puno1', type: 'fist', shape: 'fist', x: -195, y: -340, w: 80, h: 120 },
-      { id: 'puno2', type: 'fist', shape: 'fist', x: 35, y: -340, w: 80, h: 120 },
+      { id: 'cuerpo', type: 'body', shape: 'bullbody', x: -80, y: -217, w: 330, h: 140 },
+      { id: 'cabina', type: 'cabin', shape: 'bullcabin', x: 170, y: -222, w: 160, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'horns', x: 170, y: -318, w: 210, h: 66 },
+      { id: 'puno1', type: 'fist', shape: 'glove', x: -195, y: -330, w: 90, h: 124 },
+      { id: 'puno2', type: 'fist', shape: 'glove', x: 5, y: -330, w: 90, h: 124 },
       ...wheels(WHEELS_8),
     ],
   },
   {
     id: 'rayo',
+    name: 'Súper Cometa',
     price: 50,
     power: 'spark',
-    colors: { main: '#e53935', accent: '#ffd600', dark: '#b71c1c' },
+    colors: { main: '#303f9f', accent: '#26c6da', dark: '#1a237e' },
     pieces: [
-      wagon8('bolts'),
+      wagon8('comets'),
       CHASSIS_8,
-      { id: 'cuerpo', type: 'body', shape: 'boltbody', x: 60, y: -217, w: 320, h: 140 },
+      { id: 'cuerpo', type: 'body', shape: 'cometbody', x: 60, y: -217, w: 320, h: 140 },
       { id: 'cabina', type: 'cabin', shape: 'cabin', x: -170, y: -222, w: 140, h: 150 },
-      { id: 'accesorio', type: 'accessory', shape: 'boltwings', x: -170, y: -322, w: 130, h: 60 },
+      { id: 'accesorio', type: 'accessory', shape: 'comettail', x: -170, y: -328, w: 150, h: 70 },
       ...wheels(WHEELS_8),
     ],
   },
   {
     id: 'mercancias',
+    name: 'Tren de mercancías',
     price: 60,
     colors: { main: '#fdd835', accent: '#fb8c00', dark: '#e65100' },
     pieces: [
@@ -113,6 +120,7 @@ export const TRAINS = [
   },
   {
     id: 'bomberos',
+    name: 'Tren bomba',
     price: 100,
     colors: { main: '#d32f2f', accent: '#eceff1', dark: '#7f0000' },
     pieces: [
@@ -126,6 +134,7 @@ export const TRAINS = [
   },
   {
     id: 'monstruo',
+    name: 'Tren monstruo',
     price: 150,
     colors: { main: '#43a047', accent: '#c6ff00', dark: '#1b5e20' },
     pieces: [
@@ -139,6 +148,7 @@ export const TRAINS = [
   },
   {
     id: 'dinosaurio',
+    name: 'Tren dinosaurio',
     price: 200,
     colors: { main: '#7cb342', accent: '#ff9800', dark: '#33691e' },
     pieces: [
@@ -154,6 +164,7 @@ export const TRAINS = [
   },
   {
     id: 'policia',
+    name: 'Tren de policía',
     price: 250,
     colors: { main: '#1565c0', accent: '#ffffff', dark: '#0d47a1' },
     pieces: [
@@ -169,6 +180,7 @@ export const TRAINS = [
   },
   {
     id: 'cohete',
+    name: 'Tren cohete',
     price: 350,
     colors: { main: '#5c6bc0', accent: '#ff7043', dark: '#283593' },
     pieces: [
@@ -185,6 +197,7 @@ export const TRAINS = [
   },
   {
     id: 'circo',
+    name: 'Tren del circo',
     price: 450,
     colors: { main: '#e53935', accent: '#fdd835', dark: '#b71c1c' },
     pieces: [
@@ -201,6 +214,7 @@ export const TRAINS = [
   },
   {
     id: 'camionbomberos',
+    name: 'Camión de bomberos',
     price: 500,
     colors: { main: '#e53935', accent: '#ffd600', dark: '#b71c1c' },
     pieces: [
@@ -216,6 +230,7 @@ export const TRAINS = [
   },
   {
     id: 'basura',
+    name: 'Camión de la basura',
     price: 600,
     colors: { main: '#66bb6a', accent: '#ffffff', dark: '#1b5e20' },
     pieces: [
@@ -231,6 +246,7 @@ export const TRAINS = [
   },
   {
     id: 'excavadora',
+    name: 'Excavadora',
     price: 700,
     colors: { main: '#ffb300', accent: '#212121', dark: '#e65100' },
     pieces: [
@@ -243,6 +259,22 @@ export const TRAINS = [
       { id: 'accesorio', type: 'accessory', shape: 'boom', x: 200, y: -300, w: 200, h: 170 },
       { id: 'pala', type: 'bucket', shape: 'bucket', x: 290, y: -200, w: 90, h: 80 },
       ...wheels(WHEELS_8),
+    ],
+  },
+  // Regalo para quien apoya el juego (ver support.js): no se compra con monedas ni sale si no se tiene.
+  {
+    id: 'cafetero',
+    name: 'Tren cafetero',
+    price: 0,
+    gift: true,
+    colors: { main: '#795548', accent: '#ffe0b2', dark: '#3e2723' },
+    pieces: [
+      wagon6('cakes'),
+      CHASSIS_6,
+      { id: 'cuerpo', type: 'body', shape: 'coffeebody', x: 60, y: -222, w: 250, h: 110 },
+      { id: 'cabina', type: 'cabin', shape: 'cabin', x: -130, y: -242, w: 140, h: 150 },
+      { id: 'accesorio', type: 'accessory', shape: 'cupchimney', x: 105, y: -325, w: 120, h: 100 },
+      ...wheels(WHEELS_6),
     ],
   },
 ];

@@ -6,7 +6,7 @@ import { circle, fillRoundRect, starPath, drawBalloon } from './draw.js';
 const FONT = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
 import { drawAnimal, SPECIES } from './animals.js';
 import { numColor } from './counting.js';
-import { INK, inkify, inkFill, inkStroke, panel } from './comic.js';
+import { INK, inkify, inkFill, panel } from './comic.js';
 
 // Número grande con borde de tinta negra (en blanco sobre color, o del color del número).
 // El borde siempre es negro (estilo cómic); el último parámetro se queda por compatibilidad.

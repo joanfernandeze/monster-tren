@@ -2,11 +2,13 @@
 // Formato guardado: { colors: { piezaId: color }, stickers: [{ kind, piece, x, y }] }
 // x, y de una pegatina: desde el centro de su pieza, en unidades de diseño.
 
+import { SHINY_STICKERS } from './support.js';
+
 export const PAINTS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a', '#ffffff', '#212121'];
 export const STICKERS = ['star', 'rayo', 'corazon', 'llama', 'ojos', 'sonrisa'];
 // Pegatinas que salen en el cofre sorpresa (en el taller solo se ven si ya se tienen).
 export const GIFT_STICKERS = ['arcoiris', 'helado', 'pez', 'cohete'];
-export const ALL_STICKERS = [...STICKERS, ...GIFT_STICKERS];
+export const ALL_STICKERS = [...STICKERS, ...GIFT_STICKERS, ...SHINY_STICKERS];
 export const MAX_STICKERS = 10;
 export const STICKER_SIZE = 70; // en unidades de diseño
 

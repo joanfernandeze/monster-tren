@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MISSIONS, MISSION_IDS, missionGoals, pickMission, missionEvent } from '../js/missions.js';
+import { MISSION_IDS, missionText, missionGoals, pickMission, missionEvent } from '../js/missions.js';
 import { planSurprises, freeSpans, SURPRISES } from '../js/surprises.js';
 import { generateTrack } from '../js/track.js';
 import { createRng } from '../js/rng.js';
@@ -45,7 +45,8 @@ test('las metas no piden más de lo que hay', () => {
   const goals = missionGoals([{ kind: 'box' }, { kind: 'fence' }]);
   assert.deepEqual(Object.keys(goals).sort(), ['bocina', 'monedas', 'vallas']);
   assert.equal(goals.vallas, 1);
-  assert.equal(MISSIONS.vallas.say(1), '¡Rompe la valla!');
+  assert.equal(missionText('vallas', 1), '¡Rompe la valla!');
+  assert.equal(missionText('cajas', 3), '¡Rompe tres cajas!');
 });
 
 test('dos sorpresas distintas por partida, en tramos libres y sin pisarse', () => {

@@ -4,9 +4,9 @@ import { STICKERS, STICKER_IDS, earnedStickers, stickerProgress, emptyStats } fr
 import { defaultState, addStats, checkAlbum, sanitize, completeLevel } from '../js/save.js';
 import { MAP_WORLDS } from '../js/levels.js';
 
-test('el álbum tiene 30 cromos con id único, frase y meta', () => {
-  assert.equal(STICKERS.length, 30);
-  assert.equal(new Set(STICKER_IDS).size, 30);
+test('el álbum tiene 35 cromos con id único, frase y meta', () => {
+  assert.equal(STICKERS.length, 35);
+  assert.equal(new Set(STICKER_IDS).size, 35);
   for (const st of STICKERS) {
     assert.ok(st.say && st.goal >= 1 && st.icon, st.id);
     assert.ok(st.value(defaultState()) < st.goal, `${st.id} no se tiene al empezar`);

@@ -1,15 +1,20 @@
 // Misión de la partida: un reto sencillo que se dice en voz alta al empezar ("¡Rompe 3 cajas!").
 // Siempre se puede cumplir con la vía que ha salido. Solo lógica; se dibuja en run.js.
 
+import { tr, numberWord } from './i18n.js';
+
 // event: lo que cuenta para la misión (run.js avisa con ese nombre).
 export const MISSIONS = {
-  cajas: { event: 'box', say: (n) => `¡Rompe ${n} cajas!` },
-  saltos: { event: 'jump', say: (n) => `¡Salta ${n} animales!` },
-  coches: { event: 'car', say: (n) => `¡Aplasta ${n} coches!` },
-  vallas: { event: 'fence', say: (n) => (n === 1 ? '¡Rompe la valla!' : `¡Rompe ${n} vallas!`) },
-  monedas: { event: 'coin', say: (n) => `¡Coge ${n} monedas!` },
-  bocina: { event: 'horn', say: (n) => `¡Toca la bocina ${n} veces!` },
+  cajas: { event: 'box', say: (n) => tr('¡Rompe {n} cajas!', { n }) },
+  saltos: { event: 'jump', say: (n) => tr('¡Salta {n} animales!', { n }) },
+  coches: { event: 'car', say: (n) => tr('¡Aplasta {n} coches!', { n }) },
+  vallas: { event: 'fence', say: (n, one) => (one ? tr('¡Rompe la valla!') : tr('¡Rompe {n} vallas!', { n })) },
+  monedas: { event: 'coin', say: (n) => tr('¡Coge {n} monedas!', { n }) },
+  bocina: { event: 'horn', say: (n) => tr('¡Toca la bocina {n} veces!', { n }) },
 };
+// Lo que se dice en voz alta (con el número en palabras).
+export const missionText = (id, goal) => MISSIONS[id].say(numberWord(goal), goal === 1);
+
 export const MISSION_IDS = Object.keys(MISSIONS);
 
 // Cuántas veces se puede hacer cada cosa en esta vía, y la meta que se pide.
@@ -31,7 +36,7 @@ export function pickMission(rng, items) {
   const goals = missionGoals(items);
   const ids = MISSION_IDS.filter((id) => id in goals);
   const id = ids[Math.floor(rng() * ids.length)];
-  return { id, goal: goals[id], done: 0, complete: false, text: MISSIONS[id].say(goals[id]) };
+  return { id, goal: goals[id], done: 0, complete: false, text: missionText(id, goals[id]) };
 }
 
 // Cuenta un suceso; devuelve true justo cuando la misión se cumple.

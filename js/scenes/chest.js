@@ -9,10 +9,11 @@ import {
 } from '../draw.js';
 import { drawTrain, drawHat, drawSticker } from '../drawTrain.js';
 import { createFx } from '../fx.js';
+import { tr } from '../i18n.js';
 import { inked } from '../comic.js';
 
 const TAPS = 3;
-const TITLES = { hat: '¡GORRO NUEVO!', horn: '¡BOCINA NUEVA!', sticker: '¡PEGATINA NUEVA!', coins: `¡${GIFT_COINS} MONEDAS!` };
+const TITLES = { hat: '¡GORRO NUEVO!', horn: '¡BOCINA NUEVA!', sticker: '¡PEGATINA NUEVA!', coins: '¡{n} MONEDAS!' };
 const SAY = {
   hat: '¡Un gorro nuevo para tu tren!',
   horn: '¡Una bocina nueva!',
@@ -191,8 +192,8 @@ export function createChest(game) {
           ctx.lineWidth = 10;
           ctx.strokeStyle = '#ffffff';
           ctx.fillStyle = '#e65100';
-          ctx.strokeText(TITLES[kind], view.W / 2, 90);
-          ctx.fillText(TITLES[kind], view.W / 2, 90);
+          ctx.strokeText(tr(TITLES[kind], { n: GIFT_COINS }), view.W / 2, 90);
+          ctx.fillText(tr(TITLES[kind], { n: GIFT_COINS }), view.W / 2, 90);
           ctx.restore();
         }
       } else if (idle > 2.5) {

@@ -13,8 +13,13 @@ import { getTrain, trainBounds } from '../trains.js';
 import { createBoss } from '../boss.js';
 import { drawBossFigure } from '../drawBosses.js';
 import { drawNumStone } from '../drawNumbers.js';
+import { drawCookie } from '../drawCookies.js';
+import { drawRail } from '../drawRails.js';
+import { worldById } from '../worlds.js';
+import { drawLabelButton } from '../ui.js';
 import { createFx } from '../fx.js';
-import { INK, panel, inkStroke } from '../comic.js';
+import { tr } from '../i18n.js';
+import { INK, panel, } from '../comic.js';
 
 const COLS = 5;
 
@@ -22,11 +27,14 @@ export function createAlbum(game) {
   const { view } = game;
   const back = { x: 0, y: 0, r: 52, color: '#1e88e5', icon: 'home', pressed: false };
   const next = { x: 0, y: 0, r: 70, color: '#43a047', icon: 'play', pulse: true, pressed: false };
+  const nums = { x: 0, y: 0, r: 50, color: '#1e88e5', icon: '123', pressed: false, label: 'Números', labelSize: 24 };
   let t, fx, grid, queue, show, after, idleT;
 
   function layout() {
     back.x = view.safe.left + 76;
     back.y = 70;
+    nums.x = view.W - view.safe.right - 84;
+    nums.y = 78;
     next.x = view.W - view.safe.right - 100;
     next.y = view.H - 100;
     const top = 130;
@@ -44,14 +52,13 @@ export function createAlbum(game) {
     if (fresh) {
       game.sound('fanfare');
       fx.confetti(view.W, 90);
-      game.speak(`¡Cromo nuevo! ${st.say}.`);
+      game.speak(['¡Cromo nuevo!', st.say]);
     } else if (have) {
       game.sound('yay');
-      game.speak(`${st.say}. ¡Conseguido!`);
+      game.speak([st.say, '¡Conseguido!']);
     } else {
       game.sound('pop');
-      const n = stickerProgress(state, st);
-      game.speak(st.goal > 1 && n > 0 ? `${st.say}. Llevas ${n}.` : `${st.say}.`);
+      game.speak(st.say);
     }
   }
 
@@ -77,6 +84,10 @@ export function createAlbum(game) {
       queue = [...fresh];
       after = back2 || (fresh.length ? 'map' : 'home');
       if (queue.length) nextFresh();
+      else if ((game.store.state.seen.album || 0) < 3) {
+        game.store.sawHelp('album');
+        game.speak('Este es tu álbum de cromos.');
+      }
     },
     resize: layout,
     debug: () => ({ show: show && show.st.id, queue: [...queue], grid }),
@@ -98,7 +109,6 @@ export function createAlbum(game) {
           show.fly = 0.001; // vuela a su sitio del álbum
         }
       }
-      if (after !== 'home' && !show && idleT > 8) leave();
     },
     draw(ctx) {
       drawSky(ctx, view.W, view.H);
@@ -136,7 +146,10 @@ export function createAlbum(game) {
         }
       }
 
-      if (after === 'home') drawButton(ctx, back, t);
+      if (after === 'home') {
+        drawButton(ctx, back, t);
+        drawLabelButton(ctx, nums, t);
+      }
       else if (!show) drawButton(ctx, next, t);
 
       if (show) {
@@ -193,16 +206,16 @@ export function createAlbum(game) {
           ctx.textAlign = 'center';
           ctx.lineWidth = 10;
           ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
-          ctx.strokeText('¡CROMO NUEVO!', view.W / 2, 90);
+          ctx.strokeText(tr('¡CROMO NUEVO!'), view.W / 2, 90);
           ctx.fillStyle = '#ffeb3b';
-          ctx.fillText('¡CROMO NUEVO!', view.W / 2, 90);
+          ctx.fillText(tr('¡CROMO NUEVO!'), view.W / 2, 90);
         }
         if (k === 0) {
           // Lo que hay que hacer, en pequeño (para los mayores).
           ctx.font = `bold 30px ${FONT}`;
           ctx.textAlign = 'center';
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(show.st.say, view.W / 2, view.H / 2 + 20 + 300 * 0.5 * s + 40);
+          ctx.fillText(tr(show.st.say), view.W / 2, view.H / 2 + 20 + 300 * 0.5 * s + 40);
         }
       }
       fx.draw(ctx);
@@ -218,6 +231,10 @@ export function createAlbum(game) {
         back.pressed = true;
         return;
       }
+      if (after === 'home' && hitButton(nums, p)) {
+        nums.pressed = true;
+        return;
+      }
       if (after !== 'home' && hitButton(next, p)) {
         next.pressed = true;
         return;
@@ -229,6 +246,11 @@ export function createAlbum(game) {
       if (back.pressed) {
         back.pressed = false;
         leave();
+      }
+      if (nums.pressed) {
+        nums.pressed = false;
+        game.sound('click');
+        game.go('numhome');
       }
       if (next.pressed) {
         next.pressed = false;
@@ -334,6 +356,20 @@ function drawSticker(ctx, st, cx, cy, size, t, got) {
     }
     case 'hat':
       drawHat(ctx, 'corona', cx, cy + 25 * s, 80 * s);
+      break;
+    case 'silvercup':
+      drawTrophy(ctx, cx, cy + 4 * s, 0.85 * s, 'silver', t);
+      break;
+    case 'cookie':
+      drawCookie(ctx, cx, cy, 40 * s, st.gold ? { color: 'amarillo', shape: 'estrella' } : { color: 'rojo', shape: 'circulo' });
+      break;
+    case 'rails':
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42 * s, 0, Math.PI * 2);
+      ctx.clip();
+      drawRail(ctx, st.gold ? '01' : '02', cx, cy, 84 * s, worldById(st.gold ? 'espacio' : 'campo'));
+      ctx.restore();
       break;
     case 'cup':
       drawTrophy(ctx, cx, cy + 4 * s, 0.85 * s, 'gold', t);

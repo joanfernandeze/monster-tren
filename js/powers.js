@@ -24,9 +24,9 @@ export const POWER = {
 export const STYLES = {
   steam: { kind: 'blast', say: '¡Nube de vapor!', color: '#26c6da', sound: 'pssst' },
   quake: { kind: 'blast', say: '¡Terremoto!', color: '#8d6e63', sound: 'boom' },
-  zap: { kind: 'blast', say: '¡Rayos!', color: '#ffd600', sound: 'turbo' },
+  comets: { kind: 'blast', say: '¡Lluvia de estrellas!', color: '#26c6da', sound: 'turbo' },
   roar: { kind: 'blast', say: '¡Rugido!', color: '#76ff03', sound: 'roar' },
-  swing: { kind: 'fly', say: '¡A columpiarse!', color: '#e53935', sound: 'whoosh' },
+  swing: { kind: 'fly', say: '¡A columpiarse!', color: '#7e57c2', sound: 'whoosh' },
   rocket: { kind: 'fly', say: '¡Despegamos!', color: '#ff6d00', sound: 'turbo' },
   balloons: { kind: 'fly', say: '¡Globos arriba!', color: '#ec407a', sound: 'balloon' },
   magnet: { kind: 'magnet', say: '¡Imán de monedas!', color: '#e53935', sound: 'beep' },
@@ -34,14 +34,15 @@ export const STYLES = {
   dash: { kind: 'shield', say: '¡Supervelocidad!', color: '#29b6f6', sound: 'turbo' },
   siren: { kind: 'shield', say: '¡Paso a la policía!', color: '#1e88e5', sound: 'beep' },
   water: { kind: 'shield', say: '¡Manguera!', color: '#4fc3f7', sound: 'splash' },
+  coffee: { kind: 'magnet', say: '¡Café para todos!', color: '#795548', sound: 'pssst' },
   dig: { kind: 'shield', say: '¡A excavar!', color: '#ffb300', sound: 'drill' },
 };
 
 // El superpoder de cada tren.
 export const TRAIN_POWER = {
-  vapor: 'steam', bala: 'dash', arana: 'swing', gigante: 'quake', rayo: 'zap', mercancias: 'magnet',
+  vapor: 'steam', bala: 'dash', arana: 'swing', gigante: 'quake', rayo: 'comets', mercancias: 'magnet',
   bomberos: 'water', monstruo: 'roar', dinosaurio: 'roar', policia: 'siren', cohete: 'rocket',
-  circo: 'balloons', camionbomberos: 'water', basura: 'vacuum', excavadora: 'dig',
+  circo: 'balloons', camionbomberos: 'water', basura: 'vacuum', excavadora: 'dig', cafetero: 'coffee',
 };
 
 export function powerOf(trainId) {
@@ -156,7 +157,31 @@ export function drawPowerIcon(ctx, style, r, t = 0) {
       ctx.lineTo(r, r * 0.3);
       ctx.stroke();
       break;
-    case 'zap':
+    case 'comets':
+      ctx.fillStyle = white;
+      for (const [cx, cy, rr] of [[r * 0.3, r * 0.35, r * 0.62], [-r * 0.5, -r * 0.35, r * 0.38], [r * 0.45, -r * 0.7, r * 0.3]]) {
+        starPath(ctx, cx, cy, rr);
+        ctx.fill();
+      }
+      break;
+    case 'coffee':
+      ctx.fillStyle = white;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.7, -r * 0.2);
+      ctx.lineTo(r * 0.5, -r * 0.2);
+      ctx.quadraticCurveTo(r * 0.45, r * 0.85, -r * 0.1, r * 0.85);
+      ctx.quadraticCurveTo(-r * 0.65, r * 0.85, -r * 0.7, -r * 0.2);
+      ctx.fill();
+      ctx.strokeStyle = white;
+      ctx.lineWidth = r * 0.16;
+      ctx.beginPath();
+      ctx.arc(r * 0.5, r * 0.2, r * 0.26, -Math.PI / 2, Math.PI / 2);
+      ctx.moveTo(-r * 0.35, -r * 0.45);
+      ctx.lineTo(-r * 0.35, -r * 0.9);
+      ctx.moveTo(r * 0.1, -r * 0.45);
+      ctx.lineTo(r * 0.1, -r * 0.9);
+      ctx.stroke();
+      break;
     case 'dash':
       ctx.fillStyle = white;
       ctx.beginPath();
@@ -179,20 +204,16 @@ export function drawPowerIcon(ctx, style, r, t = 0) {
       }
       break;
     case 'swing':
+      // Gancho con su cuerda
       ctx.strokeStyle = white;
-      ctx.lineWidth = r * 0.12;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        ctx.stroke();
-      }
-      for (const rr of [0.4, 0.75]) {
-        ctx.beginPath();
-        for (let i = 0; i <= 6; i++) ctx.lineTo(Math.cos((i / 6) * Math.PI * 2) * r * rr, Math.sin((i / 6) * Math.PI * 2) * r * rr);
-        ctx.stroke();
-      }
+      ctx.lineWidth = r * 0.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(0, r * 0.7);
+      ctx.moveTo(-r * 0.75, r * 0.05);
+      ctx.quadraticCurveTo(-r * 0.7, r * 0.85, 0, r * 0.8);
+      ctx.quadraticCurveTo(r * 0.7, r * 0.85, r * 0.75, r * 0.05);
+      ctx.stroke();
       break;
     case 'rocket':
       ctx.fillStyle = white;

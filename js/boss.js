@@ -16,16 +16,16 @@ export const BOSS_OF = {
   mar: 'crab', nieve: 'snowman', caramelo: 'jelly', espacio: 'ufo',
 };
 
-// name: se dice en alto al aparecer; hint: qué botón ayuda ('horn' o 'jump').
+// say: se dice en alto al aparecer; title: el cartel; album: el cromo; hint: botón que ayuda.
 export const BOSS_INFO = {
-  truck: { name: 'el camión monstruo', hint: 'jump' },
-  bear: { name: 'el oso gigante', hint: 'horn', say: '¡Toca la bocina y salta encima!' },
-  cactus: { name: 'el cactus pinchón', hint: 'jump', say: '¡Salta cuando esconda los pinchos!' },
-  gorilla: { name: 'el gorila de los cocos', hint: 'jump', say: '¡Salta los cocos!' },
-  crab: { name: 'el cangrejo gigante', hint: 'jump' },
-  snowman: { name: 'el muñeco de nieve', hint: 'jump', say: '¡Cuidado con las bolas de nieve!' },
-  jelly: { name: 'la gominola gigante', hint: 'jump' },
-  ufo: { name: 'el platillo volante', hint: 'jump' },
+  truck: { title: '¡EL CAMIÓN MONSTRUO!', say: '¡Cuidado, el camión monstruo! ¡Salta encima!', album: 'Gana al camión monstruo', hint: 'jump' },
+  bear: { title: '¡EL OSO GIGANTE!', say: '¡Cuidado, el oso gigante! ¡Toca la bocina y salta encima!', album: 'Gana al oso gigante', hint: 'horn' },
+  cactus: { title: '¡EL CACTUS PINCHÓN!', say: '¡Cuidado, el cactus pinchón! ¡Salta cuando esconda los pinchos!', album: 'Gana al cactus pinchón', hint: 'jump' },
+  gorilla: { title: '¡EL GORILA DE LOS COCOS!', say: '¡Cuidado, el gorila de los cocos! ¡Salta los cocos!', album: 'Gana al gorila de los cocos', hint: 'jump' },
+  crab: { title: '¡EL CANGREJO GIGANTE!', say: '¡Cuidado, el cangrejo gigante! ¡Salta encima!', album: 'Gana al cangrejo gigante', hint: 'jump' },
+  snowman: { title: '¡EL MUÑECO DE NIEVE!', say: '¡Cuidado, el muñeco de nieve! ¡Salta las bolas de nieve!', album: 'Gana al muñeco de nieve', hint: 'jump' },
+  jelly: { title: '¡LA GOMINOLA GIGANTE!', say: '¡Cuidado, la gominola gigante! ¡Salta encima!', album: 'Gana a la gominola gigante', hint: 'jump' },
+  ufo: { title: '¡EL PLATILLO VOLANTE!', say: '¡Cuidado, el platillo volante! ¡Salta encima!', album: 'Gana al platillo volante', hint: 'jump' },
 };
 
 export const BOSS_TRICKS = {

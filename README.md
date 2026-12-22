@@ -1,14 +1,21 @@
-# Monster Tren
+# Turbo Chu Chu
 
-Juego web para niños pequeños: trenes con ruedas gigantes. Se juega en Safari del iPhone o del iPad, en horizontal, sin anuncios.
+Juego para niños de 3 a 7 años: trenes con ruedas gigantes, sin anuncios, sin cuentas y sin conexión. Se juega en horizontal en la web (iPhone, iPad, tablet, ordenador) y en una app de Android que lleva el juego dentro. Está en español e inglés.
 
-Al pulsar jugar se abre el **mapa de vías**: 24 vías en los 8 mundos (3 por mundo), cada una un poco más difícil. Al terminar una se abre la siguiente.
+**Jugar** abre el mapa: 32 paradas en 8 mundos. En cada mundo hay cuatro pantallas distintas que se alternan:
 
-- Cada vía da hasta 3 estrellas: llegar a la estación, cumplir la misión y encontrar el **huevo dorado** escondido (en el aire o en uno de los caminos del desvío).
-- Con todas las estrellas de un mundo se gana su copa de oro.
-- La vía del medio de cada mundo es una **carrera** contra otro tren, que va por una vía al fondo; si se llega antes a la meta, 15 monedas.
+1. **A toda máquina** (`run`): montar el tren, la vía con saltos y bocina, el jefe del mundo y un minijuego. En los mundos pares hay además una **carrera** contra otro tren.
+2. **Cañón de galletas** (`cookie`): disparar cada galleta al monstruito que la quiere. En cada mundo se busca otra cosa: color, forma, tamaño, forma y color, mezclas de colores, sombras, series y contar pepitas.
+3. **Tren de los números** (`numbers`): contar, reconocer números y sumar.
+4. **Construye la vía** (`rails`): arrastrar o girar los trozos de vía que faltan para que pase el tren.
 
-Cada partida tiene estas fases:
+Cada parada da hasta 3 estrellas: terminarla, hacerlo muy bien y encontrar el **huevo dorado**. No se pierde nunca: un fallo da una pista y se vuelve a intentar. Con todas las de un mundo se gana su copa.
+
+Todas las pantallas empiezan explicando qué hay que hacer (con voz y un ejemplo animado) y tienen botón de pausa con ayuda.
+
+La **zona de padres** se abre con una multiplicación: idioma, volúmenes, descansos, lo que ha aprendido, privacidad y borrar el progreso. En la app de Android tiene además «Invítame a un café».
+
+La pantalla del tren tiene estas fases:
 
 1. **Montar el tren:** arrastrar las piezas a la silueta (6, 8, 10 o 12 piezas).
 2. **Taller:** pintar las piezas y pegarle pegatinas (se puede saltar con el botón verde).
@@ -29,7 +36,7 @@ Cada partida tiene estas fases:
    - **Cambio de ruedas:** un gato levanta el tren, las ruedas pinchadas se van rodando y hay que poner las nuevas.
 6. **Cofre sorpresa:** se toca tres veces y trae un regalo nuevo: un gorro para el tren (fiesta, corona, vaquero, pirata, mago o bombero), una bocina (pato, trompeta, barco o payaso) o una pegatina (arcoíris, helado, pez o cohete). Los gorros y bocinas se cambian en el taller.
 
-El **Tren de los Números** (botón "123" del inicio) es un segundo juego para aprender a contar:
+El **Tren de los Números** también se puede jugar suelto (botón «Números» del álbum):
 
 - En **Mis números** se ven los números del 1 al 20; los aprendidos llevan estrella. Al tocar uno se oye su nombre y se ven sus puntos.
 - En el viaje, el tren encuentra 8 huecos. En cada uno se pregunta en voz alta (buscar un número, contar animales, qué número va después o sumar dos grupos) y flotan 3 piedras con números.
@@ -37,13 +44,15 @@ El **Tren de los Números** (botón "123" del inicio) es un segundo juego para a
 - Empieza con el 1, 2 y 3. Los números van subiendo con los aciertos y bajando un poco con los fallos, hasta el 20.
 - Las monedas que gana sirven para comprar trenes.
 
-El **álbum de cromos** (botón del libro en la pantalla de inicio) tiene 30 cromos que se ganan jugando: aplastar 50 coches, ganar a cada jefe, visitar los 8 mundos, encontrar huevos dorados, ganar carreras, conseguir todos los gorros... Tocando un cromo se dice qué hay que hacer y cuánto falta; al ganar uno nuevo, hay fiesta.
+El **álbum de cromos** (botón del libro en la pantalla de inicio) tiene 35 cromos que se ganan jugando: aplastar 50 coches, ganar a cada jefe, visitar los 8 mundos, encontrar huevos dorados, ganar carreras, conseguir todos los gorros... Tocando un cromo se dice qué hay que hacer y cuánto falta; al ganar uno nuevo, hay fiesta.
 
-Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión de bomberos con escalera, uno de la basura, una excavadora y tres de superhéroes inventados (araña, gigante verde y rayo, con poderes en la vía).
+Con las monedas se desbloquean los 15 trenes del garaje: entre ellos un camión de bomberos con escalera, uno de la basura, una excavadora y tres de superhéroes inventados (Súper Gancho, Súper Toro y Súper Cometa, con poderes en la vía).
 
 Tiene música propia (una canción para los menús, otra para la vía, que cambia en cada mundo, y otra para los minijuegos), que se puede apagar con el botón de la nota en la pantalla de inicio.
 
 Se ve como un **cómic**: contorno negro grueso, tramas de puntos, sombras planas, rayas de velocidad con el turbo, rayos al aplastar algo y palabras como "¡CRUNCH!" en explosiones (ver `js/comic.js`). Si el móvil va lento, los contornos se simplifican solos.
+
+Las frases están grabadas con voces de inteligencia artificial (Chatterbox y Kokoro, licencias MIT y Apache 2.0). Si falta alguna, se usa la voz del aparato.
 
 Está hecho con HTML, JavaScript y Canvas, sin librerías ni compilación.
 
@@ -69,5 +78,6 @@ En la web publicada (HTTPS) el juego funciona sin conexión y se puede añadir a
 
 ## Documentación
 
-- Diseño: `docs/superpowers/specs/2026-12-19-monster-tren-design.md`
-- Plan de implementación: `docs/superpowers/plans/2026-12-19-monster-tren.md`
+- De juego casero a Google Play (diseño y decisiones): `docs/superpowers/specs/2026-12-22-turbo-chu-chu-design.md`
+- Diseño original: `docs/superpowers/specs/2026-12-19-monster-tren-design.md`
+- Plan original: `docs/superpowers/plans/2026-12-19-monster-tren.md`

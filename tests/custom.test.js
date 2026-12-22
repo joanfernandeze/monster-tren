@@ -78,3 +78,12 @@ test('shade aclara y oscurece', () => {
   assert.equal(shade('#e53935', 0), '#e53935');
   assert.match(shade('#1e88e5', -0.35), /^#[0-9a-f]{6}$/);
 });
+
+test('las pegatinas brillantes son las de siempre en oro, y solo salen si se ha apoyado el juego', async () => {
+  const { SHINY_STICKERS, stickersOf, hatsOf } = await import('../js/support.js');
+  for (const k of SHINY_STICKERS) assert.ok(STICKERS.includes(k.replace('oro_', '')), k);
+  const s = { gifts: ['pez', 'corona'], support: [] };
+  assert.deepEqual([stickersOf(s), hatsOf(s)], [['pez'], ['corona']]);
+  s.support = ['cafe_grande'];
+  assert.deepEqual([stickersOf(s), hatsOf(s)], [['pez', ...SHINY_STICKERS], ['corona', 'oro']]);
+});
