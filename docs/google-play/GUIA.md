@@ -94,11 +94,13 @@ En **[Monitorizar y mejorar → Política y programas → Contenido de la aplica
 | Acceso a la app | Todo está disponible sin acceso especial. La zona de padres se abre resolviendo una multiplicación |
 | Público objetivo | «5 años o menos» y «De 6 a 8 años». Ningún grupo más |
 | ¿Usa el ID de publicidad? | No |
-| App de noticias, de salud, financiera o de un gobierno | No |
+| Aplicaciones gubernamentales | No |
+| Funciones financieras | «Mi aplicación no proporciona funciones financieras» |
+| Salud | «Mi aplicación no proporciona funciones de salud» |
 
-**Clasificación por edades (cuestionario IARC).** Categoría: juego. Todo a «No» (violencia, miedo, sexo, lenguaje, drogas, apuestas, contacto entre usuarios, compartir la ubicación), con dos matices:
-- Si preguntan por violencia de dibujos: el tren aplasta coches vacíos y rompe cajas; nadie sufre daño.
-- Si pregunta por compras digitales: **Sí** (los cafés).
+**Clasificación por edades (cuestionario IARC).** Categoría: juego. A «No»: sexo, lenguaje, drogas, apuestas, contacto entre usuarios y compartir la ubicación. Y dos cosas que sí hay que contar:
+- **Violencia de dibujos animados: sí, leve.** El tren salta encima de los jefes (un oso, un gorila, un muñeco de nieve...), que le tiran cocos o bolas de nieve; también aplasta coches vacíos y rompe cajas. Si la pregunta es sobre violencia en general, contesta que sí y elige siempre lo más suave: personajes de fantasía, sin sangre, sin heridas y nada realista. Contestar que no y que Google vea lo contrario puede costar la retirada de la app.
+- Si pregunta por compras digitales: **Sí** (los cafés). Si pregunta por premios al azar comprados con dinero, **No**: los cofres no se compran.
 
 **Seguridad de los datos.** ¿La app recoge o comparte datos de los usuarios? **No.** El progreso se queda en el aparato, y eso no cuenta como recogida. Del pago se encarga Google, y la app nunca ve la tarjeta. Google también pregunta por el historial de compras: el juego solo mira en el propio aparato qué regalo toca y no lo envía a ningún sitio.
 
