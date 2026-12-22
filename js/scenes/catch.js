@@ -9,7 +9,7 @@ import {
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
-import { INK, inked, stamp, fillDots } from '../comic.js';
+import { INK, stamp, fillDots } from '../comic.js';
 
 // Cosas que caen: valor en monedas y peso para elegirlas al azar.
 const KINDS = [
@@ -157,6 +157,18 @@ export function createCatch(game) {
     if (th.kind.coins > 1) fx.text(th.x, th.y - 60, `+${th.kind.coins}`, { color: '#f9a825', size: 40 });
   }
 
+  // El suelo no cambia nunca: se guarda ya dibujado (y = 0 es donde pisan las ruedas).
+  function drawGround(ctx, deep) {
+    ctx.fillStyle = '#8d6e63';
+    ctx.fillRect(0, 0, view.W, deep);
+    fillDots(ctx, 0, 24, view.W, deep, 'rgba(0, 0, 0, 0.13)', 12, 0.45);
+    ctx.fillStyle = '#7cb342';
+    ctx.fillRect(0, -4, view.W, 14);
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, -7, view.W, 4);
+    ctx.fillRect(0, 10, view.W, 3);
+  }
+
   // Alrededor de x = 0: se guarda ya dibujada.
   function drawHopper(ctx) {
     const x = 0;
@@ -292,23 +304,15 @@ export function createCatch(game) {
     draw(ctx) {
       drawSky(ctx, view.W, view.H);
       drawHills(ctx, view.W, groundY(), t * 10);
-      ctx.fillStyle = '#8d6e63';
-      ctx.fillRect(0, groundY(), view.W, view.H - groundY());
-      fillDots(ctx, 0, groundY() + 24, view.W, view.H - groundY(), 'rgba(0, 0, 0, 0.13)', 12, 0.45);
-      ctx.fillStyle = '#7cb342';
-      ctx.fillRect(0, groundY() - 4, view.W, 14);
-      ctx.fillStyle = INK;
-      ctx.fillRect(0, groundY() - 7, view.W, 4);
-      ctx.fillRect(0, groundY() + 10, view.W, 3);
+      const deep = view.H - groundY();
+      stamp(ctx, `suelo de atrapar|${Math.round(view.W)}|${Math.round(deep)}`, 0, groundY(), [0, -7, view.W, deep], (c) => drawGround(c, deep), { w: 0 });
       ctx.fillStyle = INK;
       ctx.fillRect(0, 30, view.W, 20);
       ctx.fillStyle = '#546e7a';
       ctx.fillRect(0, 34, view.W, 12);
       stamp(ctx, 'tolva', hopperX, 0, [-84, 26, 84, 156], drawHopper, { w: 4 });
       drawTrain(ctx, train, ox, groundY(), scale, { custom: game.store.state.custom[train.id], hat: game.store.state.hat });
-      const ms = mouths();
-      if (piles.some((pile) => pile.length)) inked(ctx, Math.min(...ms.map((m) => m.x0)) - 50, Math.min(...ms.map((m) => m.y)) - 280,
-        Math.max(...ms.map((m) => m.x1)) + 50, Math.max(...ms.map((m) => m.y)) + 50, (c) => drawPiles(c), { w: 3 });
+      drawPiles(ctx); // cada cosa ya lleva su contorno
       for (const th of things) {
         ctx.save();
         if (th.state === 'floor') ctx.globalAlpha = 1 - th.k;
