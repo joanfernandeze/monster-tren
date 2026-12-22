@@ -52,7 +52,7 @@ export function createAlbum(game) {
     if (fresh) {
       game.sound('fanfare');
       fx.confetti(view.W, 90);
-      game.speak(['¡Cromo nuevo!', st.say]);
+      game.speak(['¡Cromo nuevo!', st.say, '¡Conseguido!']);
     } else if (have) {
       game.sound('yay');
       game.speak([st.say, '¡Conseguido!']);

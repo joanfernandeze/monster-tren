@@ -15,6 +15,7 @@ export const POWER = {
   flyAlt: 330,
   flyCoins: 10,
   magnetTime: 8,
+  magnetCoins: 10, // monedas que trae el imán
   magnetRange: 1100,
   shieldTime: 6,
   shieldReach: 320, // lo que rompe por delante del morro

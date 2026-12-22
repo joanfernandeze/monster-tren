@@ -182,7 +182,7 @@ export function withShell(game, name, inner, cfg = {}) {
       t += dt;
       if (mode === 'card') cardT += dt;
       if (mode !== 'play') return;
-      tipT = Math.max(0, tipT - dt);
+      tipT = inner.tipOver && inner.tipOver() ? 0 : Math.max(0, tipT - dt);
       inner.update(dt);
     },
     draw(ctx) {
@@ -190,7 +190,7 @@ export function withShell(game, name, inner, cfg = {}) {
       if (tipT > 0) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, tipT * 2);
-        caption(ctx, cfg.tip, view.W / 2, 14, { maxW: Math.min(780, view.W * 0.62), from: pauseBtn.x + pauseBtn.r + 16, to: view.W - view.safe.right - 236 });
+        caption(ctx, cfg.tip, view.W / 2, 14, { maxW: Math.min(780, view.W * 0.62), from: cfg.tipFrom ? cfg.tipFrom(view) : pauseBtn.x + pauseBtn.r + 16, to: view.W - view.safe.right - 236 });
         ctx.restore();
       }
       if (mode === 'play') drawButton(ctx, pauseBtn, t);

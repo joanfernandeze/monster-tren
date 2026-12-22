@@ -7,6 +7,7 @@ import { getTrain, trainBounds } from '../trains.js';
 import { LEVELS } from '../levels.js';
 import { worldById } from '../worlds.js';
 import { createFx } from '../fx.js';
+import { createToot } from '../toot.js';
 import { INK, comicWord, inkFill, panel } from '../comic.js';
 import { drawPill, fitFont } from '../ui.js';
 import { tr } from '../i18n.js';
@@ -18,6 +19,9 @@ export function createReward(game) {
   const { view } = game;
   const go = { x: 0, y: 0, r: 88, color: '#43a047', icon: 'play', pulse: true, pressed: false };
   let earned, dropped, falling, shown, dropT, endT, squash, fx, t, celebrated, bits, stars, popped, world, said;
+
+  const toot = createToot(game);
+  let box = null;
 
   const piggy = () => ({ x: view.W / 2 - 40, y: view.H - 170, s: 0.92 });
 
@@ -67,6 +71,7 @@ export function createReward(game) {
     debug: () => ({ bits, dropped, earned, shown }),
     update(dt) {
       t += dt;
+      toot.update(dt);
       fx.update(dt);
       squash = Math.max(0, squash - dt);
       while (popped < 3 && t >= STAR_AT[popped]) {
@@ -145,7 +150,8 @@ export function createReward(game) {
       const train = getTrain(game.store.state.selected);
       const b = trainBounds(train);
       const ts = Math.min(260 / b.w, 190 / b.h, (view.W * 0.26) / b.w);
-      const hop = Math.abs(Math.sin(t * 5)) * (celebrated ? 26 : 8);
+      const hop = Math.abs(Math.sin(t * 5)) * (celebrated ? 26 : 8) + toot.hop();
+      box = [view.safe.left + 40, ground - b.h * ts, view.safe.left + 40 + b.w * ts, ground];
       drawTrain(ctx, train, view.safe.left + 40 - b.minX * ts, ground - hop, ts, { wheelRot: t * 3, custom: game.store.state.custom[train.id], hat: game.store.state.hat });
       const pg = piggy();
       for (const c of falling) drawCoin(ctx, c.x, c.y, 22, t * 10 + c.x);
@@ -165,6 +171,7 @@ export function createReward(game) {
     },
     down(p) {
       if (celebrated && hitButton(go, p)) go.pressed = true;
+      else if (box && toot.hit(p, ...box)) return;
       else if (t > 1.7 && !celebrated) skip();
     },
     up(p) {

@@ -2,7 +2,7 @@
 // bandeja) o están torcidos (se tocan para girarlos). Con el camino completo, el tren sale y lo recorre
 // recogiendo monedas hasta la estación. 3 tableros por misión. La lógica está en rails.js.
 import {
-  makePuzzle, RAIL_WORLDS, RAIL_COINS, PUZZLES, MAX_HINTS, placePiece, turnCell, isDone, pathPoints,
+  makePuzzle, RAIL_WORLDS, RAIL_COINS, PUZZLES, MAX_HINTS, OVER, overTurn, placePiece, turnCell, isDone, pathPoints,
 } from '../rails.js';
 import { drawScenery, drawButton, hitButton, drawCoin, drawCoinCounter, drawHand, drawDecoItem } from '../draw.js';
 import { drawEgg } from '../drawExtras.js';
@@ -11,6 +11,7 @@ import {
   drawRail, drawRailTile, drawGap, drawTurntable, drawBoardGround, drawTopTrain, drawDepot,
 } from '../drawRails.js';
 import { getTrain } from '../trains.js';
+import { shade } from '../custom.js';
 import { worldById } from '../worlds.js';
 import { createRng } from '../rng.js';
 import { createFx } from '../fx.js';
@@ -20,12 +21,24 @@ import { createPurse, currentLevel, saveMission } from '../mission.js';
 const TURN_TIME = 0.22;
 const SPEED = 2.6; // casillas por segundo
 
+// El tren visto desde arriba, con los colores que le haya puesto en el taller.
+function topColors(train, custom) {
+  const of = (type) => custom?.colors[train.pieces.find((p) => p.type === type)?.id];
+  const body = of('body');
+  return {
+    engine: { main: body || train.colors.main, dark: body ? shade(body, -0.35) : train.colors.dark, accent: of('cabin') || train.colors.accent },
+    wagon: { ...train.colors, main: of('wagon') || train.colors.main },
+  };
+}
+
 export function createRails(game) {
   const { view } = game;
   const purse = createPurse(game);
   const speakBtn = { x: 0, y: 0, r: 40, color: '#29b6f6', icon: 'speaker', pressed: false };
   let t, pt, phase, rng, fx, uiFx, level, world, train;
   let specs, n, puzzle, S, ox, oy, trayX, trayW, pieces, drag, turns;
+  let paint; // colores del tren visto desde arriba, como lo ha pintado
+  let overs, oversAll; // giros de más: en este tablero y en total
   let idle, wrongs, hints, hintT, eggFound, eggAt, eggK, pts, dist, total, taken, slide, wiggle, horned;
 
   const X = (c) => ox + (c + 0.5) * S;
@@ -69,6 +82,7 @@ export function createRails(game) {
     pt = 0;
     idle = 0;
     wrongs = 0;
+    overs = 0;
     hintT = 0;
     dist = 0;
     taken = new Set();
@@ -130,6 +144,7 @@ export function createRails(game) {
   function good(cell) {
     idle = 0;
     hintT = 0;
+    cell.okAt = t;
     game.sound('clac');
     fx.burst(X(cell.c), Y(cell.r), { count: 16, colors: ['#ffeb3b', '#ffffff', '#66bb6a'], speed: 300, gravity: 200, life: 0.7, size: 18, shape: 'star' });
     if (isDone(puzzle)) complete();
@@ -145,8 +160,7 @@ export function createRails(game) {
   }
 
   function help() {
-    hintT = 5;
-    hints += 1;
+    hintT = 5; // pensar despacio no quita la estrella: aquí no se cuenta como ayuda
     game.speak(puzzle.cells.some((c) => c.gap && !c.piece) ? 'Mira, esta va aquí.' : instruction());
   }
 
@@ -181,7 +195,7 @@ export function createRails(game) {
       purse.loose += RAIL_COINS.end;
       // Se guarda ya: si se sale durante la fiesta, no se pierde nada.
       purse.bank();
-      saveMission(game, level, { good: hints <= MAX_HINTS, egg: eggFound });
+      saveMission(game, level, { good: hints <= MAX_HINTS && oversAll <= OVER.star, egg: eggFound });
       game.store.addStats({ rails: PUZZLES, eggs: eggFound ? 1 : 0, worlds: [level.world] });
       game.sound('fanfare');
       uiFx.confetti(view.W, 90);
@@ -227,6 +241,7 @@ export function createRails(game) {
       level = currentLevel(game, 'rails');
       world = worldById(level.world);
       train = getTrain(game.store.state.selected);
+      paint = topColors(train, game.store.state.custom[train.id]);
       specs = RAIL_WORLDS[level.w];
       game.music('mini', world.tune);
       rng = createRng(Date.now() >>> 0);
@@ -236,6 +251,7 @@ export function createRails(game) {
       n = 0;
       purse.start();
       hints = 0;
+      oversAll = 0;
       eggFound = false;
       slide = 0;
       wiggle = 0;
@@ -373,9 +389,9 @@ export function createRails(game) {
       if (phase !== 'end' && phase !== 'done') {
         ctx.save();
         if (phase === 'arrived') ctx.globalAlpha *= Math.max(0, 1 - pt * 1.4);
-        drawTopTrain(ctx, 'wagon', ox + wag.x * S, oy + wag.y * S, wag.a, S, train.colors);
+        drawTopTrain(ctx, 'wagon', ox + wag.x * S, oy + wag.y * S, wag.a, S, paint.wagon);
         const jig = phase === 'play' ? Math.sin(t * 9) * 1.5 : 0;
-        drawTopTrain(ctx, 'engine', ox + eng.x * S, oy + eng.y * S + jig, eng.a, S, train.colors);
+        drawTopTrain(ctx, 'engine', ox + eng.x * S, oy + eng.y * S + jig, eng.a, S, paint.engine);
         ctx.restore();
       }
       // Bandeja
@@ -457,6 +473,12 @@ export function createRails(game) {
           turns.set(cell, { t: 0 });
           game.sound('click');
           if (cell.piece === cell.need) good(cell);
+        } else if (level.w >= OVER.world && overs < OVER.perPuzzle && t - (cell.okAt ?? -9) > OVER.wait && overTurn(cell)) {
+          // Ya estaba bien y la ha vuelto a torcer: hay que mirar antes de tocar.
+          overs += 1;
+          oversAll += 1;
+          turns.set(cell, { t: 0 });
+          game.sound('boing');
         }
       }
     },

@@ -1,5 +1,5 @@
 // Piezas comunes de los menús: botones con texto debajo, cartelas de cómic y texto en varias líneas.
-import { FONT, drawButton } from './draw.js';
+import { FONT, drawButton, drawCoin } from './draw.js';
 import { INK, panel, stamp } from './comic.js';
 import { tr } from './i18n.js';
 
@@ -55,6 +55,12 @@ export function caption(ctx, text, cx, y, { size = 32, maxW = 760, fill = '#fff5
   ctx.fillStyle = INK;
   lines.forEach((l, i) => ctx.fillText(l, cx, y + 13 + (i + 0.5) * size * 1.25));
   return h;
+}
+
+// Aviso de que ya hay monedas para un tren: una moneda que bota en la esquina del botón.
+export function drawCanBuy(ctx, b, t) {
+  const y = b.y - b.r * 0.72 - Math.abs(Math.sin(t * 4)) * 12;
+  drawCoin(ctx, b.x + b.r * 0.78, y, Math.max(22, b.r * 0.36), t * 2);
 }
 
 // Botón redondo con su nombre en una pastilla blanca, pisando un poco el borde de abajo.

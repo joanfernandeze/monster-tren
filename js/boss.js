@@ -30,6 +30,10 @@ export const BOSS_INFO = {
 
 export const BOSS_TRICKS = {
   bearOpen: 2.6, // segundos que el oso se queda con la cara destapada tras la bocina
+  bearTired: 14, // si en este rato nadie le pisa, se cansa y se destapa solo (hasta el pisotón)
+  help: 7, // segundos sin pisarle antes de repetir el truco y enseñar qué botón es
+  helpEvery: 13,
+  giveUp: 30, // si nadie le pisa en este rato, tropieza solo (cuenta como un pisotón)
   hornRange: 1000,
   spikesUp: 1.6,
   spikesDown: 1.9,
@@ -51,6 +55,8 @@ export function createBoss(x, kind = 'truck') {
     shotT: 1.2,
     throwT: 0, // > 0 justo al tirar (para el dibujo)
     seen: false, // ya se ha presentado
+    stuck: 0, // segundos con el tren delante sin conseguir pisarle
+    helpT: BOSS_TRICKS.help, // cuándo toca repetir el truco
   };
 }
 
@@ -71,6 +77,8 @@ export function bossContact(boss, { front, back, alt }) {
 
 export function stompBoss(boss) {
   boss.hits += 1;
+  boss.stuck = 0;
+  boss.helpT = BOSS_TRICKS.help;
   if (boss.hits >= BOSS.hitsToWin) {
     boss.state = 'defeated';
     boss.shots = [];
@@ -82,6 +90,20 @@ export function stompBoss(boss) {
   boss.k = 0;
   if (boss.kind === 'bear') boss.guard = true; // se vuelve a tapar
   return 'stomped';
+}
+
+// Botón que hay que tocar ahora: 'horn', 'jump' o null (el cactus tiene los pinchos fuera: a esperar).
+export function bossButton(boss) {
+  if (boss.state !== 'wait') return null;
+  if (boss.guard) return boss.kind === 'bear' ? 'horn' : null;
+  return 'jump';
+}
+
+// Lleva rato delante sin conseguirlo: true cada vez que toca repetir el truco.
+export function bossNeedsHelp(boss) {
+  if (boss.state !== 'wait' || boss.stuck < boss.helpT) return false;
+  boss.helpT = boss.stuck + BOSS_TRICKS.helpEvery;
+  return true;
 }
 
 // La bocina: el oso se destapa la cara. Devuelve true si le ha hecho efecto.
@@ -111,9 +133,14 @@ export function updateBoss(boss, dt, front = -Infinity) {
   }
   const T = BOSS_TRICKS;
   if (boss.state === 'wait') {
-    if (boss.kind === 'bear' && !boss.guard) {
-      boss.guardT -= dt;
-      if (boss.guardT <= 0) boss.guard = true;
+    if (boss.x - front < T.hornRange) boss.stuck += dt;
+    if (boss.kind === 'bear') {
+      const tired = boss.stuck > T.bearTired - boss.hits * 3; // cada vez aguanta menos
+      if (boss.guard && tired) boss.guard = false;
+      else if (!boss.guard && !tired) {
+        boss.guardT -= dt;
+        if (boss.guardT <= 0) boss.guard = true;
+      }
     }
     if (boss.kind === 'cactus') {
       boss.guardT -= dt;

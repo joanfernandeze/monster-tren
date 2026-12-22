@@ -1,7 +1,7 @@
 import { createHome } from './home.js';
 import { createGarage } from './garage.js';
 import { createBuild } from './build.js';
-import { createPaint } from './paint.js';
+import { createPaint, paintTipFrom } from './paint.js';
 import { createRun } from './run.js';
 import { createWash } from './wash.js';
 import { createFuel } from './fuel.js';
@@ -51,7 +51,7 @@ export function createScenes(game) {
     }),
     // Los pasos del viaje en tren, con una cartela que dice qué hacer
     build: shell('build', createBuild(game), { tip: '¡Monta tu tren! Arrastra cada pieza a su sitio.', pause: (v) => ({ x: v.W / 2 - Math.min(420, v.W * 0.31) - 46, y: 56 }) }),
-    paint: shell('paint', createPaint(game), { tip: '¡Píntalo! Elige un color y toca una pieza.', pause: (v) => ({ x: v.safe.left + 306, y: 56 }) }),
+    paint: shell('paint', createPaint(game), { tip: '¡Píntalo! Elige un color y toca una pieza.', pause: (v) => ({ x: v.safe.left + 306, y: 56 }), tipFrom: (v) => paintTipFrom(game, v) }),
     wash: shell('wash', createWash(game), { tip: '¡Cuánto barro! Mueve el cepillo para limpiar el tren.' }),
     fuel: shell('fuel', createFuel(game), { tip: 'Engancha una manguera al tren y mantén pulsado el botón rojo.' }),
     catch: shell('catch', createCatch(game), { tip: 'Mueve el vagón y atrapa todo lo que cae.' }),

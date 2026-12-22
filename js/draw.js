@@ -742,6 +742,15 @@ export function drawIcon(ctx, icon, r) {
     ctx.fill();
     circle(ctx, 0, r * 0.18, r * 0.3, '#212121');
     circle(ctx, 0, r * 0.18, r * 0.13, '#ffd54f');
+  } else if (icon === 'paint') {
+    // Un bote de pintura con su chorrete.
+    fillRoundRect(ctx, -r * 0.45, -r * 0.3, r * 0.9, r * 0.8, r * 0.12, '#cfd8dc');
+    ctx.fillStyle = '#ff5252';
+    ctx.beginPath();
+    ctx.ellipse(0, -r * 0.3, r * 0.45, r * 0.17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    fillRoundRect(ctx, -r * 0.28, -r * 0.32, r * 0.2, r * 0.5, r * 0.1, '#ff5252');
+    fillRoundRect(ctx, r * 0.02, -r * 0.32, r * 0.18, r * 0.34, r * 0.09, '#ff5252');
   } else if (icon === '123') {
     // Los números 1, 2 y 3 de colores.
     ctx.textAlign = 'center';

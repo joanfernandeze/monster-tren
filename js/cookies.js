@@ -128,9 +128,13 @@ function pickColors(rng, n, pool = COLOR_IDS, easy = true) {
 // Series: qué elemento va en cada sitio.
 const PATTERNS = { AB: [0, 1], ABB: [0, 1, 1], AAB: [0, 0, 1], ABC: [0, 1, 2] };
 
+// Rojo y verde: los colores que más se confunden (daltonismo). No se piden uno contra otro.
+const CONFUSED = { rojo: 'verde', verde: 'rojo' };
+
 // Una ronda. i: 0..7 (las primeras, más fáciles). n: cuántos monstruos. prev: la anterior.
-export function makeRound(rng, mode, { i = 0, w = 0, n = 3, prev = null } = {}) {
-  const easy = w < 3 || i < 2;
+// sharp: va sobrado, así que las otras opciones se parecen más a la buena.
+export function makeRound(rng, mode, { i = 0, w = 0, n = 3, prev = null, sharp = false } = {}) {
+  const easy = (w < 3 || i < 2) && !sharp;
   let right;
   let wrong;
   const r = { mode, cookie: null, monsters: [], mix: null, seq: null };
@@ -140,7 +144,8 @@ export function makeRound(rng, mode, { i = 0, w = 0, n = 3, prev = null } = {}) 
 
   if (mode === 'color') {
     const key = first(shuffle(rng, COLOR_IDS));
-    const others = pickColors(rng, 6, COLOR_IDS.filter((c) => c !== key && !(easy && COLORS[key].near.includes(c))), false);
+    const others = pickColors(rng, 6, COLOR_IDS.filter((c) => c !== key && c !== CONFUSED[key] && !(easy && COLORS[key].near.includes(c))), false);
+    if (sharp) others.sort((a, b) => COLORS[key].near.includes(b) - COLORS[key].near.includes(a));
     right = { ...base, color: key };
     wrong = others.map((c) => ({ ...base, color: c }));
     r.key = key;
@@ -150,7 +155,7 @@ export function makeRound(rng, mode, { i = 0, w = 0, n = 3, prev = null } = {}) 
     // Rombo y cuadrado se parecen: juntos solo cuando ya se sabe.
     const clash = { rombo: 'cuadrado', cuadrado: 'rombo' }[key];
     right = { ...base, shape: key, color };
-    wrong = shuffle(rng, SHAPE_IDS.filter((s) => s !== key && !(easy && s === clash))).map((s) => ({ ...base, shape: s, color }));
+    wrong = shuffle(rng, SHAPE_IDS.filter((s) => s !== key && !(easy && s === clash))).sort((a, b) => sharp * ((b === clash) - (a === clash))).map((s) => ({ ...base, shape: s, color }));
     r.key = key;
   } else if (mode === 'size') {
     const pool = i < 2 ? ['grande', 'pequena'] : SIZE_IDS;
@@ -196,17 +201,18 @@ export function makeRound(rng, mode, { i = 0, w = 0, n = 3, prev = null } = {}) 
     r.key = `${kind}|${by}|${vals.join()}|${len}`;
   } else {
     const top = Math.min(MAX_CHIPS, 4 + i);
-    const nums = Array.from({ length: top }, (_, k) => k + 1).filter((k) => !same(String(k)));
+    const nums = Array.from({ length: top }, (_, k) => k + 1).filter((k) => k >= (w >= 7 ? 3 : 1) && !same(String(k)));
     const key = pick(rng, nums);
     const color = pick(rng, ['rosa', 'amarillo', 'verde', 'naranja']);
     right = { ...base, color, chips: key, digit: key };
     const cand = shuffle(rng, [key - 2, key - 1, key + 1, key + 2].filter((k) => k >= 1 && k <= MAX_CHIPS));
+    if (sharp) cand.sort((a, b) => Math.abs(a - key) - Math.abs(b - key));
     const palette = shuffle(rng, COLOR_IDS);
     right.body = palette[0];
     wrong = cand.map((k, j) => ({ ...base, digit: k, body: palette[(j + 1) % palette.length] }));
     r.key = String(key);
   }
-  if (same(r.key)) return makeRound(rng, mode, { i, w, n, prev }); // dos veces seguidas la misma, no
+  if (same(r.key)) return makeRound(rng, mode, { i, w, n, prev, sharp }); // dos veces seguidas la misma, no
   r.cookie = { ...right };
   r.monsters = shuffle(rng, [{ ...right, right: true }, ...wrong.slice(0, n - 1).map((m) => ({ ...m, right: false }))]);
   return r;

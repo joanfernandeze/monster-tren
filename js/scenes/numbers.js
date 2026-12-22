@@ -3,7 +3,7 @@
 // se convierte en puente; con una falsa, el tren se cae al hueco (12 finales distintos), lo
 // rescatan y se vuelve a preguntar con ayuda (contando juntos). Lógica en counting.js.
 import {
-  makeQuestion, questionText, helpCount, tripEndings, ENDINGS, GAPS_PER_TRIP, COUNT_COINS, isLearned, MAX_NUM,
+  makeQuestion, questionText, helpCount, tripEndings, ENDINGS, GAPS_PER_TRIP, COUNT_COINS, isLearned, MAX_NUM, findDots,
 } from '../counting.js';
 import { drawScenery, drawCoinCounter, drawStation, drawBalloon, circle } from '../draw.js';
 import { drawEgg } from '../drawExtras.js';
@@ -16,6 +16,7 @@ import { WORLDS, worldById } from '../worlds.js';
 import { createRng } from '../rng.js';
 import { addSpots } from '../dirt.js';
 import { createFx } from '../fx.js';
+import { createToot } from '../toot.js';
 import {
   drawPit, drawPitFront, drawPlank, drawBridge, drawHeli, drawBalloonBunch, drawBoard, drawNumStone, boardSize, boardScale, PIT_SURFACE,
 } from '../drawNumbers.js';
@@ -23,7 +24,7 @@ import {
 const SPEED = 380;
 const GAP_W = 470;
 const FIRST_GAP = 1500;
-const GAP_EVERY = 1900;
+const GAP_EVERY = 1400;
 const STONE_R = 64;
 const STONE_DX = 160;
 const BOARD_TOP = 74;
@@ -38,6 +39,7 @@ const SPLASH = {
 
 export function createNumbers(game) {
   const { view } = game;
+  const toot = createToot(game);
   let t, rng, fx, uiFx, world, train, bb, s, trainW, trainH;
   let x, speed, camX, base, phase, pt, gaps, cur, stones, help, tries, sayQ, board;
   let idle, remind; // segundos sin tocar, y cuántos hacen falta para repetir la pregunta
@@ -403,7 +405,7 @@ export function createNumbers(game) {
         gaps.push({ x0, x1: x0 + GAP_W, kind: kinds[i], q: null, bridge: null, plank: null, st: {} });
       }
       stationX = gaps[gaps.length - 1].x1 + 1500;
-      egg = { found: false, x: gaps[2 + Math.floor(rng() * 4)].x1 + 820 };
+      egg = { found: false, x: gaps[2 + Math.floor(rng() * 4)].x1 + 470 };
       cur = 0;
       x = 300;
       speed = 0;
@@ -439,11 +441,20 @@ export function createNumbers(game) {
     update(dt) {
       t += dt;
       pt += dt;
+      toot.update(dt);
       fx.update(dt);
       uiFx.update(dt);
       while (sayQ.length && sayQ[0].at <= t) game.speak(sayQ.shift().text);
       sayQ.sort((a, b) => a.at - b.at);
-      for (const g of gaps) if (g.st.jiggle) g.st.jiggle = Math.max(0, g.st.jiggle - dt * 0.6);
+      for (const g of gaps) {
+        if (g.st.jiggle) g.st.jiggle = Math.max(0, g.st.jiggle - dt * 0.6);
+        if (g.st.hello > 0) {
+          // La ballena se asoma y echa agua.
+          g.st.hello = Math.max(0, g.st.hello - dt);
+          g.st.whale = Math.min(1, Math.sin((g.st.hello / 2.4) * Math.PI) * 1.5);
+          g.st.spout = g.st.whale > 0.9 ? 1 : 0;
+        }
+      }
 
       if (phase === 'drive') {
         const target = cur < gaps.length ? stopX() : stationX - 120;
@@ -485,6 +496,13 @@ export function createNumbers(game) {
           if (phase === 'right') {
             g.bridge = stone.n;
             game.sound('coin');
+            // Al acertar, lo que hay en el hueco también saluda.
+            g.st.jiggle = 1;
+            splashAt(SPLASH[g.kind] || ['#ffffff'], 16, 0.7);
+            if (g.kind === 'mar') {
+              g.st.hello = 2.4;
+              game.sound('splash');
+            }
             const coins = tries === 0 ? COUNT_COINS.first : COUNT_COINS.retry;
             game.store.addCoins(coins);
             earned += coins;
@@ -518,7 +536,13 @@ export function createNumbers(game) {
               g.cracking = true;
               game.sound('crunch');
             }
-            if (g.crack >= 1) startFall();
+            // La primera vez se cae (y es una fiesta); si falla otra vez, lo pescan antes de caer.
+            if (g.crack >= 1) {
+              if (tries >= 2) {
+                ending = { e: { rescue: 'heli' } };
+                startRescue();
+              } else startFall();
+            }
           }
         }
       } else if (phase === 'fall') {
@@ -633,7 +657,7 @@ export function createNumbers(game) {
       const g = gaps[cur];
       if (g && g.q && (phase === 'ask' || phase === 'right' || (phase === 'wrong' && pt < 0.8))) {
         const showHelp = help ? { upto: help.upto } : null;
-        board = drawBoard(ctx, g.q, view.W / 2, BOARD_TOP, t, showHelp, boardMaxW());
+        board = drawBoard(ctx, g.q, view.W / 2, BOARD_TOP, t, showHelp, boardMaxW(), findDots({ q: g.q, tries, muted: game.store.state.vol.voice === 0 }));
       }
       // Arriba: los 8 huecos del viaje con el número acertado en cada uno.
       const pr = 17;
@@ -667,7 +691,11 @@ export function createNumbers(game) {
         game.sound('click');
         return;
       }
-      if (phase !== 'ask') return;
+      const f = frontScreen();
+      if (phase !== 'ask' || (p.x < f && !stones.some((st) => !st.gone && Math.hypot(p.x - (st.x - camX), p.y - stoneY(st)) < STONE_R * 1.3))) {
+        if (phase === 'drive' || phase === 'ask' || phase === 'station') toot.hit(p, f - trainW, base - trainH, f, base);
+        return;
+      }
       let best = null;
       let bestD = Infinity;
       for (const st of stones) {

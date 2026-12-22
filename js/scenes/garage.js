@@ -2,7 +2,7 @@
 import { TRAINS, trainBounds } from '../trains.js';
 import { canBuy } from '../save.js';
 import {
-  drawSky, drawButton, hitButton, drawCoinCounter, roundRectPath, drawLock, drawCoin, circle, FONT,
+  drawSky, drawButton, hitButton, drawCoinCounter, roundRectPath, drawLock, drawCoin, circle, FONT, drawIcon,
 } from '../draw.js';
 import { drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
@@ -10,6 +10,7 @@ import { INK, comicWord, panel } from '../comic.js';
 import { fitFont } from '../ui.js';
 import { tr } from '../i18n.js';
 import { supportGifts } from '../support.js';
+import { powerOf, drawPowerIcon } from '../powers.js';
 
 export function createGarage(game) {
   const { view } = game;
@@ -17,6 +18,7 @@ export function createGarage(game) {
   let cards = [];
   let trains = TRAINS;
   let pressedCard = null;
+  let from = 'home'; // a dónde se vuelve: la portada o el mapa
   let shake = { id: null, t: 0 };
   let fx = createFx();
   let t = 0;
@@ -50,7 +52,11 @@ export function createGarage(game) {
     const id = c.train.id;
     const cx = c.x + c.w / 2;
     const cy = c.y + c.h / 2;
-    if (game.store.state.unlocked.includes(id)) {
+    if (game.store.state.selected === id) {
+      // El que ya lleva: a pintarlo.
+      game.sound('click');
+      game.go('paint', { trainId: id, from: 'garage', back: from });
+    } else if (game.store.state.unlocked.includes(id)) {
       game.store.select(id);
       game.sound('pop');
       game.speak(c.train.name);
@@ -115,13 +121,30 @@ export function createGarage(game) {
       ctx.fillText(label, -total / 2 + 56, c.h * 0.36 + 2);
     } else {
       const name = tr(c.train.name);
-      fitFont(ctx, name, 27, c.w - 28, 800);
+      fitFont(ctx, name, 27, c.w - (selected ? 62 : 28), 800);
       ctx.fillStyle = INK;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(name, 0, c.h * 0.37);
+      ctx.fillText(name, selected ? -14 : 0, c.h * 0.37);
     }
+    // Su superpoder, para ver que cada tren es distinto.
+    const pw = powerOf(c.train.id);
+    circle(ctx, -c.w / 2 + 34, -c.h / 2 + 34, 27, INK);
+    circle(ctx, -c.w / 2 + 34, -c.h / 2 + 34, 24, pw.color);
+    ctx.save();
+    ctx.translate(-c.w / 2 + 34, -c.h / 2 + 34);
+    drawPowerIcon(ctx, pw.style, 15, 0);
+    ctx.restore();
     if (selected) {
+      // Tocándolo otra vez se pinta.
+      const k = 1 + Math.sin(t * 5) * 0.08;
+      ctx.save();
+      ctx.translate(c.w / 2 - 6, c.h / 2 - 16); // asoma por la esquina, sin tapar el nombre
+      ctx.scale(k, k);
+      circle(ctx, 0, 0, 31, INK);
+      circle(ctx, 0, 0, 28, '#fb8c00');
+      drawIcon(ctx, 'paint', 30);
+      ctx.restore();
       circle(ctx, c.w / 2 - 34, -c.h / 2 + 34, 26, '#43a047');
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 8;
@@ -136,9 +159,11 @@ export function createGarage(game) {
   }
 
   return {
-    enter() {
+    enter(p = {}) {
       game.music('menu');
       t = 0;
+      from = p.from === 'map' ? 'map' : 'home';
+      back.icon = from;
       pressedCard = null;
       shake = { id: null, t: 0 };
       fx = createFx();
@@ -149,6 +174,7 @@ export function createGarage(game) {
       }
     },
     resize: layout,
+    debug: () => ({ cards }),
     update(dt) {
       t += dt;
       shake.t = Math.max(0, shake.t - dt);
@@ -175,7 +201,7 @@ export function createGarage(game) {
     up(p) {
       if (back.pressed && hitButton(back, p)) {
         game.sound('click');
-        game.go('home');
+        game.go(from);
       } else if (pressedCard && inside(pressedCard, p)) {
         tapCard(pressedCard);
       }
@@ -183,7 +209,7 @@ export function createGarage(game) {
       pressedCard = null;
     },
     key(code, isDown) {
-      if (isDown && code === 'Escape') game.go('home');
+      if (isDown && code === 'Escape') game.go(from);
     },
   };
 }

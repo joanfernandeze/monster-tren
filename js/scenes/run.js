@@ -23,12 +23,12 @@ import { levelKinds } from '../levels.js';
 import { createPurse, currentLevel, saveMission } from '../mission.js';
 import { drawTrampoline, drawBarrier, drawDrawbridge, drawCannon, cannonMouth, drawRope } from '../drawGadgets.js';
 import {
-  createBoss, bossContact, stompBoss, updateBoss, jumpInFront, BOSS_OF, BOSS_INFO, honkBoss, shotHits,
+  createBoss, bossContact, stompBoss, updateBoss, jumpInFront, BOSS_OF, BOSS_INFO, honkBoss, shotHits, bossButton, bossNeedsHelp, BOSS_TRICKS,
 } from '../boss.js';
 import { drawBoss, drawShot } from '../drawBosses.js';
 import { pickMission, missionEvent } from '../missions.js';
 import { planSurprises } from '../surprises.js';
-import { inkFill, panel, speedLines, createWarmer } from '../comic.js';
+import { INK, inkFill, panel, speedLines, createWarmer } from '../comic.js';
 import { tr } from '../i18n.js';
 import {
   drawMissionHud, drawMissionCard, drawGiantDino, createDarkness, drawNightSky, drawRouteButton, drawForkSign,
@@ -57,6 +57,8 @@ export function createRun(game) {
   let x, speed, alt, vy, airborne, onRamp, stun, wheelRot, hornT, turboT, startT, hookT;
   let party, partyEndT, fireworkT, crunchTextAt;
   let world, gravity, boss, laughAt, booms;
+  let told = new Set();
+  let fullT = 0; // segundos con el superpoder listo sin usarlo
   let spots, camY, shake, arrived, arriveT, t, flying;
   let station, board;
   let mission, cardT, surprises, chaseT, dino, camShift, fork;
@@ -514,6 +516,13 @@ export function createRun(game) {
     }
   }
 
+  // Lo que pasa muchas veces en un viaje se dice solo la primera (el letrero y el sonido salen siempre).
+  function sayOnce(text) {
+    if (told.has(text)) return;
+    told.add(text);
+    game.speak(text, { queue: true });
+  }
+
   // ---------- Superpoder ----------
   const powerOn = (kind) => power && superPower.kind === kind;
 
@@ -529,7 +538,7 @@ export function createRun(game) {
     if (charge >= POWER.charge) {
       game.sound('yay');
       uiFx.text(powerBtn.x - 60, powerBtn.y - 130, '¡SUPERPODER!', { style: 'boom', size: 38, life: 1.4 });
-      game.speak('¡Superpoder listo!');
+      sayOnce('¡Superpoder listo!');
     }
   }
 
@@ -542,7 +551,7 @@ export function createRun(game) {
     const time = k === 'fly' ? POWER.flyTime : k === 'magnet' ? POWER.magnetTime : k === 'shield' ? POWER.shieldTime : 1;
     power = { t: 0, time };
     game.sound(superPower.sound);
-    game.speak(superPower.say);
+    sayOnce(superPower.say);
     uiFx.text(view.W / 2, 200, tr(superPower.say).toUpperCase(), { style: 'boom', size: 46, life: 1.6 });
     if (k === 'blast') {
       blast();
@@ -553,6 +562,10 @@ export function createRun(game) {
       addItems(Array.from({ length: POWER.flyCoins }, (_, i) => ({
         kind: 'coin', x: f + 420 + i * 150, alt: POWER.flyAlt + th * 0.45 + Math.sin(i * 0.9) * 40,
       })));
+    } else if (k === 'magnet') {
+      // El imán trae sus propias monedas, a varias alturas.
+      const f = front();
+      addItems(Array.from({ length: POWER.magnetCoins }, (_, i) => ({ kind: 'coin', x: f + 300 + i * 130, alt: 60 + (i % 3) * 150 })));
     } else if (k === 'shield') {
       turboT = Math.max(turboT, POWER.shieldTime);
       stun = 0;
@@ -969,14 +982,31 @@ export function createRun(game) {
     }
   }
 
+  const onTrain = (p) => {
+    const y = groundY() + camY - alt;
+    return p.x > back() - cam() && p.x < front() - cam() && p.y > y - th && p.y < y + 20;
+  };
+  const onBoss = (p) => {
+    if (boss.state === 'defeated' || boss.x - front() > 1000) return false;
+    const y = groundY() + camY - boss.lift;
+    const bx = boss.x - cam();
+    return p.x > bx - 20 && p.x < bx + boss.w + 20 && p.y > y - boss.h - 30 && p.y < y + 30;
+  };
+
   // El jefe se presenta al verse (y se dice su truco).
   function bossIntro() {
     if (boss.seen || boss.state !== 'wait' || boss.x - front() > 1050) return;
     boss.seen = true;
     const info = BOSS_INFO[boss.kind];
-    game.speak(info.say);
+    game.speak(info.say, { queue: true });
     uiFx.text(view.W / 2, 220, info.title, { style: 'boom', size: 44, life: 2 });
     game.sound(boss.kind === 'truck' ? 'laugh' : boss.kind === 'bear' || boss.kind === 'gorilla' ? 'growl' : 'boing');
+  }
+
+  // Rato delante sin poder con él: se repite el truco (y la mano señala el botón, al dibujar).
+  function bossHelp() {
+    if (boss.stuck > BOSS_TRICKS.giveUp) zapBoss();
+    else if (boss.seen && bossNeedsHelp(boss)) game.speak(BOSS_INFO[boss.kind].say, { queue: true });
   }
 
   // Cocos y bolas de nieve contra el tren: le hacen rebotar un poco.
@@ -1450,15 +1480,26 @@ export function createRun(game) {
   }
 
   // Si al rato no lo ha conseguido, se suben solos.
-  function autoBoard() {
+  // Sube de un salto, esté donde esté.
+  function hopOn(p) {
     const rects = wagonRects();
     const r = rects[0];
-    for (const p of board.list) {
-      if (p.state === 'boarded') continue;
-      p.state = 'held';
-      dropPassenger(board, p, r.x + r.w / 2, r.y + r.h / 2, rects);
-      boardPassenger(p);
-    }
+    p.state = 'held';
+    dropPassenger(board, p, r.x + r.w / 2, r.y + r.h / 2, rects);
+    boardPassenger(p);
+  }
+
+  function autoBoard() {
+    for (const p of board.list) if (p.state !== 'boarded') hopOn(p);
+  }
+
+  // Al soltarlo: vale un toque sin arrastrar, o haberlo acercado un buen trozo al vagón.
+  function nearEnough(h, p) {
+    if (Math.hypot(p.x - h.x0, p.y - h.y0) < 45) return true;
+    const r = wagonRects()[0];
+    const wx = r.x + r.w / 2 - cam();
+    const wy = r.y + r.h / 2 + groundY() + camY;
+    return Math.hypot(p.x - wx, p.y - wy) < Math.hypot(h.x0 - wx, h.y0 - wy) * 0.65;
   }
 
   // En la estación final se bajan todos de un salto.
@@ -1582,6 +1623,7 @@ export function createRun(game) {
       camShift = 0;
       setupStation();
       laughAt = -9;
+      told = new Set();
       booms = [];
       items = track.items.map((it) => ({
         ...it,
@@ -1647,6 +1689,7 @@ export function createRun(game) {
       }
       superPower = powerOf(train.id);
       charge = 0;
+      fullT = 0;
       power = null;
       zaps = [];
       rings = [];
@@ -1733,7 +1776,9 @@ export function createRun(game) {
         // Bola de nieve que cae en la vía: ¡plof!
         fx.burst(sh.x, -10, { count: 12, colors: ['#ffffff', '#e3f2fd'], speed: 260, gravity: 900, life: 0.6, size: 14, up: 200 });
       }
+      fullT = charge >= POWER.charge ? fullT + dt : 0;
       bossIntro();
+      bossHelp();
       for (const bm of booms) {
         if (t >= bm.at) {
           bm.done = true;
@@ -1951,20 +1996,37 @@ export function createRun(game) {
       if (fork.state === 'choose') {
         drawRouteButton(ctx, routeBtns.puente, 'puente', t);
         drawRouteButton(ctx, routeBtns.cueva, 'cueva', t);
+        // Si el huevo dorado está en uno de los caminos, se ve en su botón: así se elige con motivo.
+        const eb = track.egg.where === 'fork' && !eggFound && routeBtns[track.egg.route];
+        if (eb) {
+          const ey = eb.y - 74 - Math.abs(Math.sin(t * 4)) * 10;
+          circle(ctx, eb.x + 74, ey - 4, 40, INK);
+          circle(ctx, eb.x + 74, ey - 4, 35, '#fffde7');
+          drawEgg(ctx, eb.x + 74, ey, 22, t);
+        }
       }
       if (!arrived && station.state !== 'boarding') {
         jumpBtn.pressed = jumpIds.size > 0;
         hornBtn.pressed = hornIds.size > 0;
         hornBtn.pulse = animalAhead() || !!cannon || !!closedGate() || (boss.kind === 'bear' && boss.guard && boss.state === 'wait' && boss.x - front() < 1000);
-        jumpBtn.pulse = boss.state !== 'defeated' && boss.x - front() < 900;
+        const bossBtn = boss.x - front() < 900 ? bossButton(boss) : null;
+        jumpBtn.pulse = bossBtn === 'jump';
         drawButton(ctx, jumpBtn, t);
         drawButton(ctx, hornBtn, t);
         powerBtn.pressed = powerIds.size > 0;
         drawPowerButton(ctx, powerBtn, superPower.style, charge, power ? 1 - power.t / power.time : 0, t);
+        // Las primeras veces, una mano enseña el botón del superpoder cuando está listo.
+        if (fullT > 3 && !bossBtn && game.store.state.stats.powers + runStats.powers < 2) {
+          drawHand(ctx, powerBtn.x + 18, powerBtn.y + 10 + Math.abs(Math.sin(t * 4)) * 16, 0.9);
+        }
         // Lleva rato esperando delante de la barrera o dentro del cañón: la mano señala la bocina.
         const gate = closedGate();
         if ((cannon && cannon.k > 1.2) || (gate && gate.state === 'idle' && gate.animT > 2)) {
           drawHand(ctx, hornBtn.x + 20, hornBtn.y - hornBtn.r - 40 + Math.abs(Math.sin(t * 4)) * 16, 1);
+        } else if (bossBtn && boss.seen && boss.stuck > BOSS_TRICKS.help) {
+          // Lo mismo delante del jefe: el botón que toca ahora.
+          const b = bossBtn === 'horn' ? hornBtn : jumpBtn;
+          drawHand(ctx, b.x + 24, b.y + 14 + Math.abs(Math.sin(t * 4)) * 18, 1);
         }
       }
       uiFx.draw(ctx);
@@ -1985,7 +2047,7 @@ export function createRun(game) {
         if (station.held) return;
         const pas = grabPassenger(board, p.x + cam(), p.y - (groundY() + camY));
         if (pas) {
-          station.held = { pas, id: p.id };
+          station.held = { pas, id: p.id, x0: p.x, y0: p.y };
           station.idle = 0;
           game.sound(SPECIES[pas.species].sound);
         }
@@ -2010,6 +2072,8 @@ export function createRun(game) {
       } else if (hitButton(powerBtn, p)) {
         powerIds.add(p.id);
         usePower();
+      } else if (onTrain(p) || onBoss(p)) {
+        doJump(); // tocar el tren o al jefe es lo primero que prueba un niño: también salta
       }
     },
     move(p) {
@@ -2023,6 +2087,7 @@ export function createRun(game) {
       if (h && h.id === p.id) {
         station.held = null;
         if (dropPassenger(board, h.pas, p.x + cam(), p.y - (groundY() + camY), wagonRects())) boardPassenger(h.pas);
+        else if (nearEnough(h, p)) hopOn(h.pas);
         else game.sound('boing');
       }
       jumpIds.delete(p.id);

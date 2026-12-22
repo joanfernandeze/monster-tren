@@ -7,8 +7,8 @@ export const ECONOMY = {
 };
 
 export const BUILD = {
-  snapRadius: 80, // distancia (px lógicos) a la que una pieza encaja sola
-  hintDelay: 8, // segundos sin encajar nada antes de dar una pista
+  snapRadius: 115, // distancia (px lógicos) a la que una pieza encaja sola
+  hintDelay: 4.5, // segundos sin encajar nada antes de dar una pista
   preplaced: ['chassis'], // tipos de pieza que ya vienen puestos (la base del tren)
 };
 
@@ -41,7 +41,7 @@ export const RUN = {
   // Estación de mitad de vía
   stationBrake: 700, // a esta distancia de la parada el tren frena solo
   stationHint: 5, // segundos sin subir a nadie antes de enseñar cómo se hace
-  stationAuto: 40, // si no lo consigue, al rato se suben solos
+  stationAuto: 22, // si no lo consigue, al rato se suben solos
   passengerCoins: 1, // por cada viajero que sube
   unloadCoins: 5, // al bajar todos en la estación final
   turboClear: 500, // durante el turbo, los animales que estén hasta aquí delante se apartan solos

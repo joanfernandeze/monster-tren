@@ -89,15 +89,19 @@ export function createChest(game) {
     if (lidOpen < 0.2) {
       fillRoundRect(ctx, -22, -h - 20, 44, 50, 10, '#ffca28');
       circle(ctx, 0, -h + 2, 8, '#5d4037');
-    } else {
-      // Luz que sale de dentro.
-      ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(0, -h, 10, 0, -h, 220);
-      g.addColorStop(0, `rgba(255, 241, 118, ${0.45 * lidOpen})`);
-      g.addColorStop(1, 'rgba(255, 241, 118, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(-220, -h - 220, 440, 240);
     }
+    ctx.restore();
+  }
+
+  // Luz que sale de dentro (aparte del cofre: el contorno de tinta la convertía en una mancha).
+  function drawGlow(ctx, x, y, k) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 10, x, y, 220);
+    g.addColorStop(0, `rgba(255, 241, 118, ${0.45 * k})`);
+    g.addColorStop(1, 'rgba(255, 241, 118, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 220, y - 220, 440, 240);
     ctx.restore();
   }
 
@@ -158,6 +162,7 @@ export function createChest(game) {
       if (openT >= 0) game.go('reward', { earned: purse.bank() });
       else game.go('chest', params);
     },
+    tipOver: () => openT >= 0, // al abrirse, la cartela deja ver el premio
     debug: () => ({ taps, gift, kind, openT, coins: purse.total(), chest: chestPos() }),
     update(dt) {
       t += dt;
@@ -190,6 +195,7 @@ export function createChest(game) {
       drawTrain(ctx, train, tx, groundY(), sc, { custom: game.store.state.custom[train.id], hat: game.store.state.hat, bounce: happy });
       const cy2 = c.y - (wobble > 0 ? Math.abs(Math.sin(wobble * 12)) * 30 * wobble : 0);
       inked(ctx, c.x - 220, cy2 - 330, c.x + 220, cy2 + 30, (cc) => drawChest(cc, c.x, cy2, lid), { w: 6 });
+      if (openT >= 0) drawGlow(ctx, c.x, cy2 - 150, lid);
       if (openT >= 0) {
         // El regalo sube del cofre y se hace grande.
         const k = Math.min(1, openT / 0.8);

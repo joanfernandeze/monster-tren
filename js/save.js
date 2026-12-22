@@ -6,7 +6,7 @@ import { LEVELS, isUnlocked, MAP_WORLDS, migrateStars } from './levels.js';
 import { LANGS } from './i18n.js';
 import { emptyStats, earnedStickers, STICKER_IDS } from './album.js';
 import { BOSS_OF } from './boss.js';
-import { MAX_NUM, SKILL, nextSkill } from './counting.js';
+import { MAX_NUM, SKILL, LEARN_AT, nextSkill } from './counting.js';
 import { SUPPORT_IDS, supportGifts, GIFT_TRAIN, GOLD_HAT } from './support.js';
 
 // Progreso del Tren de los Números: habilidad (nivel), aciertos a la primera de cada número,
@@ -123,6 +123,9 @@ export function canBuy(state, train) {
   return !train.gift && !state.unlocked.includes(train.id) && state.coins >= train.price;
 }
 
+// ¿Hay algún tren que ya se pueda comprar? (para avisar en la portada y en el mapa)
+export const canBuyAny = (state, trains) => trains.some((tr) => canBuy(state, tr));
+
 export function buy(state, train) {
   if (!canBuy(state, train)) return state;
   return { ...state, coins: state.coins - train.price, unlocked: [...state.unlocked, train.id], selected: train.id };
@@ -193,6 +196,8 @@ export function answerNumber(state, { answer, correct, first }) {
     c.streak += 1;
     c.best = Math.max(c.best, c.streak);
   } else {
+    // Fallar resta mientras no se haya aprendido: así no se «aprende» un número a base de probar.
+    if (c.nums[answer] > 0 && c.nums[answer] < LEARN_AT) c.nums[answer] -= 1;
     c.streak = 0;
   }
   return { ...state, count: c };

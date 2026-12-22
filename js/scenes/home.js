@@ -1,10 +1,12 @@
 // Pantalla de inicio: el nombre del juego, el tren elegido en grande y cuatro botones con su nombre:
 // jugar (al mapa), trenes, cromos y la zona de padres. La música se enciende y apaga aquí mismo.
 import { drawScenery, hitButton, drawCoinCounter, drawHand } from '../draw.js';
+import { canBuyAny } from '../save.js';
+import { createToot } from '../toot.js';
 import { drawTrain } from '../drawTrain.js';
-import { getTrain, trainBounds } from '../trains.js';
+import { TRAINS, getTrain, trainBounds } from '../trains.js';
 import { comicWord, stamp } from '../comic.js';
-import { drawLabelButton } from '../ui.js';
+import { drawLabelButton, drawCanBuy } from '../ui.js';
 import { tr, getLang } from '../i18n.js';
 
 const LOGO_W = 700;
@@ -20,6 +22,9 @@ export function createHome(game) {
   let t = 0;
   let idle = 0;
   let greeted = false;
+  const toot = createToot(game);
+  let box = null; // dónde está el tren en pantalla
+  const canBuy = () => canBuyAny(game.store.state, TRAINS);
 
   function layout() {
     const left = view.safe.left;
@@ -57,8 +62,10 @@ export function createHome(game) {
       layout();
     },
     resize: layout,
+    debug: () => ({ canBuy: canBuy(), garage, box }),
     update(dt) {
       t += dt;
+      toot.update(dt);
       idle += dt;
       if (idle > 12) {
         idle = 4;
@@ -78,7 +85,8 @@ export function createHome(game) {
       const tall = hat ? Math.max(b.h, cab.h / 2 - cab.y + cab.w * 0.66) : b.h;
       const scale = Math.min((right - left) / b.w, (groundY - 230) / tall);
       const cx = (left + right) / 2 - ((b.minX + b.maxX) / 2) * scale;
-      drawTrain(ctx, train, cx, groundY, scale, { bounce: Math.abs(Math.sin(t * 3)) * 8, wheelRot: t * 2, custom: game.store.state.custom[train.id], hat });
+      drawTrain(ctx, train, cx, groundY, scale, { bounce: Math.abs(Math.sin(t * 3)) * 8 + toot.hop(), wheelRot: t * 2, custom: game.store.state.custom[train.id], hat });
+      box = [cx + b.minX * scale, groundY - tall * scale, cx + b.maxX * scale, groundY];
       // El título, encima del tren y sin pisar los botones ni las monedas.
       const l0 = garage.x + garage.r + 14;
       const l1 = view.W - view.safe.right - 236;
@@ -88,7 +96,10 @@ export function createHome(game) {
       const on = game.store.state.music;
       music.icon = on ? 'music' : 'musicoff';
       music.color = on ? '#00897b' : '#90a4ae';
+      const news = canBuy();
+      garage.pulse = news;
       for (const o of all) drawLabelButton(ctx, o, t);
+      if (news) drawCanBuy(ctx, garage, t);
       drawCoinCounter(ctx, view.W - view.safe.right - 30, 24, game.store.state.coins);
       if (idle > 4) drawHand(ctx, play.x + 40, play.y + 30 + Math.abs(Math.sin(t * 4)) * 18, 1.1);
     },
@@ -99,6 +110,7 @@ export function createHome(game) {
         if (!all.some((b) => hitButton(b, p))) game.speak('¡Turbo Chu Chu!');
       }
       for (const b of all) b.pressed = hitButton(b, p);
+      if (box && !all.some((b) => b.pressed)) toot.hit(p, ...box);
     },
     up(p) {
       const b = all.find((o) => o.pressed && hitButton(o, p));

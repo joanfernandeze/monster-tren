@@ -619,14 +619,14 @@ export function boardScale(q, maxW) {
 
 // help: { upto } → los primeros "upto" objetos se marcan con su número (contar juntos).
 // Devuelve dónde ha quedado (ya escalado), con el altavoz para repetir.
-export function drawBoard(ctx, q, cx, top, t, help = null, maxW = Infinity) {
+export function drawBoard(ctx, q, cx, top, t, help = null, maxW = Infinity, dots = false) {
   const { w, h } = boardSize(q);
   const sc = boardScale(q, maxW);
   ctx.save();
   ctx.translate(cx, top);
   ctx.scale(sc, sc);
   ctx.translate(-cx, -top);
-  const box = drawBoardBody(ctx, q, cx, top, t, help, w, h);
+  const box = drawBoardBody(ctx, q, cx, top, t, help, w, h, dots);
   ctx.restore();
   return {
     x: cx - (w * sc) / 2, y: top, w: w * sc, h: h * sc,
@@ -634,7 +634,7 @@ export function drawBoard(ctx, q, cx, top, t, help = null, maxW = Infinity) {
   };
 }
 
-function drawBoardBody(ctx, q, cx, top, t, help, w, h) {
+function drawBoardBody(ctx, q, cx, top, t, help, w, h, dots) {
   const x0 = cx - w / 2;
   panel(ctx, x0, top, w, h, 28, '#fffde7', { shadow: 9, ink: 3.5 });
   // Altavoz para repetir (abajo a la derecha).
@@ -666,7 +666,9 @@ function drawBoardBody(ctx, q, cx, top, t, help, w, h) {
     for (const p of spots) drawAnimal(ctx, thing.id, p.x, p.y, { scale: sc });
     for (const p of spots) if (p.lit) drawNumStone(ctx, p.x + CELL * 0.32, p.y - sp.h * sc, 15, p.k + 1);
   };
-  if (q.type === 'find') {
+  if (q.type === 'find' && dots) {
+    drawDots(ctx, q.answer, cx, top + h / 2, Math.min(34, (h - 40) / (Math.ceil(q.answer / 5) * 1.25)), '#ff7043');
+  } else if (q.type === 'find') {
     drawSpeaker(ctx, cx - 60, top + h / 2, 2, t);
     drawDigits(ctx, '?', cx + 70, top + h / 2, 110, '#ff7043', 'rgba(0, 0, 0, 0.25)');
   } else if (q.type === 'count') {

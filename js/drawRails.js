@@ -182,7 +182,7 @@ export function drawTopTrain(ctx, kind, x, y, angle, S, colors) {
   ctx.rotate(angle);
   const L = S * (kind === 'engine' ? 0.8 : 0.62);
   const W = S * 0.44;
-  stamp(ctx, `arriba|${kind}|${Math.round(S)}|${colors.main}|${colors.accent}`, 0, 0, [-L / 2 - S * 0.1, -W * 0.72, L / 2 + S * 0.12, W * 0.72], (c) => {
+  stamp(ctx, `arriba|${kind}|${Math.round(S)}|${colors.main}|${colors.accent}|${colors.dark}`, 0, 0, [-L / 2 - S * 0.1, -W * 0.72, L / 2 + S * 0.12, W * 0.72], (c) => {
     // Ruedas gigantes asomando
     for (const wx of kind === 'engine' ? [-0.3, 0.26] : [-0.27, 0.27]) {
       for (const s of [-1, 1]) fillRoundRect(c, wx * L - S * 0.12, s * W * 0.55 - S * 0.075, S * 0.24, S * 0.15, S * 0.05, '#263238');

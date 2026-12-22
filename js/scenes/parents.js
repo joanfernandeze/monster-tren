@@ -230,7 +230,7 @@ export function createParents(game) {
     const cards = [
       [`${Object.values(s.stars).filter(Boolean).length} / ${LEVELS.length}`, 'Paradas hechas'],
       [String(totalStars(s.stars)), 'Estrellas'],
-      [String(s.stats.cookies), 'Galletas acertadas'],
+      [String(s.stats.cookiesOk), 'Galletas a la primera'],
       [String(s.stats.rails), 'Vías construidas'],
     ];
     const cw = (w - 60 - 48) / 4;

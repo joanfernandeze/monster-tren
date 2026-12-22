@@ -11,13 +11,14 @@ import {
 import { drawLevelStars, drawTrophy, drawNewThing } from '../drawExtras.js';
 import { drawAnimal } from '../animals.js';
 import { drawTrain } from '../drawTrain.js';
-import { getTrain, trainBounds } from '../trains.js';
+import { TRAINS, getTrain, trainBounds } from '../trains.js';
 import { createFx } from '../fx.js';
 import { INK, panel, inkFill, comicWord, burstPath } from '../comic.js';
 import { drawCookie } from '../drawCookies.js';
 import { drawDigits } from '../drawNumbers.js';
 import { drawRail } from '../drawRails.js';
-import { drawPill, caption } from '../ui.js';
+import { drawPill, caption, drawLabelButton, drawCanBuy } from '../ui.js';
+import { canBuyAny } from '../save.js';
 import { tr } from '../i18n.js';
 
 const RW = 900; // ancho de cada mundo en el mapa
@@ -27,6 +28,8 @@ const LEFT = 150; // sitio antes de la primera estación
 export function createMap(game) {
   const { view } = game;
   const back = { x: 0, y: 0, r: 56, color: '#1e88e5', icon: 'home', pressed: false };
+  const garage = { x: 0, y: 0, r: 50, color: '#8e24aa', icon: 'garage', label: 'Trenes', pressed: false };
+  const canBuy = () => canBuyAny(game.store.state, TRAINS);
   let camX, camTarget, drag, t, fx, idleT;
   let shownStars; // estrellas que se ven (durante la animación van por detrás de las guardadas)
   let marker; // dónde está el tren: { i, from, k }
@@ -43,6 +46,11 @@ export function createMap(game) {
   // Parada que toca ahora: la primera sin terminar de las que ya están abiertas.
   const nextStop = (stars) => {
     const a = firstOpen(stars);
+    if (a >= LEVELS.length) {
+      // Todas hechas: brilla la primera a la que le falte alguna estrella.
+      const i = LEVELS.findIndex((_, k) => (stars[k] || 0) !== 7);
+      return i < 0 ? LEVELS.length : i;
+    }
     if (a >= shownReach) return a;
     for (let i = shownReach; i < LEVELS.length; i++) if (!((stars[i] || 0) & 1)) return i;
     return a;
@@ -52,6 +60,8 @@ export function createMap(game) {
   function layout() {
     back.x = view.safe.left + 80;
     back.y = 80;
+    garage.x = back.x;
+    garage.y = 212;
   }
 
   function markerPos() {
@@ -74,6 +84,7 @@ export function createMap(game) {
     if (trophy(stars, w) !== trophy(before, w)) steps.push({ kind: 'trophy', w, cup: trophy(stars, w) });
     const next = nextStop(stars);
     if (!(res.before & 1) && next === res.level + 1 && next < LEVELS.length) steps.push({ kind: 'open', i: next, world: next % PER_WORLD === 0 && next > (res.openBefore ?? 0) ? LEVELS[next].world : null });
+    if (!(res.before & 1) && firstOpen(stars) >= LEVELS.length) steps.push({ kind: 'end' });
     return steps;
   }
 
@@ -87,6 +98,14 @@ export function createMap(game) {
       fx.burst(LEFT + step.w * RW + RW / 2, 175, { count: 40, colors: step.cup === 'gold' ? ['#ffeb3b', '#ff9800', '#ffffff'] : ['#eceff1', '#90a4ae', '#ffffff'], speed: 420, gravity: 300, life: 1.4, size: 20, shape: 'star' });
       game.sound('fanfare');
       game.speak(step.cup === 'gold' ? '¡Copa de oro!' : '¡Copa de plata!');
+    } else if (step.kind === 'end') {
+      // ¡La campaña entera! Y se enseña dónde queda algo por conseguir.
+      shownStars = { ...game.store.state.stars };
+      game.sound('fanfare');
+      fx.confetti(view.W, 140);
+      banner = { t: 0, text: '¡Todas las paradas!', end: true };
+      game.speak('¡Lo has conseguido!', { queue: true });
+      camTarget = focus(nextStop(shownStars));
     } else if (step.kind === 'open') {
       shownStars = { ...game.store.state.stars };
       fx.burst(nodeX(step.i), nodeY(step.i), { count: 24, colors: ['#ffca28', '#ffffff', '#8d6e63'], speed: 380, gravity: 600, life: 0.9, size: 16 });
@@ -101,6 +120,17 @@ export function createMap(game) {
       }
     }
   }
+
+  // Con prisa por jugar: lo que quedaba por enseñar (estrellas, parada nueva) se da por visto.
+  function finishAnim() {
+    anim = null;
+    banner = null;
+    shownStars = { ...game.store.state.stars };
+    marker = { i: Math.min(nextStop(shownStars), LEVELS.length - 1), from: 0, k: 1 };
+    marker.from = marker.i;
+  }
+
+  const nodeAt = (p) => LEVELS.findIndex((_, i) => Math.hypot(p.x - (nodeX(i) - camX), p.y - nodeY(i)) <= NODE_R * 1.25);
 
   function play(i) {
     game.sound('click');
@@ -153,7 +183,7 @@ export function createMap(game) {
       camX = clampCam(camX);
       camTarget = clampCam(camTarget);
     },
-    debug: () => ({ camX, marker, anim, shownStars, nodes: LEVELS.map((_, i) => ({ x: nodeX(i) - camX, y: nodeY(i) })) }),
+    debug: () => ({ canBuy: canBuy(), next: nextStop(game.store.state.stars), garage, camX, marker, anim, shownStars, nodes: LEVELS.map((_, i) => ({ x: nodeX(i) - camX, y: nodeY(i) })) }),
     update(dt) {
       t += dt;
       idleT += dt;
@@ -169,7 +199,7 @@ export function createMap(game) {
           const step = anim.steps.shift();
           if (step) {
             runStep(step);
-            anim.wait = step.kind === 'trophy' ? 1.6 : step.kind === 'open' ? 1.4 : 0.55;
+            anim.wait = step.kind === 'trophy' ? 1.6 : step.kind === 'open' ? 1.4 : step.kind === 'end' ? 3.2 : 0.55;
           } else {
             anim = null;
             shownStars = { ...game.store.state.stars };
@@ -212,7 +242,7 @@ export function createMap(game) {
         const cx = LEFT + w * RW + RW / 2 - camX;
         drawAnimal(ctx, world.animals[0], LEFT + w * RW + 70 - camX, groundY + 4, { t, scale: 0.75, flip: true, walk: false });
         drawTrophy(ctx, cx, 175, 0.85, trophy(shownStars, w), t);
-        drawPill(ctx, `${w + 1}. ${tr(WORLD_NAMES[id]).replace(/[¡!]/g, '')}`, cx + 40, 236, 27, '#fffde7');
+        drawPill(ctx, `${w + 1}. ${tr(WORLD_NAMES[id]).replace(/[¡!]/g, '')}`, cx, H - 34, 27, '#fffde7');
       });
 
       // La vía que une las estaciones (hasta la abierta, en color; después, apagada).
@@ -327,6 +357,9 @@ export function createMap(game) {
 
       // Marcadores de arriba.
       drawButton(ctx, back, t);
+      garage.pulse = canBuy();
+      drawLabelButton(ctx, garage, t);
+      if (garage.pulse) drawCanBuy(ctx, garage, t);
       const total = totalStars(game.store.state.stars);
       const text = String(total);
       ctx.font = `bold 44px ${FONT}`;
@@ -356,7 +389,7 @@ export function createMap(game) {
         burstPath(ctx, 470, 215, 20, 3);
         inkFill(ctx, '#e53935', 7);
         ctx.translate(0, -36);
-        comicWord(ctx, tr('¡Mundo nuevo!').toUpperCase(), 54, '#ffffff', 560);
+        comicWord(ctx, tr(banner.end ? '¡Lo has conseguido!' : '¡Mundo nuevo!').toUpperCase(), 54, '#ffffff', 560);
         ctx.translate(0, 82);
         comicWord(ctx, tr(banner.text).toUpperCase(), 66, '#ffeb3b', 600);
         ctx.restore();
@@ -368,12 +401,18 @@ export function createMap(game) {
         back.pressed = true;
         return;
       }
-      drag = { id: p.id, x0: p.x, last: p.x, cam0: camX, moved: false };
+      if (hitButton(garage, p)) {
+        garage.pressed = true;
+        return;
+      }
+      drag = { id: p.id, x0: p.x, last: p.x, cam0: camX, moved: false, node: nodeAt(p) };
     },
     move(p) {
       if (!drag || drag.id !== p.id) return;
-      if (Math.abs(p.x - drag.x0) > 18) drag.moved = true;
+      // Un dedo pequeño resbala: hasta aquí sigue siendo un toque, y el mapa no se mueve.
+      if (Math.abs(p.x - drag.x0) > 45) drag.moved = true;
       drag.last = p.x;
+      if (!drag.moved) return;
       camX = clampCam(drag.cam0 - (p.x - drag.x0));
       camTarget = camX;
     },
@@ -386,12 +425,24 @@ export function createMap(game) {
         }
         return;
       }
+      if (garage.pressed) {
+        garage.pressed = false;
+        if (hitButton(garage, p)) {
+          game.sound('click');
+          game.go('garage', { from: 'map' });
+        }
+        return;
+      }
       if (!drag || drag.id !== p.id) return;
-      const moved = drag.moved;
+      const { moved, node: i } = drag;
       drag = null;
-      if (moved || anim) return;
-      for (let i = 0; i < LEVELS.length; i++) {
-        if (Math.hypot(p.x - (nodeX(i) - camX), p.y - nodeY(i)) > NODE_R * 1.25) continue;
+      if (moved) return;
+      if (anim && i < 0) {
+        anim.wait = 0; // un toque pasa a lo siguiente
+        return;
+      }
+      if (anim) finishAnim();
+      if (i >= 0) {
         if (isUnlocked(game.store.state.stars, i, game.store.state.reach)) play(i);
         else {
           shakeNode = { i, t: 0.4 };
@@ -399,7 +450,6 @@ export function createMap(game) {
           game.speak('¡Uy! Primero termina la parada de antes.');
           camTarget = focus(nextStop(game.store.state.stars));
         }
-        return;
       }
     },
     key(code, isDown) {

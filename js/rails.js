@@ -8,11 +8,14 @@ export const opposite = (d) => (d + 2) % 4;
 export const RAIL_COINS = { puzzle: 5, end: 10, cell: 1 };
 export const PUZZLES = 3;
 export const MAX_HINTS = 1; // con estas ayudas como mucho se gana la segunda estrella
+// Girar de más: desde este mundo, una pieza que ya está bien se puede torcer otra vez si se sigue
+// tocando. Tras unas pocas por tablero se queda fija, para que siempre se pueda terminar.
+export const OVER = { world: 3, perPuzzle: 3, star: 3, wait: 0.7 };
 
 // Lo que toca en cada mundo: 3 tableros. put: trozos que faltan; turn: trozos torcidos;
 // extra: piezas de más en la bandeja (no encajan en ningún hueco).
 export const RAIL_WORLDS = [
-  [{ cols: 5, rows: 3, put: 1, bends: 0 }, { cols: 5, rows: 3, put: 1, bends: 2 }, { cols: 5, rows: 3, put: 2, bends: 2 }],
+  [{ cols: 5, rows: 3, put: 1, bends: 0 }, { cols: 5, rows: 3, put: 1, bends: 2, extra: 1 }, { cols: 5, rows: 3, put: 2, bends: 2 }],
   [{ cols: 5, rows: 3, turn: 1, bends: 0 }, { cols: 5, rows: 3, turn: 2, bends: 2 }, { cols: 5, rows: 3, turn: 3, bends: 2 }],
   [{ cols: 5, rows: 3, put: 2, bends: 2 }, { cols: 5, rows: 3, put: 2, bends: 4 }, { cols: 5, rows: 3, put: 3, bends: 4 }],
   [{ cols: 5, rows: 3, turn: 2, bends: 2 }, { cols: 5, rows: 3, turn: 3, bends: 4 }, { cols: 5, rows: 3, turn: 4, bends: 4 }],
@@ -130,6 +133,13 @@ export function placePiece(cell, piece) {
 
 export function turnCell(cell) {
   if (!cell.loose || cell.piece === cell.need) return false;
+  cell.piece = turnPiece(cell.piece);
+  return true;
+}
+
+// Tuerce una pieza que ya estaba bien.
+export function overTurn(cell) {
+  if (!cell.loose || cell.piece !== cell.need) return false;
   cell.piece = turnPiece(cell.piece);
   return true;
 }

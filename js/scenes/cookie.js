@@ -30,7 +30,7 @@ export function createCookie(game) {
   let t, pt, phase, rng, fx, uiFx, level, world, train, bb, ts;
   let groundY, carX, R, spots;
   let modes, round, cur, tries, idle, results, streakBad;
-  let angle, aim, kick, shot, monsters, egg, eggFound, loadK, hint;
+  let angle, aim, kick, shot, monsters, egg, eggFound, loadK, hint, asked, helped;
 
   function layout() {
     groundY = view.H - 118;
@@ -58,7 +58,11 @@ export function createCookie(game) {
   // ---------- Rondas ----------
   function startRound() {
     const n = streakBad >= 2 || (cur === 0 && level.w === 0) ? 2 : 3;
-    round = makeRound(rng, modes[cur], { i: cur, w: level.w, n, prev: round });
+    // Con cuatro seguidas a la primera, las opciones se parecen más.
+    const sharp = results.length >= 4 && results.slice(-4).every(Boolean);
+    round = makeRound(rng, modes[cur], { i: cur, w: level.w, n, prev: round, sharp });
+    asked = 0;
+    helped = false;
     // Todos con el mismo cuerpo cuando el color no cuenta, para que solo se mire lo importante.
     const same = BODIES[Math.floor(rng() * BODIES.length)];
     const looks = [0, 1, 2, 3, 4].sort(() => rng() - 0.5);
@@ -125,7 +129,7 @@ export function createCookie(game) {
       mo.mouth = 'chew';
       mo.mt = 0;
       shot = null;
-      const first = tries === 0;
+      const first = tries === 0 && !helped;
       results.push(first);
       streakBad = first ? 0 : streakBad + 1;
       const c = first ? COOKIE_COINS.first : COOKIE_COINS.retry;
@@ -164,7 +168,7 @@ export function createCookie(game) {
     // Se guarda ya: si se sale durante la fiesta, no se pierde nada.
     purse.bank();
     saveMission(game, level, { good: results.filter(Boolean).length >= GOOD_ROUNDS, egg: eggFound });
-    game.store.addStats({ cookies: ROUNDS, eggs: eggFound ? 1 : 0, worlds: [level.world] });
+    game.store.addStats({ cookies: ROUNDS, cookiesOk: results.filter(Boolean).length, eggs: eggFound ? 1 : 0, worlds: [level.world] });
     game.sound('fanfare');
     uiFx.confetti(view.W, 90);
     uiFx.text(view.W / 2, 190, '¡Lo has conseguido!', { style: 'boom', size: 50, life: 2.6 });
@@ -234,7 +238,7 @@ export function createCookie(game) {
     resumed() {
       if (phase === 'ask') ask(); // la voz se cortó al parar
     },
-    debug: () => ({ phase, round, cur, tries, monsters, results, coins: purse.total(), egg, eggFound, level: level.index, R }),
+    debug: () => ({ phase, round, cur, tries, hint, monsters, results, coins: purse.total(), egg, eggFound, level: level.index, R }),
     update(dt) {
       t += dt;
       pt += dt;
@@ -255,9 +259,14 @@ export function createCookie(game) {
         angle += (REST + Math.sin(t * 1.4) * 0.05 - angle) * Math.min(1, dt * 6);
         idle += dt;
         if (idle > 8) {
-          // Sin tocar un rato: se repite la pregunta y una mano enseña cuál es.
+          // Sin tocar un rato: primero solo se repite la pregunta (puede estar pensando); más
+          // tarde, una mano enseña cuál es, y entonces ya no cuenta como acierto a la primera.
           idle = 0;
-          hint = 4;
+          asked += 1;
+          if (asked >= (round.mode === 'count' ? 3 : 2)) {
+            hint = 4;
+            helped = true;
+          }
           game.speak(questionOf(round));
         }
       } else if (phase === 'aim') {

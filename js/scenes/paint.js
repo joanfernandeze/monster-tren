@@ -4,7 +4,7 @@
 // de gorro y de bocina.
 // El botón verde lleva a la vía, así que se puede saltar con un toque.
 import { getTrain, trainBounds } from '../trains.js';
-import { drawScenery, drawButton, hitButton, roundRectPath, fillRoundRect, circle, drawIcon } from '../draw.js';
+import { drawScenery, drawButton, hitButton, roundRectPath, fillRoundRect, circle, drawIcon, drawHand } from '../draw.js';
 import { drawTrain, drawSticker, drawHat } from '../drawTrain.js';
 import { ownedOf } from '../gifts.js';
 import { hatsOf, stickersOf } from '../support.js';
@@ -15,6 +15,13 @@ import {
 } from '../custom.js';
 
 const ERASER = PAINTS.length; // el último bote es la goma
+// La cartela de ayuda, a la derecha de los botones de gorro y bocina (si hay sitio y ya los tiene).
+export function paintTipFrom(game, view) {
+  const st = game.store.state;
+  const n = (hatsOf(st).length ? 1 : 0) + (ownedOf(st.gifts, 'horn').length ? 1 : 0);
+  return view.safe.left + (n && view.W > 1200 ? 368 + n * 120 : 362);
+}
+
 const LIFT = 46; // la pegatina va un poco por encima del dedo, para verla
 
 export function createPaint(game) {
@@ -30,6 +37,8 @@ export function createPaint(game) {
   let held = null;
   let fx = createFx();
   let t = 0;
+  let idle = 0;
+  let garage = null; // si se ha entrado desde el garaje: a dónde vuelve luego el garaje
 
   function layout() {
     const left = view.safe.left;
@@ -58,8 +67,9 @@ export function createPaint(game) {
     // Botones de gorro y bocina (si ya hay alguno), arriba, encima del tren.
     const x0 = left + 250;
     const extras = owned('hat').length > 0 || owned('horn').length > 0;
-    hatBtn.x = x0 + 70;
-    hornBtn.x = x0 + (owned('hat').length ? 190 : 70);
+    // A la derecha del botón de pausa, sin tocarlo.
+    hatBtn.x = x0 + 170;
+    hornBtn.x = x0 + (owned('hat').length ? 290 : 170);
     hatBtn.y = 74;
     hornBtn.y = 74;
 
@@ -174,7 +184,8 @@ export function createPaint(game) {
 
   function goRun() {
     game.sound('click');
-    game.go('run', { trainId: train.id, earned });
+    if (garage) game.go('garage', garage);
+    else game.go('run', { trainId: train.id, earned });
   }
 
   function drawPot(ctx, pot) {
@@ -210,13 +221,18 @@ export function createPaint(game) {
   }
 
   return {
-    enter({ trainId, earned: e = 0 } = {}) {
+    enter({ trainId, earned: e = 0, from = null, back = 'home' } = {}) {
+      garage = from === 'garage' ? { from: back } : null;
+      goBtn.icon = garage ? 'garage' : 'right';
       game.music('menu');
       train = getTrain(trainId);
       bb = trainBounds(train);
       custom = game.store.state.custom[train.id] || emptyCustom();
       earned = e;
-      selected = 0;
+      // Empieza con un color que se note: ni el del tren ni el que ya tiene pintado.
+      const now = [train.colors.main, custom.colors.cuerpo];
+      selected = PAINTS.findIndex((c) => !now.includes(c));
+      idle = 0;
       held = null;
       fx = createFx();
       t = 0;
@@ -227,9 +243,10 @@ export function createPaint(game) {
     },
     resize: layout,
     // Para las pruebas en el ordenador (ver main.js).
-    debug: () => ({ custom, origin, scale, pots, tray, goBtn, selected }),
+    debug: () => ({ custom, origin, scale, pots, tray, goBtn, selected, hatBtn, hornBtn }),
     update(dt) {
       t += dt;
+      if (!held) idle += dt;
       fx.update(dt);
     },
     draw(ctx) {
@@ -251,10 +268,20 @@ export function createPaint(game) {
       }
       drawButton(ctx, goBtn, t);
       fx.draw(ctx);
+      // Sin tocar un rato: una mano coge color del bote y lo lleva al tren.
+      if (idle > 5 && !held) {
+        const pot = pots[selected];
+        const k = Math.min(1, ((idle - 5) % 2.4) / 1.6);
+        const pc = train.pieces.find((q) => q.type === 'body');
+        const tx = origin.x + pc.x * scale;
+        const ty = origin.y + pc.y * scale;
+        drawHand(ctx, pot.x + (tx - pot.x) * k, pot.y + (ty - pot.y) * k - Math.sin(k * Math.PI) * 60, 1.1);
+      }
       if (held) drawSticker(ctx, held.kind, held.x, held.y - LIFT, Math.max(60, STICKER_SIZE * scale) * 1.15);
     },
     down(p) {
       if (held) return;
+      idle = 0;
       if (hitButton(goBtn, p)) {
         goBtn.pressed = true;
         return;

@@ -164,6 +164,10 @@ export function nextSkill(skill, correct) {
   return Math.max(0, Math.min(SKILL.max, s));
 }
 
+// ¿Se dibujan los puntos en el tablero de «¿dónde está el…?»? Tras un fallo, para ver cuántos son,
+// y desde el principio si la voz está apagada (si no, no hay forma de saber qué se pide).
+export const findDots = ({ q, tries, muted }) => q.type === 'find' && (tries > 0 || muted);
+
 // Los 12 huecos donde se puede caer el tren. motion: sink (se hunde), bounce (bota), launch
 // (sale disparado y vuelve a caer), float (cae al cielo). tint: color de las manchas que le quedan.
 // rescue: quién lo saca (helicóptero o globos). say: lo que se dice al caer.

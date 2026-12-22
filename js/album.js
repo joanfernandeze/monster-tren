@@ -11,7 +11,7 @@ const HAT_COUNT = GIFTS.filter((g) => g.kind === 'hat').length;
 
 // Lo que se cuenta en las partidas (save.js lo guarda en state.stats).
 export function emptyStats() {
-  return { cars: 0, boxes: 0, jumps: 0, fences: 0, eggs: 0, races: 0, powers: 0, cannons: 0, cookies: 0, rails: 0, bosses: [], worlds: [] };
+  return { cars: 0, boxes: 0, jumps: 0, fences: 0, eggs: 0, races: 0, powers: 0, cannons: 0, cookies: 0, cookiesOk: 0, rails: 0, bosses: [], worlds: [] };
 }
 
 export const STICKERS = [

@@ -3,7 +3,7 @@ import { BUILD, ECONOMY } from '../config.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { findSnapSlot, isComplete } from '../snap.js';
 import { createRng, shuffle } from '../rng.js';
-import { drawScenery } from '../draw.js';
+import { drawScenery, drawHand, drawButton, hitButton } from '../draw.js';
 import { drawPiece, drawSlot, drawTrain } from '../drawTrain.js';
 import { createFx } from '../fx.js';
 
@@ -17,9 +17,15 @@ export function createBuild(game) {
   let drag = null;
   let idle = 0;
   let hint = null;
+  let hints = 0; // veces que ha salido la ayuda seguidas
   let done = false;
   let doneT = 0;
   let fx = createFx();
+  let t = 0;
+  let skipped = false;
+  // Si la parada ya está hecha, se puede ir directo a jugar (el tren se monta solo, sin premio).
+  const skip = { x: 0, y: 0, r: 46, color: '#43a047', icon: 'right' };
+  const canSkip = () => !!((game.store.state.stars[game.level] || 0) & 1);
 
   // Colores del taller: las piezas sueltas ya salen pintadas.
   const customOf = () => game.store.state.custom[train.id];
@@ -76,8 +82,12 @@ export function createBuild(game) {
     drag = null;
     idle = 0;
     hint = null;
+    hints = 0;
     done = false;
     doneT = 0;
+    skipped = false;
+    skip.x = view.W / 2;
+    skip.y = view.H - 52;
     fx = createFx();
   }
 
@@ -105,8 +115,9 @@ export function createBuild(game) {
       setup(trainId);
     },
     // Para las pruebas en el ordenador (ver main.js).
-    debug: () => ({ pieces, slots, done }),
+    debug: () => ({ pieces, slots, done, hint, skip }),
     update(dt) {
+      t += dt;
       fx.update(dt);
       for (const pc of pieces) {
         if (pc.anim) {
@@ -125,8 +136,9 @@ export function createBuild(game) {
       if (done) {
         doneT += dt;
         if (doneT > 2) {
-          game.store.addCoins(ECONOMY.buildBonus);
-          game.go('paint', { trainId: train.id, earned: ECONOMY.buildBonus });
+          const bonus = skipped ? 0 : ECONOMY.buildBonus;
+          game.store.addCoins(bonus);
+          game.go('paint', { trainId: train.id, earned: bonus });
         }
         return;
       }
@@ -143,6 +155,8 @@ export function createBuild(game) {
           if (free.length) {
             const pc = free[Math.floor(Math.random() * free.length)];
             hint = { pc, slot: slots.find((s) => !s.filled && s.type === pc.type), t: 0 };
+            hints += 1;
+            if (hints % 3 === 2) game.speak('¡Monta tu tren! Arrastra cada pieza a su sitio.');
           }
         }
       }
@@ -154,7 +168,8 @@ export function createBuild(game) {
       } else {
         for (const s of slots) {
           if (s.filled) continue;
-          const glow = hint && hint.slot === s ? Math.sin(hint.t * 10) * 0.5 + 0.5 : 0;
+          // Mientras se lleva una pieza, se iluminan los huecos donde encaja.
+          const glow = drag && drag.pc.type === s.type ? 0.7 : hint && hint.slot === s ? Math.sin(hint.t * 10) * 0.5 + 0.5 : 0;
           drawSlot(ctx, train, s.piece, s.x, s.y, scale, glow);
         }
         for (const s of slots) {
@@ -166,10 +181,23 @@ export function createBuild(game) {
           drawPiece(ctx, train, pc.piece, pc.x, pc.y, pc.s, { rot, paint: paintOf(pc.piece) });
         }
       }
+      if (canSkip() && !done) drawButton(ctx, skip, t);
       fx.draw(ctx);
+      // La mano enseña el arrastre: de la pieza a su hueco.
+      if (hint && hint.slot && !done) {
+        const k = Math.min(1, (hint.t % 1.5) / 1.1);
+        const e = k * k * (3 - 2 * k);
+        drawHand(ctx, hint.pc.x + (hint.slot.x - hint.pc.x) * e, hint.pc.y + (hint.slot.y - hint.pc.y) * e - Math.sin(e * Math.PI) * 60, 1.1);
+      }
     },
     down(p) {
       if (done || drag) return;
+      if (canSkip() && hitButton(skip, p)) {
+        skipped = true;
+        finish();
+        doneT = 1;
+        return;
+      }
       for (let i = pieces.length - 1; i >= 0; i--) {
         const pc = pieces[i];
         if (pc.placed || pc.anim || !grabbable(pc, p)) continue;
@@ -177,6 +205,7 @@ export function createBuild(game) {
         pieces.splice(i, 1);
         pieces.push(pc); // la pieza cogida se dibuja encima de las demás
         hint = null;
+        hints = 0;
         idle = 0;
         game.sound('pop');
         return;

@@ -11,7 +11,7 @@ export const RACE = {
   aheadMax: 600, // si va así de por delante, afloja
   behindMax: 600, // si va así de por detrás, acelera
   freeLast: 4500, // último tramo: sin ayudas
-  finishBeforeBoss: 700, // la meta está antes del jefe
+  finishBeforeBoss: 2500, // la meta está antes del jefe, con sitio para celebrarlo antes de que salga
   swap: 120, // para contar un adelantamiento hay que sacarle esto
   prize: 15,
 };
