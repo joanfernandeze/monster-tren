@@ -29,6 +29,7 @@ Haz una copia de la carpeta de la clave y no la compartas: dentro está la contr
 | Pregunta | Respuesta |
 | --- | --- |
 | Nombre | Turbo Chu Chu: tren y números |
+| Nombre del paquete | `io.github.joanfernandeze.turbochuchu` (exacto: no se puede cambiar) |
 | Idioma predeterminado | Español (España) |
 | Aplicación o juego | Juego |
 | Gratis o de pago | Gratis (después no se puede pasar a de pago) |
@@ -39,8 +40,8 @@ Va antes que los cafés porque [Google no deja crear productos](https://develope
 
 1. Pruebas → Prueba interna → Crear versión y sube `salida\turbo-chu-chu-1.0.aab`.
 2. Si te propone la firma de apps de Google Play, acéptala: Google guarda la clave definitiva y la tuya solo sirve para subir.
-3. En Testers, crea una lista con tu correo (caben hasta 100 personas) y publica la versión.
-4. Abre el enlace de participación en un móvil Android, acepta e instala el juego. Juega un rato con tu hijo: es la primera vez que se prueba en un móvil de verdad.
+3. En la pestaña Testers, crea una lista con tu correo y publica la versión. Pon solo a quien vaya a probar los pagos o el juego en casa: [quien acepta la prueba interna no recibe la cerrada](https://support.google.com/googleplay/android-developer/answer/9845334), así que **las 12 personas del paso 7 no van aquí**.
+4. Copia el enlace de esa misma pestaña, ábrelo en un móvil Android con la cuenta de Google de la lista, acepta e instala el juego. La primera vez el enlace puede tardar unas horas en funcionar, y el juego no sale en el buscador de Google Play. Juega un rato con tu hijo: es la primera vez que se prueba en un móvil de verdad.
 
 ## 4. Los tres cafés (tú)
 
@@ -90,7 +91,7 @@ Para probarlos sin pagar: añade tu correo en Configuración → [Prueba de lice
 Las cuentas personales creadas después del 13 de noviembre de 2023 tienen que pasar esta prueba. Si la tuya es anterior, puedes ir directamente al paso 8.
 
 1. Pruebas → Prueba cerrada → crear versión y elegir el mismo archivo que ya subiste a la prueba interna. La prueba interna no cuenta para los 14 días: tiene que ser la cerrada.
-2. Haz una lista con los correos de **al menos 12 personas** con Android (mejor 15, por si alguna se cae) y envíales el enlace de participación.
+2. Haz una lista con los correos de **al menos 12 personas** con Android (mejor 15, por si alguna se cae) y envíales el enlace de la pestaña Testers. Los cafés les cobrarían de verdad, salvo que añadas su correo a la prueba de licencias (paso 4): avísales.
 3. Tienen que aceptar y seguir apuntadas **14 días seguidos**. Pídeles que jueguen algún rato y que te cuenten algo: Google pregunta después qué has aprendido.
 4. Pasados los 14 días, en el Panel, «Solicitar acceso a producción».
 
