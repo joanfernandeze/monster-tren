@@ -6,7 +6,8 @@
 //   turboEvent({ type: 'status', status: 'ready' | 'offline' | 'buying' | 'pending' | 'cancelled' | 'error' })
 const native = typeof window !== 'undefined' ? window.TurboApp : undefined;
 
-export const shop = { inApp: !!native, status: 'offline', prices: {}, version: '1.0' };
+// inApp: el juego va dentro de la app. cafes: además, esta versión de la app lleva «Invítame a un café».
+export const shop = { inApp: !!native, cafes: false, status: 'offline', prices: {}, version: '1.0' };
 
 const call = (name, ...args) => {
   try {
@@ -20,6 +21,7 @@ const call = (name, ...args) => {
 export function connectShop({ onOwned }) {
   if (!shop.inApp) return;
   shop.version = call('version') || shop.version;
+  shop.cafes = call('cafes') !== false;
   window.turboEvent = (json) => {
     let e;
     try {
@@ -43,6 +45,9 @@ export const appDebug = () => call('debug') === true;
 
 export const buySupport = (id) => call('buy', id);
 export const refreshShop = () => call('refresh');
+// La ficha del juego en Google Play, y el menú de compartir del móvil.
+export const rateGame = () => call('rate');
+export const shareGame = (text) => call('share', text);
 
 // Abre una página en el navegador (fuera del juego). Solo se usa dentro de la zona de padres.
 export function openPage(url) {

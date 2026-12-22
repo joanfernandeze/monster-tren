@@ -2,10 +2,11 @@
 
 Todo lo que hay que copiar y pegar está en esta carpeta. Los pasos marcados con **(tú)** solo los puedes hacer tú, porque piden tu cuenta, tu contraseña o tus datos.
 
-## Antes de empezar: dos cosas que decidir
+## Antes de empezar: tres cosas que decidir
 
-1. **Tu dirección.** Google enseña en la ficha de cualquier app tu nombre legal, tu país y el correo de contacto. Si la app cobra algo, aunque sea un café voluntario, enseña también tu **dirección completa**, y según cuentan otros creadores ya no se puede quitar. Si no quieres eso, publica primero sin los cafés: basta con no crear los productos del paso 5 y contestar que no cobras. Google también pregunta si eres [«comerciante»](https://support.google.com/googleplay/android-developer/answer/17594752): si dices que sí, se verán tu dirección y tu teléfono.
-2. **El nombre.** Busca «Turbo Chu Chu» y «Turbo Choo Choo» en Google Play y en el [registro de marcas europeo](https://www.tmdn.org/tmview/). El nombre se puede cambiar después; el identificador interno (`io.github.joanfernandeze.turbochuchu`), no.
+1. **Con cafés o sin cafés.** Google enseña en la ficha de cualquier app tu nombre legal, tu país y el correo de contacto. Si la app cobra algo, aunque sea un café voluntario, enseña también tu [**dirección completa**](https://support.google.com/googleplay/android-developer/answer/13628312). Según cuentan otros creadores, después ya no se puede quitar; Google no lo aclara. El juego se puede preparar de las dos formas (paso 1), y los cafés se pueden añadir más adelante en una actualización.
+2. **Si eres «comerciante».** [Google obliga a contestarlo](https://support.google.com/googleplay/android-developer/answer/17594752): las cuentas nuevas al crearlas, y las que ya existen antes del 1 de febrero de 2027. Un pasatiempo sin ánimo de lucro normalmente no lo es; vender algo dentro de la app es una de las señales de que sí. Si dices que sí, desde el 1 de marzo de 2027 se verán tu dirección y tu **teléfono** en todo el mundo, y tu nombre saldrá como vendedor. Se puede cambiar después. Es una declaración legal: si dudas, pregunta a una gestoría, también por los impuestos de lo que cobres.
+3. **El nombre.** Busca «Turbo Chu Chu» y «Turbo Choo Choo» en Google Play y en el [registro de marcas europeo](https://www.tmdn.org/tmview/). El nombre se puede cambiar después; el identificador interno (`io.github.joanfernandeze.turbochuchu`), no.
 
 ## 1. Crear tu clave y el archivo para subir (tú, 3 minutos)
 
@@ -15,7 +16,12 @@ En la carpeta del proyecto:
 npm run firmar
 ```
 
-Pide una contraseña nueva, crea la clave en `C:\Users\Joan\turbo-chu-chu-claves` y deja el archivo listo en `salida\turbo-chu-chu-1.0.aab`. Haz una copia de la carpeta de la clave y no la compartas: dentro está la contraseña.
+Pide una contraseña nueva, crea la clave en la carpeta `turbo-chu-chu-claves` de tu usuario y pregunta si quieres los cafés:
+
+- **Con cafés:** deja `salida\turbo-chu-chu-1.0.aab`.
+- **Sin cafés:** deja `salida\turbo-chu-chu-1.0-sin-cafes.aab`. No aparece «Apoyar» en la zona de padres, y la app no lleva el sistema de pagos ni pide ningún permiso, ni siquiera el de internet.
+
+Haz una copia de la carpeta de la clave y no la compartas: dentro está la contraseña.
 
 ## 2. Crear la app en Play Console (tú)
 
@@ -31,6 +37,7 @@ Pide una contraseña nueva, crea la clave en `C:\Users\Joan\turbo-chu-chu-claves
 ## 3. Ficha de la tienda
 
 - Textos: [es/ficha.md](es/ficha.md) y, añadiendo la traducción «Inglés (Estados Unidos)», [en/ficha.md](en/ficha.md).
+- Si la versión lleva cafés, añade a la descripción el párrafo que hay al final de cada ficha.
 - Icono: `icono-512.png`.
 - Gráfico de funciones: `es/cabecera-1024x500.png` y `en/cabecera-1024x500.png`.
 - Capturas de teléfono: `movil-1` a `movil-6` de cada idioma.
@@ -51,11 +58,11 @@ Pide una contraseña nueva, crea la clave en `C:\Users\Joan\turbo-chu-chu-claves
 
 **Clasificación por edades (cuestionario IARC).** Categoría: juego. Todo a «No» (violencia, miedo, sexo, lenguaje, drogas, apuestas, contacto entre usuarios, compartir la ubicación), con dos matices:
 - Si preguntan por violencia de dibujos: el tren aplasta coches vacíos y rompe cajas; nadie sufre daño.
-- Si pregunta por compras digitales: Sí, si has creado los productos del paso 5.
+- Si pregunta por compras digitales: Sí, solo si la versión lleva cafés.
 
 **Seguridad de los datos.** ¿La app recoge o comparte datos de los usuarios? **No.** El progreso se queda en el aparato, y eso no cuenta como recogida. Del pago se encarga Google, y la app nunca ve la tarjeta. Google también pregunta por el historial de compras: el juego solo mira en el propio aparato qué regalo toca y no lo envía a ningún sitio.
 
-## 5. «Invítame a un café» (tú, opcional)
+## 5. «Invítame a un café» (tú, solo si has elegido la versión con cafés)
 
 Hace falta un perfil de pagos (Play Console lo pide la primera vez, con tus datos y tu cuenta bancaria). Después, en Monetizar → Productos → Productos de un solo pago, crea estos tres con **exactamente** estos identificadores. Los precios son una propuesta:
 
@@ -65,7 +72,9 @@ Hace falta un perfil de pagos (Play Console lo pide la primera vez, con tus dato
 | `cafe_grande` | Un café con leche | Gorro de oro y pegatinas brillantes | 4,99 € |
 | `cafe_merienda` | Café y merienda | Todo lo anterior y el Tren cafetero | 9,99 € |
 
-Son productos que no se gastan: se compran una vez y se recuperan solos al cambiar de móvil. Hasta que existan, la zona de padres dirá que no se puede conectar con Google Play.
+Lo que se vende es el gorro, las pegatinas o el tren, así que en la descripción de cada producto pon el regalo y no uses la palabra «donación»: para Google es una [compra digital normal](https://support.google.com/googleplay/android-developer/answer/10281818), porque da algo a cambio.
+
+Son productos que no se gastan: se compran una vez y se recuperan solos al cambiar de móvil con la misma cuenta. No se comparten con la [biblioteca familiar](https://support.google.com/googleplay/answer/7007852). Google se queda una [comisión](https://support.google.com/googleplay/android-developer/answer/112622) de cada pago. Hasta que existan, la zona de padres dirá que no se puede conectar con Google Play.
 
 Para probarlos sin pagar: Play Console → Configuración → Prueba de licencias, y añade tu correo.
 
@@ -97,4 +106,5 @@ En `android/app/build.gradle.kts` sube `versionCode` de uno en uno (2, 3...) y c
 - [Apps para familias](https://support.google.com/googleplay/android-developer/answer/9893335) y [público objetivo](https://support.google.com/googleplay/android-developer/answer/9867159)
 - [Seguridad de los datos](https://support.google.com/googleplay/android-developer/answer/10787469)
 - [Qué datos tuyos se ven en la tienda](https://support.google.com/googleplay/android-developer/answer/13634081)
+- [Aprobado por profesores](https://support.google.com/googleplay/android-developer/answer/10075896): un sello de calidad. Al publicar, Google pone en la cola de revisión las apps para niños que cumplen; no hay que pedirlo
 - [Pagos](https://support.google.com/googleplay/android-developer/answer/9858738)

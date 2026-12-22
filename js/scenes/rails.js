@@ -11,6 +11,7 @@ import {
   drawRail, drawRailTile, drawGap, drawTurntable, drawBoardGround, drawTopTrain, drawDepot,
 } from '../drawRails.js';
 import { getTrain } from '../trains.js';
+import { createToot } from '../toot.js';
 import { shade } from '../custom.js';
 import { worldById } from '../worlds.js';
 import { createRng } from '../rng.js';
@@ -35,6 +36,7 @@ export function createRails(game) {
   const { view } = game;
   const purse = createPurse(game);
   const speakBtn = { x: 0, y: 0, r: 40, color: '#29b6f6', icon: 'speaker', pressed: false };
+  const toot = createToot(game);
   let t, pt, phase, rng, fx, uiFx, level, world, train;
   let specs, n, puzzle, S, ox, oy, trayX, trayW, pieces, drag, turns;
   let paint; // colores del tren visto desde arriba, como lo ha pintado
@@ -236,6 +238,11 @@ export function createRails(game) {
     if (isEgg && eggK > 0 && eggK < 1) drawEgg(ctx, x, y - S * 0.3 - eggK * 130, S * 0.2 * (1 + eggK), t);
   }
 
+  const trainAt = () => {
+    const e = at(Math.min(dist, total));
+    return { x: ox + e.x * S, y: oy + e.y * S };
+  };
+
   return {
     enter() {
       level = currentLevel(game, 'rails');
@@ -269,7 +276,7 @@ export function createRails(game) {
     resumed() {
       if (phase === 'play') game.speak(instruction()); // la voz se cortó al parar
     },
-    debug: () => ({ phase, n, puzzle, pieces, S, ox, oy, hints, wrongs, coins: purse.total(), eggFound, eggAt, dist, total, level: level.index }),
+    debug: () => ({ phase, train: trainAt(), n, puzzle, pieces, S, ox, oy, hints, wrongs, coins: purse.total(), eggFound, eggAt, dist, total, level: level.index }),
     // Para las pruebas en el ordenador: deja el tablero resuelto.
     solve() {
       for (const c of puzzle.cells) c.piece = c.need;
@@ -277,6 +284,7 @@ export function createRails(game) {
       complete();
     },
     update(dt) {
+      toot.update(dt);
       t += dt;
       pt += dt;
       fx.update(dt);
@@ -390,7 +398,7 @@ export function createRails(game) {
         ctx.save();
         if (phase === 'arrived') ctx.globalAlpha *= Math.max(0, 1 - pt * 1.4);
         drawTopTrain(ctx, 'wagon', ox + wag.x * S, oy + wag.y * S, wag.a, S, paint.wagon);
-        const jig = phase === 'play' ? Math.sin(t * 9) * 1.5 : 0;
+        const jig = (phase === 'play' ? Math.sin(t * 9) * 1.5 : 0) - toot.hop() * 0.4;
         drawTopTrain(ctx, 'engine', ox + eng.x * S, oy + eng.y * S + jig, eng.a, S, paint.engine);
         ctx.restore();
       }
@@ -466,6 +474,9 @@ export function createRails(game) {
         game.sound('pop');
         return;
       }
+      // Tocar el tren, que espera a la entrada: pita.
+      const e = trainAt();
+      if (toot.hit(p, e.x - S * 1.2, e.y - S * 0.4, e.x + S * 0.45, e.y + S * 0.4)) return;
       // Girar
       const cell = cellAt(p);
       if (cell && cell.loose && !turns.has(cell)) {

@@ -80,6 +80,7 @@ export const TRACK = {
 
 // Misiones, sorpresas y desvíos de la vía.
 export const EXTRAS = {
+  firstLength: 31000, // el primer viaje es más corto, y sin desvío, sorpresas ni superpoder
   missionCoins: 10, // premio por cumplir la misión
   missionCard: 3, // segundos que se ve la misión en grande al empezar
   rainCoins: 14, // monedas que caen en la lluvia de monedas

@@ -11,6 +11,10 @@ val signing = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// «Invítame a un café» se puede dejar fuera: -Pcafes=no (lo pregunta npm run firmar). Sin él, la app no
+// lleva el sistema de pagos de Google ni pide permiso de internet.
+val cafes = providers.gradleProperty("cafes").getOrElse("si") != "no"
+
 android {
     namespace = "io.github.joanfernandeze.turbochuchu"
     compileSdk = 36
@@ -60,6 +64,7 @@ android {
 
     // El juego va dentro de la app: los mismos archivos que la web, copiados al compilar.
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("juego"))
+    sourceSets["main"].java.srcDir(if (cafes) "src/cafes/java" else "src/sincafes/java")
 }
 
 val copiarJuego = tasks.register<Sync>("copiarJuego") {
@@ -74,5 +79,5 @@ tasks.named("preBuild") { dependsOn(copiarJuego) }
 dependencies {
     implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22")) // que no se repitan clases de Kotlin
     implementation("androidx.webkit:webkit:1.14.0")
-    implementation("com.android.billingclient:billing:9.2.1")
+    if (cafes) implementation("com.android.billingclient:billing:9.2.1")
 }

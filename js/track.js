@@ -14,6 +14,7 @@
 // Y esconde un huevo dorado (egg): flotando en el aire en un hueco ('air', hay que saltar a tiempo)
 // o en uno de los dos caminos del desvío ('fork': solo está si se elige ese camino).
 // opts.difficulty (0 → 1, vías del mapa): más o menos sitio entre obstáculo y obstáculo.
+// opts.fork: false para una vía sin desvío (la del primer viaje).
 // opts.kinds: cosas nuevas que ya pueden salir (levelKinds de levels.js).
 import { TRACK, SIZES, RUN, GADGETS } from './config.js';
 import { randInt, shuffle } from './rng.js';
@@ -73,7 +74,7 @@ function allowed(kind, last, full, turbos, cfg) {
 export const EGG = { forkOffset: 2435, minGap: 520 };
 
 export function generateTrack(rng, cfg = TRACK, opts = {}) {
-  const { difficulty = 0.5, kinds = [] } = opts;
+  const { difficulty = 0.5, kinds = [], fork = true } = opts;
   const pool = [...BAG, ...kinds.filter((k) => GADGET_KINDS.includes(k))];
   const gapMin = Math.round(cfg.gapMin * (1.18 - 0.36 * difficulty));
   const gapMax = Math.round(cfg.gapMax * (1.18 - 0.36 * difficulty));
@@ -88,7 +89,7 @@ export function generateTrack(rng, cfg = TRACK, opts = {}) {
   // Parada de la estación de viajeros, a mitad de vía; alrededor no se pone nada.
   const stopX = Math.round(cfg.length / 2);
   // Desvío: unas veces antes de la estación y otras después.
-  const forkX = rng() < 0.5
+  const forkX = !fork ? cfg.length * 10 : rng() < 0.5
     ? randInt(rng, 7000, stopX - cfg.stopClearBefore - cfg.forkLen - 1800)
     : randInt(rng, stopX + cfg.stopClearAfter + 2000, end - cfg.forkLen - 1500);
   const zones = [
@@ -198,14 +199,15 @@ export function generateTrack(rng, cfg = TRACK, opts = {}) {
   }
 
   items.sort((a, b) => a.x - b.x);
-  const egg = placeEgg(rng, items, zones, forkX, end);
+  const egg = placeEgg(rng, items, zones, forkX, end, fork);
   return { length: cfg.length, items, bossX: cfg.length - cfg.bossFromEnd, stopX, forkX, forkLen: cfg.forkLen, egg };
 }
 
 // Sitio del huevo dorado.
-function placeEgg(rng, items, zones, forkX, end) {
+function placeEgg(rng, items, zones, forkX, end, fork) {
   const walk = { animal: RUN.animalWalkMax, rollbarrel: RUN.rollMax };
   const gaps = [];
+  let widest = { size: -Infinity, x: 5000 }; // el hueco más ancho, por si ninguno llega
   let reach = -Infinity; // hasta dónde llega lo de antes (una fila de coches va más allá de su moneda)
   for (let i = 1; i < items.length; i++) {
     reach = Math.max(reach, items[i - 1].x + itemReach(items[i - 1]));
@@ -213,8 +215,12 @@ function placeEgg(rng, items, zones, forkX, end) {
     const b = items[i].x - (walk[items[i].kind] || 0);
     const mid = Math.round((a + b) / 2);
     const clear = zones.every((z) => mid < z.start - 300 || mid > z.end + 300);
-    if (b - a >= EGG.minGap && clear && mid > 4000 && mid < end - 1500) gaps.push(mid);
+    if (clear && mid > 4000 && mid < end - 1500) {
+      if (b - a >= EGG.minGap) gaps.push(mid);
+      if (b - a > widest.size) widest = { size: b - a, x: mid };
+    }
   }
+  if (!fork) return { where: 'air', x: gaps.length ? gaps[Math.floor(rng() * gaps.length)] : widest.x };
   if (gaps.length && rng() < 0.55) return { where: 'air', x: gaps[Math.floor(rng() * gaps.length)] };
   return { where: 'fork', route: rng() < 0.5 ? 'puente' : 'cueva', x: forkX + EGG.forkOffset };
 }

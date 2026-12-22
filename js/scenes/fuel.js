@@ -211,7 +211,7 @@ export function createFuel(game) {
       held = null;
     },
     resize: layout,
-    debug: () => ({ state, level, nozzles, cap: cap(), pumpBtn, attached, coins: purse.total() }),
+    debug: () => ({ state, idle, level, nozzles, cap: cap(), pumpBtn, attached, coins: purse.total() }),
     update(dt) {
       t += dt;
       stateT += dt;
@@ -308,6 +308,12 @@ export function createFuel(game) {
       idle = 0;
       if (state === 'fill' && hitButton(pumpBtn, p)) {
         holdIds.add(p.id);
+        return;
+      }
+      if (state === 'choose' && !held && hitButton(pumpBtn, p)) {
+        // Sin manguera no sale nada: la mano enseña enseguida qué va antes.
+        game.sound('bonk');
+        idle = MINI.hint;
         return;
       }
       if (state !== 'choose' || held) return;

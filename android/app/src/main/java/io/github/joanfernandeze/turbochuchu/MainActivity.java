@@ -36,6 +36,8 @@ public class MainActivity extends Activity {
     private static final String START = "https://" + HOST + "/www/index.html";
     /** Únicas páginas que la zona de padres puede abrir en el navegador. */
     private static final String PAGES = "https://joanfernandeze.github.io/monster-tren/";
+    /** El nombre de la app en Google Play (el de publicación, también en las pruebas). */
+    private static final String APP = "io.github.joanfernandeze.turbochuchu";
     private static final long AWAKE_MS = 5 * 60 * 1000;
 
     private WebView web;
@@ -139,6 +141,12 @@ public class MainActivity extends Activity {
             return BuildConfig.DEBUG;
         }
 
+        /** ¿Lleva esta versión «Invítame a un café»? */
+        @JavascriptInterface
+        public boolean cafes() {
+            return Shop.CAFES;
+        }
+
         /** Hueco de la cámara: izquierda, arriba, derecha y abajo, en píxeles de la página. */
         @JavascriptInterface
         public String insets() {
@@ -163,13 +171,33 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void open(String url) {
             if (url == null || !url.startsWith(PAGES)) return;
+            runOnUiThread(() -> launch(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
+        }
+
+        /** La ficha del juego en Google Play (o en el navegador, si no hay tienda). */
+        @JavascriptInterface
+        public void rate() {
             runOnUiThread(() -> {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                } catch (ActivityNotFoundException e) {
-                    // Sin navegador: no se abre nada.
-                }
+                Intent store = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + APP)).setPackage("com.android.vending");
+                if (!launch(store)) launch(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + APP)));
             });
+        }
+
+        @JavascriptInterface
+        public void share(String text) {
+            if (text == null) return;
+            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+            runOnUiThread(() -> launch(Intent.createChooser(send, null)));
+        }
+    }
+
+    /** Abre otra app. Devuelve false si no hay ninguna que sepa hacerlo. */
+    private boolean launch(Intent i) {
+        try {
+            startActivity(i);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            return false;
         }
     }
 

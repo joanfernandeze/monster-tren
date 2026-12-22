@@ -37,6 +37,8 @@ import java.util.function.Consumer;
  * entonces, también al abrir la app: puede haber un pago pendiente que confirmar o una devolución.
  */
 final class Shop {
+    static final boolean CAFES = true;
+
     /** Los mismos nombres que en js/support.js y en Play Console. */
     private static final List<String> IDS = Arrays.asList("cafe_pequeno", "cafe_grande", "cafe_merienda");
 

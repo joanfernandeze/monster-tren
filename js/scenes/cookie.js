@@ -12,6 +12,7 @@ import {
   drawCookie, drawMonster, drawCannonCar, cannonMuzzle, CANNON, drawCookieBoard, BODIES,
 } from '../drawCookies.js';
 import { COLORS } from '../cookies.js';
+import { createToot } from '../toot.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { worldById } from '../worlds.js';
 import { createRng } from '../rng.js';
@@ -27,6 +28,7 @@ export function createCookie(game) {
   const { view } = game;
   const purse = createPurse(game);
   const speakBtn = { x: 0, y: 0, r: 40, color: '#29b6f6', icon: 'speaker', pressed: false };
+  const toot = createToot(game);
   let t, pt, phase, rng, fx, uiFx, level, world, train, bb, ts;
   let groundY, carX, R, spots;
   let modes, round, cur, tries, idle, results, streakBad;
@@ -238,8 +240,9 @@ export function createCookie(game) {
     resumed() {
       if (phase === 'ask') ask(); // la voz se cortó al parar
     },
-    debug: () => ({ phase, round, cur, tries, hint, monsters, results, coins: purse.total(), egg, eggFound, level: level.index, R }),
+    debug: () => ({ train: { x: carX - 150 - (bb.w * ts) / 2, y: groundY - (bb.h * ts) / 2 }, phase, round, cur, tries, hint, monsters, results, coins: purse.total(), egg, eggFound, level: level.index, R }),
     update(dt) {
+      toot.update(dt);
       t += dt;
       pt += dt;
       fx.update(dt);
@@ -326,7 +329,7 @@ export function createCookie(game) {
       // El tren del niño, detrás de la vagoneta.
       const custom = game.store.state.custom[train.id];
       const bump = kick * 14;
-      drawTrain(ctx, train, carX - 150 - bb.maxX * ts - bump, groundY, ts, { wheelRot: -bump / 20, bounce: Math.abs(Math.sin(t * 3)) * 2, custom, hat: game.store.state.hat });
+      drawTrain(ctx, train, carX - 150 - bb.maxX * ts - bump, groundY, ts, { wheelRot: -bump / 20, bounce: Math.abs(Math.sin(t * 3)) * 2 + toot.hop(), custom, hat: game.store.state.hat });
       drawCannonCar(ctx, carX - bump, groundY, angle, kick, train.colors.main, -bump / 20);
 
       // La galleta, asomando por la boca del cañón.
@@ -410,6 +413,8 @@ export function createCookie(game) {
           return;
         }
       }
+      const x1 = carX - 150;
+      if (toot.hit(p, x1 - bb.w * ts, groundY - bb.h * ts, x1, groundY)) return;
       if (phase !== 'ask') return;
       let best = null;
       let bestD = Infinity;

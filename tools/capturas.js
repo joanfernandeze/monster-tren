@@ -4,13 +4,14 @@
 import * as h from './hoja.js';
 import { comicWord, INK } from '../js/comic.js';
 import { roundRectPath } from '../js/draw.js';
+import { getTrain } from '../js/trains.js';
 
 const KINDS = { movil: [1920, 1080], tablet: [1920, 1200] };
 const TEXTS = {
-  es: ['¡UN JUEGO EN CADA PARADA!', '¡SALTA Y TOCA LA BOCINA!', '¿QUIÉN QUIERE ESTA GALLETA?', '¡APRENDE A CONTAR!', '¡CONSTRUYE LA VÍA!', '¡PINTA TU TREN!'],
-  en: ['A GAME AT EVERY STOP!', 'JUMP AND HONK!', 'WHO WANTS THIS COOKIE?', 'LEARN TO COUNT!', 'BUILD THE TRACK!', 'PAINT YOUR TRAIN!'],
+  es: ['¡SALTA Y TOCA LA BOCINA!', '¿QUIÉN QUIERE ESTA GALLETA?', '¡APRENDE A CONTAR!', '¡CONSTRUYE LA VÍA!', '¡PINTA TU TREN!', '¡UN JUEGO EN CADA PARADA!'],
+  en: ['JUMP AND HONK!', 'WHO WANTS THIS COOKIE?', 'LEARN TO COUNT!', 'BUILD THE TRACK!', 'PAINT YOUR TRAIN!', 'A GAME AT EVERY STOP!'],
 };
-const BACK = [['#7e57c2', '#673ab7'], ['#ef5350', '#e53935'], ['#ff9800', '#fb8c00'], ['#26a69a', '#00897b'], ['#42a5f5', '#1e88e5'], ['#ec407a', '#d81b60']];
+const BACK = [['#ef5350', '#e53935'], ['#ff9800', '#fb8c00'], ['#26a69a', '#00897b'], ['#42a5f5', '#1e88e5'], ['#ec407a', '#d81b60'], ['#7e57c2', '#673ab7']];
 const game = window.__game;
 const canvas = document.getElementById('game');
 
@@ -41,24 +42,28 @@ const card = () => {
 };
 
 const SHOTS = [
-  () => { h.go('map'); h.step(2.5); },
   () => {
+    // Una vía que sale siempre igual; se va hasta un animal y se salta por encima.
     game.store.select('gigante');
+    const now = Date.now;
+    Date.now = () => 7919;
     h.go('run', { trainId: 'gigante' }, { level: 4 });
+    Date.now = now;
     card();
-    // Hasta que haya algo que saltar justo delante.
     const s = window.__scene();
-    let ready = false;
-    for (let i = 0; i < 1500 && !ready; i++) {
+    const d0 = s.debug();
+    const animal = d0.items.find((it) => it.kind === 'animal' && it.x > 3500);
+    s.warp(animal.x - (d0.front - d0.x) - 1000);
+    for (let k = 0; k < 400; k++) {
       h.step(1 / 60);
       const d = s.debug();
-      const near = d.items.find((it) => !it.done && ['animal', 'box', 'barrels', 'cars'].includes(it.kind) && it.x > d.front && it.x - d.front < 190);
-      if (near && d.x > 1800 && !d.airborne) {
-        s.key('Space', true);
-        h.step(0.3);
-        ready = true;
-      }
+      const it = d.items.find((o) => o.kind === 'animal' && !o.done && o.x > d.front);
+      if (d.airborne || !it || it.x - d.front > 170) continue;
+      s.key('Space', true);
+      h.step(0.32);
+      return;
     }
+    throw new Error('sin salto');
   },
   () => { h.go('cookie', {}, { level: 5 }); card(); h.step(2.6); },
   () => {
@@ -75,7 +80,17 @@ const SHOTS = [
     throw new Error('sin cuenta');
   },
   () => { h.go('rails', {}, { level: 7 }); card(); h.step(2); },
-  () => { game.store.select('arana'); h.go('paint', { trainId: 'arana' }); h.step(8); },
+  () => {
+    const train = getTrain('gigante');
+    const stick = (kind, type, dx = 0) => { const q = train.pieces.find((o) => o.type === type); return { kind, piece: q.id, x: dx, y: 0 }; };
+    const colors = {};
+    train.pieces.filter((q) => ['body', 'cabin', 'wagon'].includes(q.type)).forEach((q, i) => { colors[q.id] = ['#1e88e5', '#fdd835', '#43a047'][i % 3]; });
+    game.store.state.custom.gigante = { colors, stickers: [stick('star', 'body', -60), stick('rayo', 'body', 40), stick('corazon', 'wagon')] };
+    game.store.select('gigante');
+    h.go('paint', { trainId: 'gigante' });
+    h.step(4);
+  },
+  () => { h.go('map'); h.step(2.5); },
 ];
 
 function compose(text, [a, b], w, height) {

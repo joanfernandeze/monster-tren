@@ -2,6 +2,7 @@
 // «niños» de reglas simples que mueven las pantallas de verdad.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fakeDocument } from './lib/lienzo.js';
 import { newGame } from './lib/juego.js';
 import { createRng } from '../js/rng.js';
 import { BOSS_INFO } from '../js/boss.js';
@@ -10,6 +11,8 @@ import { getTrain } from '../js/trains.js';
 import { makeRound } from '../js/cookies.js';
 import { findDots } from '../js/counting.js';
 import { answerNumber } from '../js/save.js';
+
+fakeDocument(); // el túnel de lavado prepara un lienzo al entrar
 
 const all = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [i, 1]));
 const said = (g, text) => g.spoken.flat().filter((t) => t === text).length;
@@ -334,4 +337,53 @@ test('números: el segundo fallo en el mismo hueco es corto', () => {
   const one = wrong();
   const two = wrong();
   assert.ok(two < one - 1.5 && two < 7, `${one.toFixed(1)} s y ${two.toFixed(1)} s`);
+});
+
+// ---------- El primer viaje, la gasolinera, tocar el tren y la zona de padres ----------
+test('el primer viaje es corto y solo pide saltar y pitar; después sale todo', () => {
+  for (let i = 0; i < 30; i++) {
+    const g = newGame({ stars: {} });
+    g.go('run', { trainId: 'vapor' }, 0);
+    const d = g.scene.debug();
+    assert.ok(d.firstRide && d.surprises.length === 0 && d.egg.where === 'air');
+    assert.ok(d.egg.x > 4000 && d.egg.x < d.boss.x - 1500, `huevo en ${d.egg.x}`);
+    assert.ok(!d.items.some((it) => it.kind === 'star'));
+  }
+  const g = newGame({ stars: {} });
+  g.go('run', { trainId: 'vapor' }, 0);
+  let s = 0;
+  for (; s < 240 && g.name === 'run'; s += 1) {
+    const d = g.scene.debug();
+    assert.notEqual(d.fork.state, 'choose');
+    if (s % 2) { g.scene.key('Space', true); g.scene.key('Space', false); }
+    g.step(1);
+  }
+  assert.ok(s < 200, `llega al final (${s} s)`);
+  const h = newGame({ stars: { 0: 1 } });
+  h.go('run', { trainId: 'vapor' }, 0);
+  const d = h.scene.debug();
+  assert.ok(!d.firstRide && d.surprises.length > 0 && d.items.some((it) => it.kind === 'star'));
+});
+
+test('gasolinera: con el botón rojo antes que la manguera, la mano sale enseguida', () => {
+  const g = newGame({ stars: all });
+  g.go('fuel', { trainId: 'vapor' });
+  g.step(0.5);
+  const { pumpBtn } = g.scene.debug();
+  g.tap(pumpBtn.x, pumpBtn.y);
+  assert.equal(g.scene.debug().state, 'choose');
+  assert.ok(g.scene.debug().idle >= 1, 'la pista está al caer');
+});
+
+test('en galletas y vías, tocar el tren pita y no cuenta como fallo', () => {
+  for (const [name, level] of [['cookie', 1], ['rails', 3]]) {
+    const g = newGame({ stars: all });
+    let honks = 0;
+    g.game.horn = () => { honks += 1; };
+    g.go(name, {}, level);
+    g.until((d) => d.phase === (name === 'cookie' ? 'ask' : 'play'), 20);
+    const { train } = g.scene.debug();
+    g.tap(train.x, train.y);
+    assert.equal(honks, 1, name);
+  }
 });

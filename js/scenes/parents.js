@@ -6,16 +6,22 @@ import { drawTextButton, fitFont, inRect, textBlock } from '../ui.js';
 import { getLang, tr } from '../i18n.js';
 import { getTrain, trainBounds } from '../trains.js';
 import { drawHat, drawSticker, drawTrain } from '../drawTrain.js';
-import { SUPPORT, GIFT_TRAIN, GOLD_HAT, SHINY_STICKERS } from '../support.js';
+import { SUPPORT, SUPPORT_IDS, GIFT_TRAIN, GOLD_HAT, SHINY_STICKERS } from '../support.js';
 import { LEVELS, totalStars } from '../levels.js';
 import { isLearned, MAX_NUM } from '../counting.js';
-import { shop, buySupport, refreshShop, openPage } from '../bridge.js';
+import { shop, buySupport, refreshShop, openPage, rateGame, shareGame } from '../bridge.js';
 
 const PRIVACY = { es: 'https://joanfernandeze.github.io/monster-tren/privacidad.html', en: 'https://joanfernandeze.github.io/monster-tren/privacy.html' };
+const STORE = 'https://play.google.com/store/apps/details?id=io.github.joanfernandeze.turbochuchu';
 const GREY = '#eceff1';
 const DARK = '#37474f';
 const BLUE = '#90caf9';
 const RESTS = [0, 15, 30, 45];
+const THANKS = {
+  hat: '¡Muchas gracias! El gorro de oro ya está en el taller de pintura.',
+  stickers: '¡Muchas gracias! El gorro y las pegatinas ya están en el taller de pintura.',
+  train: '¡Muchas gracias! El Tren cafetero ya está en Trenes.',
+};
 
 export function createParents(game) {
   const { view, store } = game;
@@ -30,6 +36,8 @@ export function createParents(game) {
   let area = { x: 0, y: 0, w: 0, h: 0 };
   let t = 0;
   let drawnShop = '';
+  let had = 0; // cuántos cafés había al mirar la última vez
+  let thanks = ''; // qué decir justo después de un café
 
   const add = (id, text, x, y, w, h, o = {}) => buttons.push({ id, text, x, y, w, h, color: GREY, size: 30, ...o });
 
@@ -52,7 +60,7 @@ export function createParents(game) {
       });
       return;
     }
-    const tabs = [['ajustes', 'Ajustes'], ['progreso', 'Progreso'], ...(shop.inApp ? [['apoyar', 'Apoyar']] : []), ['info', 'Privacidad']];
+    const tabs = [['ajustes', 'Ajustes'], ['progreso', 'Progreso'], ...(shop.cafes ? [['apoyar', 'Apoyar']] : []), ['info', 'Privacidad']];
     tabs.forEach(([id, text], i) => add(`tab_${id}`, text, left, 112 + i * 100, 210, 84, { color: tab === id ? BLUE : GREY }));
     area = { x: left + 234, y: 112, w: right - left - 234, h: view.H - 112 - 24 };
     const { x, y, w, h } = area;
@@ -80,13 +88,19 @@ export function createParents(game) {
       const q = (bw - 42) / 4;
       RESTS.forEach((m, i) => add(`rest_${m}`, m ? `${m} min` : 'Nunca', bx + i * (q + 14), row(4), q, 76, { color: s.rest === m ? BLUE : GREY, size: 28 }));
     } else if (tab === 'progreso') {
-      add('borrar', 'Borrar el progreso', x + w - 330, y + h - 92, 300, 68, { size: 26 });
+      if (shop.inApp) {
+        const bw = (w - 60 - 32) / 3;
+        add('opinar', 'Opinar en Google Play', x + 30, y + h - 92, bw, 68, { size: 26 });
+        add('compartir', 'Compartir el juego', x + 46 + bw, y + h - 92, bw, 68, { size: 26 });
+        add('borrar', 'Borrar el progreso', x + 62 + 2 * bw, y + h - 92, bw, 68, { size: 26 });
+      } else add('borrar', 'Borrar el progreso', x + w - 330, y + h - 92, 300, 68, { size: 26 });
     } else if (tab === 'apoyar') {
       const cw = (w - 60 - 32) / 3;
+      const top = Math.max(-1, ...s.support.map((id) => SUPPORT_IDS.indexOf(id)));
       SUPPORT.forEach((p, i) => {
-        const owned = s.support.includes(p.id);
+        const owned = i <= top; // cada café incluye los regalos de los anteriores
         const price = shop.prices[p.id];
-        add(`buy_${p.id}`, owned ? '¡Gracias!' : price || '…', x + 30 + i * (cw + 16), y + h - 150, cw, 74, {
+        add(`buy_${p.id}`, s.support.includes(p.id) ? '¡Gracias!' : owned ? 'Ya lo tenéis' : price || '…', x + 30 + i * (cw + 16), y + h - 150, cw, 74, {
           color: owned ? '#c8e6c9' : price ? '#ffe082' : GREY, off: !price && !owned, size: 32, dead: owned || !price,
         });
       });
@@ -184,6 +198,8 @@ export function createParents(game) {
     else if (id === 'licencias') mode = 'licenses';
     else if (what === 'buy') buySupport(arg);
     else if (id === 'restaurar') refreshShop();
+    else if (id === 'opinar') rateGame();
+    else if (id === 'compartir') shareGame(`${tr('Turbo Chu Chu, un juego de trenes para niños pequeños. Sin anuncios.')} ${STORE}`);
     layout();
   }
 
@@ -265,12 +281,12 @@ export function createParents(game) {
     textBlock(ctx, tr('El juego es gratis y está completo. Si os gusta y queréis ayudar a que crezca, podéis invitarnos a un café.'), x + w / 2, y + 64, { size: 27, maxW: w - 50, color: DARK });
     const cw = (w - 60 - 32) / 3;
     const top = y + 126;
-    const ch = h - 126 - 204;
+    const ch = h - 126 - 222;
     SUPPORT.forEach((p, i) => {
       const cx = x + 30 + i * (cw + 16) + cw / 2;
       panel(ctx, cx - cw / 2, top, cw, ch, 16, '#ffffff', { shadow: 0, ink: 2 });
       label(ctx, tr(p.title), cx, top + 32, { size: 29, weight: 900, align: 'center', color: INK, maxW: cw - 16 });
-      const gy = top + ch * 0.46;
+      const gy = top + ch * 0.44;
       if (p.gift === 'hat') inked(ctx, cx - 80, gy - 90, cx + 80, gy + 60, (c) => drawHat(c, GOLD_HAT, cx, gy + 40, 110), { w: 3 });
       if (p.gift === 'stickers') {
         const r = Math.min(76, cw / 3.4);
@@ -279,16 +295,16 @@ export function createParents(game) {
       if (p.gift === 'train') {
         const tr0 = getTrain(GIFT_TRAIN);
         const b = trainBounds(tr0);
-        const s = Math.min((cw - 24) / b.w, (ch * 0.5) / b.h);
+        const s = Math.min((cw - 24) / b.w, (ch * 0.44) / b.h);
         drawTrain(ctx, tr0, cx - ((b.minX + b.maxX) / 2) * s, gy + (b.h * s) / 2, s);
       }
-      textBlock(ctx, tr(p.thanks), cx, top + ch - 46, { size: 22, maxW: cw - 20, color: DARK });
+      textBlock(ctx, tr(p.thanks), cx, top + ch - (cw < 240 ? 48 : 34), { size: 22, maxW: cw - 20, color: DARK });
     });
     const status = {
       offline: 'No se puede conectar con Google Play. Prueba más tarde.', buying: 'Esperando a Google Play…', pending: 'El pago está pendiente.',
       cancelled: 'No se ha cobrado nada.', error: 'Algo ha fallado. No se ha completado la compra.',
     }[shop.status];
-    label(ctx, tr(status || 'Un solo pago con Google Play. Sin suscripciones.'), x + w / 2, y + h - 178, { size: 22, align: 'center', maxW: w - 60 });
+    textBlock(ctx, tr(status || thanks || 'Un solo pago, sin suscripciones. El regalo es para la cuenta de Google de este aparato.'), x + w / 2, y + h - 186, { size: thanks && !status ? 26 : 22, maxW: w - 60, color: thanks && !status ? '#2e7d32' : DARK });
   }
 
   function drawInfo(ctx) {
@@ -298,7 +314,7 @@ export function createParents(game) {
       'No recoge ni envía ningún dato.',
       'El progreso se guarda solo en este aparato.',
       'Funciona sin conexión.',
-      ...(shop.inApp ? ['Si apoyáis el juego, el pago lo gestiona Google Play. El juego solo sabe qué regalo os toca.'] : []),
+      ...(shop.cafes ? ['Si apoyáis el juego, el pago lo gestiona Google Play. El juego solo sabe qué regalo os toca.'] : []),
     ];
     label(ctx, 'Turbo Chu Chu', x + 30, y + 52, { size: 42, weight: 900, color: INK });
     if (shop.inApp) label(ctx, `${tr('Versión')} ${shop.version}`, x + w - 30, y + 52, { size: 24, align: 'right' });
@@ -341,6 +357,8 @@ export function createParents(game) {
       wrong = 0;
       wrongT = 0;
       t = 0;
+      thanks = '';
+      had = store.state.support.length;
       newQuiz();
       layout();
       game.speak('Solo para mayores.');
@@ -349,7 +367,7 @@ export function createParents(game) {
       game.hush();
     },
     resize: layout,
-    debug: () => ({ mode, quiz, buttons, tab }),
+    debug: () => ({ mode, quiz, buttons, tab, thanks }),
     update(dt) {
       t += dt;
       wrongT = Math.max(0, wrongT - dt);
@@ -357,6 +375,12 @@ export function createParents(game) {
       const now = shop.status + JSON.stringify(shop.prices) + store.state.support.join();
       if (now !== drawnShop) {
         drawnShop = now;
+        const { support } = store.state;
+        if (support.length > had && shop.status === 'ready') {
+          const last = SUPPORT.reduce((a, p) => (support.includes(p.id) ? p : a), null);
+          thanks = last ? THANKS[last.gift] : '';
+        }
+        had = support.length;
         layout();
       }
     },

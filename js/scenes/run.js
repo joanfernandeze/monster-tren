@@ -58,6 +58,7 @@ export function createRun(game) {
   let party, partyEndT, fireworkT, crunchTextAt;
   let world, gravity, boss, laughAt, booms;
   let told = new Set();
+  let firstRide = false;
   let fullT = 0; // segundos con el superpoder listo sin usarlo
   let spots, camY, shake, arrived, arriveT, t, flying;
   let station, board;
@@ -1614,7 +1615,9 @@ export function createRun(game) {
       rng = createRng(Date.now() >>> 0);
       // La vía del mapa que toca (sin elegir: la primera sin terminar).
       level = currentLevel(game, 'run');
-      track = generateTrack(rng, TRACK, { difficulty: level.difficulty, kinds: levelKinds(level.index) });
+      // El primer viaje de todos solo enseña a saltar y a pitar: lo demás se estrena en el siguiente.
+      firstRide = level.index === 0 && !((game.store.state.stars[0] || 0) & 1);
+      track = generateTrack(rng, firstRide ? { ...TRACK, length: EXTRAS.firstLength } : TRACK, { difficulty: level.difficulty, kinds: levelKinds(level.index), fork: !firstRide });
       world = worldById(level.world);
       game.store.nextWorld(); // cuenta la partida (para el minijuego del final)
       gravity = RUN.gravity * world.gravity; // en el espacio y bajo el mar se salta más alto
@@ -1672,7 +1675,7 @@ export function createRun(game) {
       mission = pickMission(rng, track.items);
       cardT = 0;
       introSaid = false;
-      surprises = planSurprises(rng, track).map((sp) => ({ ...sp, state: 'wait' }));
+      surprises = (firstRide ? [] : planSurprises(rng, track)).map((sp) => ({ ...sp, state: 'wait' }));
       chaseT = 0;
       dino = null;
       fork = { x: track.forkX, len: track.forkLen, state: 'ahead', route: null };
@@ -1694,7 +1697,7 @@ export function createRun(game) {
       zaps = [];
       rings = [];
       powerIds.clear();
-      addItems(placeStars(track, itemReach));
+      if (!firstRide) addItems(placeStars(track, itemReach));
       cannon = null;
       trampT = 0;
       superUsed = false;
@@ -1725,7 +1728,7 @@ export function createRun(game) {
     debug: () => ({
       x, alt, speed, airborne, coins: purse.total(), turboT, party, boss, world: world.id, front: front(), back: back(), items,
       station, passengers: board.list, wagons: wagonRects(), cam: cam(), base: groundY() + camY,
-      mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound, charge, power, superPower, race,
+      firstRide, mission, surprises, fork, chaseT, dino, night: nightAmount(), level: level.index, egg: track.egg, eggAlt, eggFound, charge, power, superPower, race,
     }),
     chooseRoute,
     fillPower: () => {
@@ -2014,7 +2017,7 @@ export function createRun(game) {
         drawButton(ctx, jumpBtn, t);
         drawButton(ctx, hornBtn, t);
         powerBtn.pressed = powerIds.size > 0;
-        drawPowerButton(ctx, powerBtn, superPower.style, charge, power ? 1 - power.t / power.time : 0, t);
+        if (!firstRide) drawPowerButton(ctx, powerBtn, superPower.style, charge, power ? 1 - power.t / power.time : 0, t);
         // Las primeras veces, una mano enseña el botón del superpoder cuando está listo.
         if (fullT > 3 && !bossBtn && game.store.state.stats.powers + runStats.powers < 2) {
           drawHand(ctx, powerBtn.x + 18, powerBtn.y + 10 + Math.abs(Math.sin(t * 4)) * 16, 0.9);
@@ -2069,7 +2072,7 @@ export function createRun(game) {
       } else if (hitButton(hornBtn, p)) {
         hornIds.add(p.id);
         honk();
-      } else if (hitButton(powerBtn, p)) {
+      } else if (!firstRide && hitButton(powerBtn, p)) {
         powerIds.add(p.id);
         usePower();
       } else if (onTrain(p) || onBoss(p)) {
