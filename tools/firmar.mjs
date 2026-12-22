@@ -1,5 +1,5 @@
 // Prepara el archivo que se sube a Google Play (.aab), firmado con tu clave.
-// Uso: npm run firmar   (pregunta si lleva los cafés; o -- --con-cafes / -- --sin-cafes)
+// Uso: npm run firmar   (con «Invítame a un café»; para dejarlo fuera, node tools/firmar.mjs --sin-cafes)
 // La primera vez crea la clave: pide una contraseña nueva y lo guarda todo en la carpeta
 // turbo-chu-chu-claves de tu usuario, fuera del proyecto. Nunca cambia una clave que ya exista.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -33,16 +33,14 @@ function findJava() {
   return list.find((d) => existsSync(join(d, 'bin', WIN ? 'keytool.exe' : 'keytool')));
 }
 
-// Pregunta sin enseñar en pantalla lo que se escribe (salvo con visible).
+// Pregunta sin enseñar en pantalla lo que se escribe.
 const lines = [];
 let waiting = null;
 let rl = null;
-let show = false;
-function ask(text, visible = false) {
-  show = visible;
+function ask(text) {
   if (!rl) {
     rl = createInterface({ input: process.stdin, output: process.stdout, terminal: process.stdin.isTTY });
-    rl._writeToOutput = (s) => show && process.stdout.write(s);
+    rl._writeToOutput = () => {};
     rl.on('line', (l) => (waiting ? waiting(l) : lines.push(l)));
     rl.on('close', () => waiting && stop('Cancelado: no se ha creado nada.'));
   }
@@ -83,22 +81,13 @@ if (existsSync(PROPS)) console.log(`Uso la clave que ya tienes en ${DIR}`);
 else await createKey(java);
 if (soloClave) process.exit(0);
 
-let cafes = process.argv.includes('--con-cafes') ? 'si' : process.argv.includes('--sin-cafes') ? 'no' : '';
-if (!cafes) {
-  console.log('\n¿Quieres que esta versión lleve «Invítame a un café»?');
-  console.log('Si lo lleva, Google enseña tu dirección completa en la ficha del juego.');
-  while (!cafes) {
-    const a = (await ask('Escribe s (sí) o n (no): ', true)).trim().toLowerCase();
-    if (/^(s|si|sí)$/.test(a)) cafes = 'si';
-    else if (/^(n|no)$/.test(a)) cafes = 'no';
-  }
-}
+const cafes = process.argv.includes('--sin-cafes') ? 'no' : 'si';
 if (rl) {
   waiting = null;
   rl.close();
 }
 
-console.log('\nPreparando la app. Tarda un minuto o dos...');
+console.log(`\nPreparando la app ${cafes === 'si' ? 'con' : 'sin'} «Invítame a un café». Tarda un minuto o dos...`);
 const sdk = process.env.ANDROID_HOME || join(HOME, WIN ? 'AppData/Local/Android/Sdk' : 'Android/Sdk');
 const env = { ...process.env, JAVA_HOME: java, ANDROID_HOME: sdk };
 const run = WIN

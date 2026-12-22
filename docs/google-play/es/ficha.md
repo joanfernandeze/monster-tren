@@ -39,12 +39,10 @@ PENSADO PARA LAS FAMILIAS
 • En español e inglés.
 • Zona de padres con candado: volumen, idioma, descansos y lo que ya ha aprendido.
 
+El juego está completo sin pagar nada. Si os gusta, en la zona de padres podéis invitarnos a un café: es voluntario, es un solo pago y lleva un pequeño regalo de agradecimiento.
+
 Hecho en familia, para niños a los que les encantan los trenes y los monster trucks. ¡Buen viaje!
 
 ## Novedades de la versión 1.0
 
 ¡Primera versión! Cuatro juegos, 32 paradas en 8 mundos y 15 trenes.
-
-## Párrafo de los cafés (solo si la versión los lleva; va antes de «Hecho en familia»)
-
-El juego está completo sin pagar nada. Si os gusta, en la zona de padres podéis invitarnos a un café: es voluntario, es un solo pago y lleva un pequeño regalo de agradecimiento.

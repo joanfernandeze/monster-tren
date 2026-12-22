@@ -39,12 +39,10 @@ MADE FOR FAMILIES
 • In English and Spanish.
 • Locked parents' area: volume, language, breaks and what your child has learned.
 
+The game is complete without paying anything. If you like it, you can buy us a coffee in the parents' area: it is optional, it is a one-time payment, and it comes with a small thank-you gift.
+
 Made by a family, for kids who love trains and monster trucks. Have a great trip!
 
 ## Novedades de la versión 1.0
 
 First version! Four games, 32 stops in 8 worlds and 15 trains.
-
-## Párrafo de los cafés (solo si la versión los lleva; va antes de «Made by a family»)
-
-The game is complete without paying anything. If you like it, you can buy us a coffee in the parents' area: it is optional, it is a one-time payment, and it comes with a small thank-you gift.

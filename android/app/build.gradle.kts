@@ -11,7 +11,7 @@ val signing = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-// «Invítame a un café» se puede dejar fuera: -Pcafes=no (lo pregunta npm run firmar). Sin él, la app no
+// «Invítame a un café» se puede dejar fuera: -Pcafes=no (node tools/firmar.mjs --sin-cafes). Sin él, la app no
 // lleva el sistema de pagos de Google ni pide permiso de internet.
 val cafes = providers.gradleProperty("cafes").getOrElse("si") != "no"
 
