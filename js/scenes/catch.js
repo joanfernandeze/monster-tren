@@ -157,10 +157,9 @@ export function createCatch(game) {
     if (th.kind.coins > 1) fx.text(th.x, th.y - 60, `+${th.kind.coins}`, { color: '#f9a825', size: 40 });
   }
 
+  // Alrededor de x = 0: se guarda ya dibujada.
   function drawHopper(ctx) {
-    ctx.fillStyle = '#546e7a';
-    ctx.fillRect(0, 34, view.W, 12);
-    const x = hopperX;
+    const x = 0;
     ctx.fillStyle = '#fdd835';
     ctx.beginPath();
     ctx.moveTo(x - 80, 50);
@@ -301,10 +300,14 @@ export function createCatch(game) {
       ctx.fillStyle = INK;
       ctx.fillRect(0, groundY() - 7, view.W, 4);
       ctx.fillRect(0, groundY() + 10, view.W, 3);
-      inked(ctx, -10, 20, view.W + 10, 180, (c) => drawHopper(c), { w: 4 });
+      ctx.fillStyle = INK;
+      ctx.fillRect(0, 30, view.W, 20);
+      ctx.fillStyle = '#546e7a';
+      ctx.fillRect(0, 34, view.W, 12);
+      stamp(ctx, 'tolva', hopperX, 0, [-84, 26, 84, 156], drawHopper, { w: 4 });
       drawTrain(ctx, train, ox, groundY(), scale, { custom: game.store.state.custom[train.id], hat: game.store.state.hat });
       const ms = mouths();
-      inked(ctx, Math.min(...ms.map((m) => m.x0)) - 50, Math.min(...ms.map((m) => m.y)) - 280,
+      if (piles.some((pile) => pile.length)) inked(ctx, Math.min(...ms.map((m) => m.x0)) - 50, Math.min(...ms.map((m) => m.y)) - 280,
         Math.max(...ms.map((m) => m.x1)) + 50, Math.max(...ms.map((m) => m.y)) + 50, (c) => drawPiles(c), { w: 3 });
       for (const th of things) {
         ctx.save();

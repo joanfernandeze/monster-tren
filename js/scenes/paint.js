@@ -9,7 +9,7 @@ import { drawTrain, drawSticker, drawHat } from '../drawTrain.js';
 import { ownedOf } from '../gifts.js';
 import { hatsOf, stickersOf } from '../support.js';
 import { createFx } from '../fx.js';
-import { INK, inked, panel, inkFill } from '../comic.js';
+import { INK, inked, stamp, panel, inkFill } from '../comic.js';
 import {
   PAINTS, STICKERS, STICKER_SIZE, emptyCustom, paintPiece, addSticker, removeSticker, pieceAt, stickerAt, shade,
 } from '../custom.js';
@@ -188,11 +188,11 @@ export function createPaint(game) {
     else game.go('run', { trainId: train.id, earned });
   }
 
+  // Alrededor de (0, 0): se guarda ya dibujado.
   function drawPot(ctx, pot) {
-    const lift = pot.i === selected ? 16 + Math.sin(t * 6) * 3 : 0;
     const r = pot.r;
-    const x = pot.x;
-    const y = pot.y - lift;
+    const x = 0;
+    const y = 0;
     if (pot.i === ERASER) {
       // Goma: rosa con funda azul.
       ctx.save();
@@ -258,13 +258,15 @@ export function createPaint(game) {
       const tx1 = Math.max(...tray.map((q) => q.x)) + pad;
       const ty1 = Math.max(...tray.map((q) => q.y)) + pad + (tray.length <= 6 ? 120 * (3 - Math.ceil(tray.length / 2)) : 0);
       panel(ctx, tx0, ty0, tx1 - tx0, ty1 - ty0, 28, 'rgba(255, 255, 255, 0.6)', { shadow: 0, ink: 3 });
-      inked(ctx, tx0, ty0, tx1, ty1, (c) => { for (const it of tray) drawSticker(c, it.kind, it.x, it.y, it.size); }, { w: 3 });
+      const trayKey = tray.map((q) => `${q.kind},${Math.round(q.x - tx0)},${Math.round(q.y - ty0)},${Math.round(q.size)}`).join('|');
+      stamp(ctx, `bandeja|${trayKey}`, tx0, ty0, [0, 0, tx1 - tx0, ty1 - ty0], (c) => { for (const it of tray) drawSticker(c, it.kind, it.x - tx0, it.y - ty0, it.size); }, { w: 3 });
       drawTrain(ctx, train, origin.x, origin.y, scale, { custom, hat: game.store.state.hat });
       drawExtraButtons(ctx);
       for (const pot of pots) {
         if (pot.i === selected) circle(ctx, pot.x, pot.y + pot.r * 0.2, pot.r * 1.3, 'rgba(255, 255, 255, 0.55)');
-        const r = pot.r * 1.6;
-        inked(ctx, pot.x - r, pot.y - r - 24, pot.x + r, pot.y + r, (c) => drawPot(c, pot), { w: 4 });
+        const r = pot.r * 1.3;
+        const lift = pot.i === selected ? 16 + Math.sin(t * 6) * 3 : 0;
+        stamp(ctx, `bote|${pot.i}|${pot.r.toFixed(1)}`, pot.x, pot.y - lift, [-r, -r, r, r], (c) => drawPot(c, pot), { w: 4 });
       }
       drawButton(ctx, goBtn, t);
       fx.draw(ctx);

@@ -746,7 +746,13 @@ export function drawSpeaker(ctx, x, y, s, t) {
 }
 
 // ---------- Con contorno de cómic (cajas holgadas: lo que se salga no se ve) ----------
-export const drawPit = inkify(drawPitRaw, (kind, x0, x1, base, H) => [x0 - 70, base - 460, x1 + 70, H + 20, 4], { live: true });
+// El hueco es un rectángulo y lo de dentro no se sale de él: con un marco de tinta detrás basta. (Es
+// grande y se mueve siempre; perfilarlo como lo demás costaba más que el resto de la pantalla.)
+export function drawPit(ctx, kind, x0, x1, base, H, t, st) {
+  ctx.fillStyle = INK;
+  ctx.fillRect(x0 - 4, base - 18, x1 - x0 + 8, H - base + 40);
+  drawPitRaw(ctx, kind, x0, x1, base, H, t, st);
+}
 export const drawPitFront = inkify(drawPitFrontRaw, (kind, x0, x1, base, H) => [x0 - 20, base, x1 + 20, H + 20, 4], { live: true });
 export const drawPlank = inkify(drawPlankRaw, (x0, x1, base) => [x0 - 40, base - 70, x1 + 40, base + 200, 4], { live: true });
 export const drawBridge = inkify(drawBridgeRaw, (x0, x1, base) => [x0 - 20, base - 130, x1 + 20, base + 100, 4], { live: true });

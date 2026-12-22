@@ -267,7 +267,7 @@ export function createFuel(game) {
     },
     draw(ctx) {
       drawStation(ctx);
-      inked(ctx, view.W * 0.45, 0, view.W, view.H, (c) => drawPump(c), { w: 5 });
+      inked(ctx, pumpX() - 108, pumpTop() - 4, pumpX() + 99, groundY() + 4, (c) => drawPump(c), { w: 5 });
       const wob = state === 'fill' && holdIds.size > 0 ? Math.abs(Math.sin(t * 18)) * 5 : 0;
       const happy = state === 'burp' || state === 'done' ? Math.abs(Math.sin(t * 9)) * 10 : 0;
       drawTrain(ctx, train, origin.x, origin.y, scale, { bounce: wob + happy, custom: game.store.state.custom[train.id], hat: game.store.state.hat });
