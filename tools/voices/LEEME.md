@@ -1,0 +1,12 @@
+# Cómo se graban las voces
+
+Las frases salen del código (`js/phrases.js`), así que si cambia un texto hay que grabar esa frase otra vez. El juego las busca en `voices/idioma/huella.mp3`; la huella depende del texto.
+
+1. `node tools/voices/frases.mjs CARPETA` escribe `frases-es.json` y `frases-en.json`.
+2. Inglés: `kokoro_voz.py` con la voz `af_heart` ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), licencia Apache 2.0).
+   Español: `chatterbox_voz.py` ([Chatterbox](https://huggingface.co/ResembleAI/chatterbox), licencia MIT). Suena más natural, pero a menudo añade sonidos inventados detrás de la frase.
+3. `acolchar.py` prepara una copia para el reconocedor de voz de Windows, y `escuchar.ps1` apunta qué frase entiende en cada grabación y dónde acaba.
+4. `recortar.py` corta lo que sobra detrás y deja en `repetir.txt` las que no se han entendido. Esas se vuelven a grabar con otra semilla (último argumento de `chatterbox_voz.py`) y se repite desde el paso 3.
+5. `node tools/voices/empaquetar.mjs es CARPETA_WAV en CARPETA_WAV` hace los mp3 y actualiza `js/voicelist.js`.
+
+Si se vuelve a grabar una frase sin cambiar su texto, hay que subir el número de `VOICES` en `sw.js`; si no, los aparatos que ya la tengan guardada seguirán con la antigua.

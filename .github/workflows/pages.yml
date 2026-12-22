@@ -9,19 +9,16 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  publicar:
+  preparar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      paquete: ${{ steps.nombre.outputs.paquete }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -31,10 +28,39 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-      - uses: actions/configure-pages@v6
+      # Un nombre por intento: si se repite la ejecución, no quedan dos paquetes iguales.
+      - id: nombre
+        run: echo "paquete=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ steps.nombre.outputs.paquete }}
           path: dist
+
+  publicar:
+    needs: preparar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.primero.outputs.page_url || steps.segundo.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
       - name: Publicar
-        id: deployment
+        id: primero
+        continue-on-error: true
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.preparar.outputs.paquete }}
+      # A veces GitHub tarda en registrar el paquete: se espera un poco y se prueba otra vez.
+      - name: Esperar
+        if: steps.primero.outcome == 'failure'
+        run: sleep 30
+      - name: Publicar (segundo intento)
+        id: segundo
+        if: steps.primero.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.preparar.outputs.paquete }}
