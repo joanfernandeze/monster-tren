@@ -445,9 +445,9 @@ const bossBox = (boss, x, base) => {
   const top = base - boss.lift - bossHeight(boss) * 1.4 - 160;
   return [x - 90, top, x + boss.w + 90, base + 20];
 };
-export const drawBossFigure = inkify(drawBossFigureRaw, bossBox, { shade: true });
-export const drawBoss = inkify(drawBossRaw, bossBox, { shade: true });
+export const drawBossFigure = inkify(drawBossFigureRaw, bossBox, { shade: true, live: true });
+export const drawBoss = inkify(drawBossRaw, bossBox, { shade: true, live: true });
 export const drawShot = inkify(drawShotRaw, (sh, x, y) => {
   const r = BOSS_TRICKS.shotR * 1.5 + 12;
   return [x - r, y - r, x + r, y + r, 4];
-});
+}, { live: true });

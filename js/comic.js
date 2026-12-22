@@ -4,29 +4,10 @@
 export const INK = '#161616';
 export const COMIC_FONT = '"Chalkboard SE", "Comic Sans MS", "Comic Neue", "Marker Felt", -apple-system, system-ui, sans-serif';
 
-// on: se puede apagar el contorno con lienzo de apoyo (por ejemplo si el móvil va lento).
-// stamps: copias de la silueta para hacer el contorno (más = más redondo, menos = más rápido).
-export const comic = { on: true, stamps: 12 };
+// stamps: copias de la silueta para hacer el contorno en vivo (más = más redondo, menos = más rápido).
+export const comic = { on: true, stamps: 10 };
 
 const hasDom = () => typeof document !== 'undefined';
-
-// Si dibujar cuesta demasiado (móvil lento), el contorno se simplifica solo: menos copias de la
-// silueta y, si aún va lento, sin contorno con lienzo de apoyo. ms: lo que tardó update + draw.
-let paceSum = 0;
-let paceN = 0;
-export function comicPace(ms) {
-  if (!comic.on || ms > 200) return;
-  paceSum += ms;
-  paceN += 1;
-  if (paceN < 120) return;
-  const avg = paceSum / paceN;
-  paceSum = 0;
-  paceN = 0;
-  if (avg < 11) return;
-  if (comic.stamps > 8) comic.stamps = 8;
-  else if (comic.stamps > 6) comic.stamps = 6;
-  else comic.on = false;
-}
 
 // ---------- Tramas de puntos (como los tebeos impresos) ----------
 // La loseta se pinta a 3x para que los puntos salgan nítidos aunque el lienzo esté escalado.
@@ -150,8 +131,13 @@ export function inked(ctx, x0, y0, x1, y1, draw, o = {}) {
     a.setTransform(1, 0, 0, 1, 0, 0);
     a.globalCompositeOperation = 'source-over';
     a.globalAlpha = 1;
-    // Se borra el lienzo entero: si quedan restos fuera de la caja, al escalar se cuelan como rayitas.
-    a.clearRect(0, 0, surfA.canvas.width, surfA.canvas.height);
+    // Solo se borra la zona que se usa (con un margen, para que al escalar no se cuelen restos), y
+    // el recorte evita que el dibujo ensucie el resto del lienzo.
+    a.save();
+    a.clearRect(0, 0, bw + 4, bh + 4);
+    a.beginPath();
+    a.rect(0, 0, bw, bh);
+    a.clip();
     a.setTransform(m.a, m.b, m.c, m.d, m.e - bx0, m.f - by0);
     a.save();
     draw(a);
@@ -161,6 +147,7 @@ export function inked(ctx, x0, y0, x1, y1, draw, o = {}) {
       o.after(a);
       a.restore();
     }
+    a.restore();
     // 2. El contorno: copias de la silueta alrededor, a media resolución en pantallas retina.
     const res = sc >= 1.5 ? 0.5 : 1;
     const sw = Math.ceil(bw * res);
@@ -169,7 +156,7 @@ export function inked(ctx, x0, y0, x1, y1, draw, o = {}) {
     const oc = surfO.ctx;
     oc.setTransform(1, 0, 0, 1, 0, 0);
     oc.globalCompositeOperation = 'source-over';
-    oc.clearRect(0, 0, surfO.canvas.width, surfO.canvas.height);
+    oc.clearRect(0, 0, sw + 4, sh + 4);
     const r = w * sc * res;
     const n = comic.stamps;
     for (let i = 0; i < n; i++) {
@@ -180,8 +167,8 @@ export function inked(ctx, x0, y0, x1, y1, draw, o = {}) {
     oc.fillStyle = o.ink || INK;
     oc.fillRect(0, 0, sw, sh);
     oc.globalCompositeOperation = 'source-over';
-    oc.clearRect(sw, 0, surfO.canvas.width - sw, surfO.canvas.height);
-    oc.clearRect(0, sh, sw, surfO.canvas.height - sh);
+    oc.clearRect(sw, 0, 4, sh + 4);
+    oc.clearRect(0, sh, sw + 4, 4);
     // 3. Se pega en la pantalla: primero la tinta, encima el dibujo.
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -190,7 +177,7 @@ export function inked(ctx, x0, y0, x1, y1, draw, o = {}) {
       surfC = surface(surfC, bw, bh);
       const cc = surfC.ctx;
       cc.setTransform(1, 0, 0, 1, 0, 0);
-      cc.clearRect(0, 0, surfC.canvas.width, surfC.canvas.height);
+      cc.clearRect(0, 0, bw + 2, bh + 2);
       cc.drawImage(surfO.canvas, 0, 0, sw, sh, 0, 0, bw, bh);
       cc.drawImage(surfA.canvas, 0, 0, bw, bh, 0, 0, bw, bh);
       ctx.drawImage(surfC.canvas, 0, 0, bw, bh, bx0, by0, bw, bh);
@@ -204,15 +191,160 @@ export function inked(ctx, x0, y0, x1, y1, draw, o = {}) {
   }
 }
 
-// Envuelve una función de dibujo (ctx, ...args) para que salga con contorno de cómic.
-// box(...args) devuelve [x0, y0, x1, y1] (y si se quiere el grosor) en coordenadas de quien llama;
-// lo que se salga de la caja no se ve, así que mejor holgada. o.shade: sombra plana abajo.
+// ---------- Pegatinas: dibujos ya hechos que solo se copian ----------
+// Dibujar y contornear es caro; copiar una imagen es baratísimo. stamp() dibuja la primera vez en un
+// lienzo propio y las demás solo lo pega. key: lo que distingue un dibujo de otro (tipo, color,
+// fotograma...). El dibujo se hace alrededor de (0, 0); box: [x0, y0, x1, y1] en esas coordenadas.
+// o.w: grosor de la tinta (0: sin contorno); o.after: como en inked; o.base: escala de una animación
+// (botón que late, palabra que crece) para no guardar una copia por cada tamaño.
+const BUDGET = 16e6; // píxeles guardados como mucho (unos 64 MB)
+const sprites = new Map();
+let spritePx = 0;
+let tick = 0;
+const toBitmap = typeof navigator !== 'undefined' && /Chrome\//.test(navigator.userAgent || '') && typeof createImageBitmap === 'function';
+
+export const stampInfo = () => ({ count: sprites.size, px: spritePx });
+
+export function clearStamps() {
+  for (const e of sprites.values()) freeSprite(e);
+  sprites.clear();
+  spritePx = 0;
+}
+
+function freeSprite(e) {
+  e.dead = true;
+  if (e.img.close) e.img.close();
+  else e.img.width = 0;
+}
+
+// Tira los que llevan más tiempo sin usarse hasta quedarse en tres cuartos del tope.
+function evict() {
+  const list = [...sprites.entries()].sort((a, b) => a[1].used - b[1].used);
+  for (const [k, e] of list) {
+    if (spritePx <= BUDGET * 0.75) break;
+    spritePx -= e.pw * e.ph;
+    freeSprite(e);
+    sprites.delete(k);
+  }
+}
+
+export function stamp(ctx, key, x, y, box, draw, o = {}) {
+  if (busy || !hasDom() || !ctx.getTransform) {
+    // Dentro de otro contorno (o sin pantalla, en las pruebas): se dibuja tal cual.
+    ctx.save();
+    ctx.translate(x, y);
+    draw(ctx);
+    ctx.restore();
+    return;
+  }
+  const m = ctx.getTransform();
+  const sc = Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)) / (o.base || 1);
+  // A tamaño exacto se copia punto por punto (lo más rápido y nítido). o.loose: el tamaño cambia
+  // sobre la marcha (algo que se encoge), así que se redondea para no guardar una copia por tamaño.
+  const q = o.loose ? Math.max(0.125, Math.ceil(sc * 8 - 0.02) / 8) : Math.max(0.05, Math.round(sc * 1000) / 1000);
+  const id = `${key}@${q}`;
+  let e = sprites.get(id);
+  if (!e) {
+    const w = o.w ?? 6;
+    const pad = w + 4 / q;
+    const x0 = box[0] - pad;
+    const y0 = box[1] - pad;
+    const pw = Math.max(1, Math.ceil((box[2] - box[0] + pad * 2) * q));
+    const ph = Math.max(1, Math.ceil((box[3] - box[1] + pad * 2) * q));
+    const canvas = document.createElement('canvas');
+    canvas.width = pw;
+    canvas.height = ph;
+    const c = canvas.getContext('2d');
+    c.setTransform(q, 0, 0, q, -x0 * q, -y0 * q);
+    if (w > 0) {
+      const n = comic.stamps;
+      comic.stamps = 14; // se hace una sola vez: con la mejor calidad
+      inked(c, box[0], box[1], box[2], box[3], draw, { ...o, w });
+      comic.stamps = n;
+    } else {
+      draw(c);
+      if (o.after) o.after(c);
+    }
+    e = { img: canvas, x0, y0, w: pw / q, h: ph / q, pw, ph, used: tick };
+    sprites.set(id, e);
+    spritePx += pw * ph;
+    if (spritePx > BUDGET) evict();
+    if (toBitmap) {
+      createImageBitmap(canvas).then((b) => {
+        if (e.dead) b.close();
+        else {
+          e.img = b;
+          canvas.width = 0;
+        }
+      }, () => {});
+    }
+  }
+  e.used = ++tick;
+  if (m.b === 0 && m.c === 0 && Math.abs(m.a - q) < 0.002 && Math.abs(m.d - q) < 0.002) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(e.img, Math.round(m.e + (x + e.x0) * q), Math.round(m.f + (y + e.y0) * q));
+    ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+    return;
+  }
+  ctx.drawImage(e.img, x + e.x0, y + e.y0, e.w, e.h);
+}
+
+// Envuelve una función de dibujo (ctx, x, y, ...resto) para que salga con contorno de cómic y
+// quede guardada como pegatina. box(x, y, ...resto) devuelve [x0, y0, x1, y1] (y si se quiere el
+// grosor); lo que se salga de la caja no se ve, así que mejor holgada. o.shade: sombra plana abajo.
+// o.norm(...resto): redondea lo que cambia todo el rato (tiempo, giro) para reutilizar fotogramas.
+// o.live: sin guardar, se dibuja cada vez (cosas grandes que nunca se repiten). También puede ser una
+// función (...resto) que dice cuándo hace falta.
+let inkSeq = 0;
 export function inkify(fn, box, o = {}) {
-  return function inkedDraw(ctx, ...args) {
+  const name = `ink${inkSeq++}`;
+  const shadeOf = (b) => (o.shade ? (c) => flatShade(c, b[0], b[1] + (b[3] - b[1]) * 0.64, b[2], b[3]) : null);
+  const inkedDraw = (ctx, ...args) => {
     const b = box(...args);
-    const shade = o.shade ? (c) => flatShade(c, b[0], b[1] + (b[3] - b[1]) * 0.64, b[2], b[3]) : null;
-    inked(ctx, b[0], b[1], b[2], b[3], (c) => fn(c, ...args), { w: b[4] ?? o.w ?? 5, after: shade });
+    inked(ctx, b[0], b[1], b[2], b[3], (c) => fn(c, ...args), { w: b[4] ?? o.w ?? 5, after: shadeOf(b) });
   };
+  if (o.live === true) return inkedDraw;
+  return function stampedDraw(ctx, x, y, ...rest) {
+    if (o.live && o.live(...rest)) {
+      inkedDraw(ctx, x, y, ...rest);
+      return;
+    }
+    const args = o.norm ? o.norm(...rest) : rest;
+    let key = name;
+    for (const a of args) key += `|${a !== null && typeof a === 'object' ? JSON.stringify(a) : a}`;
+    const b = box(0, 0, ...args);
+    stamp(ctx, key, x, y, b, (c) => fn(c, 0, 0, ...args), { w: b[4] ?? o.w ?? 5, after: shadeOf(b) });
+  };
+}
+
+// Prepara pegatinas antes de que hagan falta (de una en una), para que no haya tirones al salir algo
+// por primera vez. list: funciones (ctx) que dibujan. next() hace una; se llama en cada fotograma.
+export function createWarmer(list, view) {
+  let ctx = null;
+  return {
+    next() {
+      const draw = list.shift();
+      if (!draw || !hasDom()) return;
+      if (!ctx) {
+        const c = document.createElement('canvas');
+        c.width = 1;
+        c.height = 1;
+        ctx = c.getContext('2d');
+      }
+      const k = view.dpr * view.scale;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      draw(ctx);
+    },
+    get left() {
+      return list.length;
+    },
+  };
+}
+
+// Fotograma más cercano de un movimiento que se repite: devuelve un tiempo redondeado.
+export function frameOf(t, period, frames) {
+  const k = ((t / period) % 1 + 1) % 1;
+  return (Math.floor(k * frames) / frames) * period;
 }
 
 // Sombra plana con trama en la parte de abajo de un dibujo (usar dentro de o.after de inked).

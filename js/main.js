@@ -1,15 +1,17 @@
 // Arranque: tamaño del canvas, bucle de animación, entrada y cambio de escenas.
 import { H } from './config.js';
+import { view } from './view.js';
 import { createStore } from './save.js';
 import { TRAIN_IDS, TRAINS } from './trains.js';
 import { attachInput } from './input.js';
 import { unlockAudio, playSound, setMusic, setMusicEnabled, speak } from './audio.js';
 import { drawRotateHint } from './draw.js';
-import { comicPace } from './comic.js';
+import { comic, clearStamps } from './comic.js';
+import { createQuality } from './quality.js';
 import { createScenes } from './scenes/index.js';
 
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false }); // opaco: se pinta más rápido
 const safeProbe = document.getElementById('safe');
 
 function safeStorage() {
@@ -22,7 +24,6 @@ function safeStorage() {
   }
 }
 
-const view = { W: 1280, H, scale: 1, dpr: 1, portrait: false, safe: { top: 0, right: 0, bottom: 0, left: 0 } };
 let current = null;
 let scenes = {};
 
@@ -45,14 +46,38 @@ const game = {
     const next = scenes[name] || scenes.home;
     if (current && current.exit) current.exit();
     current = next;
+    quality.pause();
     if (current.enter) current.enter(params);
   },
 };
 
+// Si va a tirones, baja la resolución y las chispas (y se recuerda para la próxima vez).
+const quality = createQuality((level, now) => {
+  comic.stamps = now.stamps;
+  view.fx = now.fx;
+  try {
+    localStorage.setItem('monstertren.calidad', String(level));
+  } catch {
+    // Sin almacenamiento: se vuelve a medir la próxima vez.
+  }
+  clearStamps();
+  resize();
+}, savedQuality());
+comic.stamps = quality.now.stamps;
+view.fx = quality.now.fx;
+
+function savedQuality() {
+  try {
+    return Number(localStorage.getItem('monstertren.calidad')) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 function resize() {
   const cssW = window.innerWidth;
   const cssH = window.innerHeight;
-  view.dpr = Math.min(window.devicePixelRatio || 1, 3);
+  view.dpr = Math.min(window.devicePixelRatio || 1, quality.now.dpr);
   view.scale = cssH / H;
   view.W = cssW / view.scale;
   view.portrait = cssH > cssW;
@@ -93,6 +118,7 @@ attachInput(canvas, toLogical, {
 let last = performance.now();
 let time = 0;
 function frame(now) {
+  if (!view.portrait) quality.frame(now - last);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   time += dt;
@@ -100,10 +126,8 @@ function frame(now) {
   if (view.portrait) {
     drawRotateHint(ctx, view.W, view.H, time);
   } else {
-    const t0 = performance.now();
     if (current.update) current.update(dt);
     current.draw(ctx);
-    comicPace(performance.now() - t0);
   }
   requestAnimationFrame(frame);
 }

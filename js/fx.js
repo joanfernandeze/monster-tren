@@ -1,6 +1,7 @@
 // Sistema de partículas sencillo: chispas, trozos, confeti, gotas, explosiones y textos de cómic.
 import { starPath } from './draw.js';
-import { INK, COMIC_FONT, burstPath, comicWord, inkFill, focusLines } from './comic.js';
+import { INK, COMIC_FONT, burstPath, comicWord, inkFill, focusLines, stamp } from './comic.js';
+import { view } from './view.js';
 
 const BOOM_WORDS = ['¡BUM!', '¡PUM!', '¡BAM!', '¡POW!'];
 
@@ -17,15 +18,23 @@ function drawText(ctx, p, k) {
   // Aparece de golpe, crece un poco y luego se queda.
   const s = k < 0.12 ? 0.4 + (k / 0.12) * 0.8 : 1.2 - Math.min(0.2, (k - 0.12) * 1.5);
   ctx.scale(s, s);
+  const boom = p.style === 'boom';
+  if (boom) ctx.rotate(p.tilt);
+  ctx.font = `${boom ? 'italic ' : ''}900 ${p.size}px ${COMIC_FONT}`;
+  if (p.tw === undefined) p.tw = ctx.measureText(p.text).width;
+  const w = p.tw;
+  const r = w * 0.5 + 18;
+  const hw = boom ? r * 1.35 + 8 : w / 2 + 34;
+  const hh = boom ? r + 8 : p.size / 2 + 46;
+  stamp(ctx, `texto|${p.style}|${p.text}|${p.size}|${p.color}|${boom ? p.seed % 3 : 0}`, 0, 0, [-hw, -hh, hw, hh], (c) => textFace(c, p, w, r), { w: 0, base: s });
+}
+
+function textFace(ctx, p, w, r) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (p.style === 'boom') {
     // Explosión de cómic: picos amarillos con tinta negra y la palabra en rojo, un poco torcida.
-    ctx.font = `italic 900 ${p.size}px ${COMIC_FONT}`;
-    const w = ctx.measureText(p.text).width;
-    const r = w * 0.5 + 18;
-    ctx.rotate(p.tilt);
-    burstPath(ctx, r * 1.35, r, 14, p.seed);
+    burstPath(ctx, r * 1.35, r, 14, p.seed % 3);
     ctx.fillStyle = '#ffeb3b';
     ctx.fill();
     ctx.lineJoin = 'round';
@@ -36,7 +45,6 @@ function drawText(ctx, p, k) {
   } else {
     // Bocadillo blanco de cómic (lo que dicen los animales, la bocina...).
     ctx.font = `900 ${p.size}px ${COMIC_FONT}`;
-    const w = ctx.measureText(p.text).width;
     const bw = w + 36;
     const bh = p.size + 24;
     ctx.beginPath();
@@ -53,6 +61,8 @@ function drawText(ctx, p, k) {
 
 export function createFx() {
   let parts = [];
+  // En móviles lentos, menos chispas (view.fx: 0.4 a 1). Nunca menos de una.
+  const some = (n) => Math.max(1, Math.round(n * view.fx));
 
   function add(p) {
     parts.push({ g: 0, rot: 0, vr: 0, grow: 0, drag: 0, shape: 'circle', ...p, max: p.life });
@@ -64,7 +74,8 @@ export function createFx() {
         count = 12, colors = ['#ffffff'], speed = 300, gravity = 900, life = 0.8,
         size = 10, shape = 'circle', up = 0, dx = 0,
       } = opts;
-      for (let i = 0; i < count; i++) {
+      const total = some(count);
+      for (let i = 0; i < total; i++) {
         const a = Math.random() * Math.PI * 2;
         const v = speed * (0.4 + Math.random() * 0.6);
         add({
@@ -84,7 +95,7 @@ export function createFx() {
     explode(x, y, opts = {}) {
       const { scale = 1, debris = ['#a1887f'], word = true } = opts;
       add({ x, y, vx: 0, vy: 0, life: 0.16, size: 130 * scale, grow: 1.2, shape: 'flash', color: '#ffffff' });
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < some(14); i++) {
         const a = Math.random() * Math.PI * 2;
         const v = (60 + Math.random() * 260) * scale;
         add({
@@ -94,7 +105,7 @@ export function createFx() {
           size: (46 + Math.random() * 44) * scale, grow: 1.1, shape: 'fire',
         });
       }
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < some(6); i++) {
         const a = Math.random() * Math.PI * 2;
         add({
           x: x + Math.cos(a) * 30 * scale, y: y + Math.sin(a) * 20 * scale - 20,
@@ -103,7 +114,7 @@ export function createFx() {
           size: (50 + Math.random() * 40) * scale, grow: 1.6, shape: 'smoke', color: i % 2 ? '#9e9e9e' : '#bdbdbd',
         });
       }
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < some(12); i++) {
         const a = Math.random() * Math.PI * 2;
         const v = (420 + Math.random() * 420) * scale;
         add({
@@ -136,7 +147,7 @@ export function createFx() {
     },
     confetti(W, count = 80) {
       const colors = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#fb8c00'];
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < some(count); i++) {
         add({
           x: Math.random() * W, y: -20 - Math.random() * 300,
           vx: (Math.random() - 0.5) * 140, vy: 120 + Math.random() * 160,
@@ -178,13 +189,18 @@ export function createFx() {
         } else if (p.shape === 'fire') {
           // Bolas de fuego de dibujo animado, con su raya de tinta.
           ctx.globalAlpha = k < 0.72 ? 1 : Math.max(0, (1 - k) / 0.28) * 0.8;
-          ctx.beginPath();
-          ctx.arc(0, 0, size / 2, 0, Math.PI * 2);
-          if (k < 0.7) inkFill(ctx, fireColor(k), 2.5);
-          else {
-            ctx.fillStyle = fireColor(k);
-            ctx.fill();
-          }
+          const fc = fireColor(k);
+          const fs = size / 80;
+          ctx.scale(fs, fs);
+          stamp(ctx, `fuego|${fc}`, 0, 0, [-46, -46, 46, 46], (c) => {
+            c.beginPath();
+            c.arc(0, 0, 40, 0, Math.PI * 2);
+            if (k < 0.7) inkFill(c, fc, 3);
+            else {
+              c.fillStyle = fc;
+              c.fill();
+            }
+          }, { w: 0, base: fs });
         } else if (p.shape === 'smoke') {
           ctx.globalAlpha = 0.55 * (1 - k) * Math.min(1, k * 6);
           ctx.fillStyle = p.color;

@@ -31,14 +31,11 @@ export function buildSite(outDir, stamp) {
   const swPath = join(out, 'sw.js');
   const sw = readFileSync(swPath, 'utf8');
   if (!sw.includes("const CACHE = 'monstertren-v1';")) throw new Error('sw.js no tiene la línea CACHE esperada');
-  writeFileSync(swPath, sw.replace("const CACHE = 'monstertren-v1';", `const CACHE = 'monstertren-${stamp}';`));
-
   const files = walk(out).map((p) => relative(out, p).split(sep).join('/'));
-  const swFiles = listSwFiles(sw).filter((f) => f !== './');
-  const missing = swFiles.filter((f) => !files.includes(f));
-  const unlisted = files.filter((f) => f.startsWith('js/') && !swFiles.includes(f));
-  if (missing.length) throw new Error(`sw.js lista archivos que no existen: ${missing.join(', ')}`);
-  if (unlisted.length) throw new Error(`faltan en la lista de sw.js (no irían sin conexión): ${unlisted.join(', ')}`);
+  const offline = ['./', ...files.filter((f) => f !== 'sw.js' && !f.startsWith('voices/'))];
+  writeFileSync(swPath, sw
+    .replace("const CACHE = 'monstertren-v1';", `const CACHE = 'monstertren-${stamp}';`)
+    .replace(/const FILES = \[[\s\S]*?\];/, `const FILES = [\n${offline.map((f) => `  '${f}',`).join('\n')}\n];`));
   return { files };
 }
 

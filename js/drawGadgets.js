@@ -2,7 +2,7 @@
 // puente levadizo y cañón. (x, base): esquina inferior izquierda, en la vía.
 import { GADGETS } from './config.js';
 import { circle, fillRoundRect, roundRectPath, starPath } from './draw.js';
-import { inkify } from './comic.js';
+import { inkify, frameOf } from './comic.js';
 
 // squash: 0..1, se hunde al botar el tren.
 function drawTrampolineRaw(ctx, x, base, squash = 0, t = 0) {
@@ -214,7 +214,7 @@ export function cannonMouth(x) {
 }
 
 // ---------- Con contorno de cómic (cajas holgadas: lo que se salga no se ve) ----------
-export const drawTrampoline = inkify(drawTrampolineRaw, (x, base) => [x - 40, base - 160, x + GADGETS.trampoline.w + 40, base + 16]);
-export const drawBarrier = inkify(drawBarrierRaw, (x, base) => [x - 80, base - GADGETS.barrier.h - 160, x + GADGETS.barrier.w + 260, base + 16]);
-export const drawDrawbridge = inkify(drawDrawbridgeRaw, (x, base) => [x - 120, base - GADGETS.drawbridge.h - 320, x + GADGETS.drawbridge.w + 120, base + 220]);
-export const drawCannon = inkify(drawCannonRaw, (x, base) => [x - 80, base - GADGETS.cannon.h - 200, x + GADGETS.cannon.w + 120, base + 16], { shade: true });
+export const drawTrampoline = inkify(drawTrampolineRaw, (x, base) => [x - 40, base - 160, x + GADGETS.trampoline.w + 40, base + 16], { norm: (q = 0, t = 0) => [Math.round(q * 8) / 8, frameOf(t, 1 / 1.5, 8)] });
+export const drawBarrier = inkify(drawBarrierRaw, (x, base) => [x - 80, base - GADGETS.barrier.h - 160, x + GADGETS.barrier.w + 260, base + 16], { norm: (k = 0, t = 0) => [Math.round(k * 8) / 8, k >= 1 ? 0 : frameOf(t, Math.PI / 5, 2) + 0.05] });
+export const drawDrawbridge = inkify(drawDrawbridgeRaw, (x, base) => [x - 120, base - GADGETS.drawbridge.h - 320, x + GADGETS.drawbridge.w + 120, base + 220], { live: true });
+export const drawCannon = inkify(drawCannonRaw, (x, base) => [x - 80, base - GADGETS.cannon.h - 200, x + GADGETS.cannon.w + 120, base + 16], { shade: true, live: (state, k) => state === 'loaded' || (state === 'fired' && k < 0.34), norm: (state) => (state === 'fired' ? ['fired', 1, 0] : [state, 0, 0]) });

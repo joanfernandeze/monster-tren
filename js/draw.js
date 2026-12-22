@@ -1,6 +1,6 @@
 // Utilidades de dibujo compartidas. Todo en coordenadas lógicas (alto 720).
 import { WORLDS } from './worlds.js';
-import { INK, COMIC_FONT, inked, inkify, inkFill, inkStroke, fillDots, fillDotsRamp } from './comic.js';
+import { INK, COMIC_FONT, inked, inkify, inkFill, inkStroke, fillDots, fillDotsRamp, stamp, frameOf } from './comic.js';
 
 // Letra de cómic para todo el juego (los números para aprender usan otra más clara, ver drawNumbers.js).
 export const FONT = COMIC_FONT;
@@ -58,13 +58,16 @@ export function blobPath(ctx, spot) {
 // ---------- Paisaje ----------
 // Sin mundo se usa el campo (pantallas de menú). Ver worlds.js.
 export function drawSky(ctx, W, H, world = WORLDS[0]) {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, world.sky[0]);
-  g.addColorStop(1, world.sky[1]);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  // Trama de puntos blancos que crece hacia el horizonte, como en los tebeos.
-  fillDotsRamp(ctx, 0, H * 0.28, W, H * 0.5, 'rgba(255, 255, 255, 0.3)', 14, 0, 0.75, 5);
+  const w = Math.ceil(W);
+  stamp(ctx, `sky|${world.sky}|${w}|${H}`, 0, 0, [0, 0, w, H], (c) => {
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, world.sky[0]);
+    g.addColorStop(1, world.sky[1]);
+    c.fillStyle = g;
+    c.fillRect(-8, -8, w + 16, H + 16);
+    // Trama de puntos blancos que crece hacia el horizonte, como en los tebeos.
+    fillDotsRamp(c, 0, H * 0.28, w, H * 0.5, 'rgba(255, 255, 255, 0.3)', 14, 0, 0.75, 5);
+  }, { w: 0 });
 }
 
 function cloud(ctx, x, y, s) {
@@ -84,7 +87,8 @@ export function drawClouds(ctx, W, scroll) {
   const first = Math.floor(base / spacing) - 1;
   for (let k = first; k < first + W / spacing + 3; k++) {
     const m = ((k % 4) + 4) % 4;
-    cloud(ctx, k * spacing - base, 70 + m * 32, 0.8 + (m % 3) * 0.2);
+    const cs = 0.8 + (m % 3) * 0.2;
+    stamp(ctx, `cloud|${cs}`, k * spacing - base, 70 + m * 32, [-46 * cs, -72 * cs, 128 * cs, 42 * cs], (c) => cloud(c, 0, 0, cs), { w: 0 });
   }
 }
 
@@ -194,23 +198,37 @@ export function drawHills(ctx, W, groundY, scroll, colors = WORLDS[0].hills) {
     { color: colors[0], f: 0.2, h: 150, a: 50 },
     { color: colors[1], f: 0.45, h: 90, a: 35 },
   ];
+  // Cada capa se dibuja por tramos que se guardan: al avanzar solo se hace un tramo nuevo de vez en cuando.
   for (const L of layers) {
-    ctx.fillStyle = L.color;
-    ctx.beginPath();
-    ctx.moveTo(0, groundY);
-    for (let x = 0; x <= W + 20; x += 20) {
-      const u = x + scroll * L.f;
-      ctx.lineTo(x, groundY - L.h - Math.sin(u / 190) * L.a - Math.sin(u / 83) * L.a * 0.4);
+    const off = scroll * L.f;
+    const top = L.h + L.a * 1.4 + 8;
+    for (let i = Math.floor(off / HILL); i * HILL < off + W; i++) {
+      stamp(ctx, `hill|${L.color}|${L.f}|${i}`, i * HILL - off, groundY, [-1, -top, HILL + 1, 0], (c) => hillPiece(c, L, i * HILL), { w: 0 });
     }
-    ctx.lineTo(W + 20, groundY);
-    ctx.closePath();
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    fillDotsRamp(ctx, 0, groundY - L.h - L.a * 1.4, W, L.h + L.a * 1.4, 'rgba(0, 0, 0, 0.16)', 12, 0, 0.85, 4, -scroll * L.f);
-    ctx.restore();
-    inkStroke(ctx, 5);
   }
+}
+
+const HILL = 480; // ancho de un tramo de colina (múltiplo de la trama de puntos)
+function hillPiece(c, L, u0) {
+  const line = () => {
+    c.beginPath();
+    for (let x = -20; x <= HILL + 20; x += 20) {
+      const u = u0 + x;
+      c.lineTo(x, -L.h - Math.sin(u / 190) * L.a - Math.sin(u / 83) * L.a * 0.4);
+    }
+  };
+  line();
+  c.lineTo(HILL + 20, 10);
+  c.lineTo(-20, 10);
+  c.closePath();
+  c.fillStyle = L.color;
+  c.fill();
+  c.save();
+  c.clip();
+  fillDotsRamp(c, -12, -L.h - L.a * 1.4, HILL + 24, L.h + L.a * 1.4 + 10, 'rgba(0, 0, 0, 0.16)', 12, 0, 0.85, 4);
+  c.restore();
+  line();
+  inkStroke(c, 5);
 }
 
 // Decorado de cada mundo, junto a la vía (se mueve algo más despacio que el tren).
@@ -421,33 +439,48 @@ function drawDeco(ctx, W, groundY, scroll, kind, t) {
     const h = (((k * 9301 + 49297) % 233280) + 233280) % 233280;
     if (h % 3 === 0) continue; // huecos sueltos, para que no parezca una fila
     const s = 0.75 + (h % 5) * 0.1;
-    draw(ctx, k * spacing - base + (h % 120), groundY - 6, s, ((k % 97) + 97) % 97, t);
+    // Variante del dibujo (muñeco de nieve o pino, seta o roble...) y fotograma, si se mueve.
+    const info = DECO_INFO[kind];
+    const v = (((k % 96) + 96) % 96) % info.variants;
+    const f = info.period ? frameOf(t, info.period, info.frames) : 0;
+    stamp(ctx, `deco|${kind}|${s}|${v}|${f}`, k * spacing - base + (h % 120), groundY - 6, [-88 * s, -196 * s, 88 * s, 16 * s], (c) => draw(c, 0, 0, s, v, f), { w: 5 });
   }
 }
 
+// variants: cuántos dibujos distintos salen según el sitio; period y frames: los que se mueven.
+const DECO_INFO = {
+  tree: { variants: 1 }, cactus: { variants: 1 }, pine: { variants: 4 }, palm: { variants: 1 },
+  seaweed: { variants: 6, period: (Math.PI * 2) / 1.6, frames: 10 }, alienplant: { variants: 2, period: (Math.PI * 2) / 3, frames: 8 },
+  oak: { variants: 3 }, candy: { variants: 3 }, crater: { variants: 1 },
+};
+
 function drawSnow(ctx, W, H, t) {
   ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.beginPath();
   for (let i = 0; i < 50; i++) {
     const speed = 40 + (i % 4) * 18;
     const fx = ((i * 211 + Math.sin(t + i) * 30) % W + W) % W;
     const fy = ((i * 97 + t * speed) % (H + 20)) - 10;
-    ctx.beginPath();
-    ctx.arc(fx, fy, 3 + (i % 3), 0, Math.PI * 2);
-    ctx.fill();
+    const r = 3 + (i % 3);
+    ctx.moveTo(fx + r, fy);
+    ctx.arc(fx, fy, r, 0, Math.PI * 2);
   }
+  ctx.fill();
 }
 
 function drawBubbles(ctx, W, H, t) {
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
   ctx.lineWidth = 2;
+  ctx.beginPath();
   for (let i = 0; i < 26; i++) {
     const speed = 40 + (i % 5) * 16;
     const bx = ((i * 263 + Math.sin(t * 2 + i) * 12) % W + W) % W;
     const by = H - ((i * 151 + t * speed) % (H + 40));
-    ctx.beginPath();
-    ctx.arc(bx, by, 4 + (i % 4) * 2, 0, Math.PI * 2);
-    ctx.stroke();
+    const r = 4 + (i % 4) * 2;
+    ctx.moveTo(bx + r, by);
+    ctx.arc(bx, by, r, 0, Math.PI * 2);
   }
+  ctx.stroke();
 }
 
 function drawLeaves(ctx, W, H, t) {
@@ -473,81 +506,24 @@ const SPRINKLES = ['#ffffff', '#ffeb3b', '#4fc3f7', '#76ff03', '#ff9100'];
 export function drawGround(ctx, W, H, groundY, scroll, world = WORLDS[0], t = 0) {
   ctx.fillStyle = world.ground;
   ctx.fillRect(0, groundY, W, Math.max(0, H - groundY));
-  fillDots(ctx, 0, groundY + 24, W, H - groundY - 24, 'rgba(0, 0, 0, 0.13)', 12, 0.45, -scroll);
-  const off = ((scroll % 56) + 56) % 56;
-  if (world.rail === 'neon') {
+  const neon = world.rail === 'neon';
+  if (neon) {
     // Vía de neón que brilla y cambia de color.
-    const hue = (t * 60) % 360;
-    ctx.fillStyle = `hsla(${hue}, 100%, 60%, 0.35)`;
+    ctx.fillStyle = `hsla(${(t * 60) % 360}, 100%, 60%, 0.35)`;
     ctx.fillRect(0, groundY - 10, W, 28);
-    ctx.fillStyle = world.top;
-    ctx.fillRect(0, groundY - 4, W, 16);
-  } else {
-    ctx.fillStyle = world.top;
-    ctx.fillRect(0, groundY - 4, W, 16);
   }
-  if (world.sprinkles) {
-    // Glaseado que gotea y fideos de colores.
-    ctx.fillStyle = world.top;
-    for (let x = -off * 2; x < W + 112; x += 112) {
-      ctx.beginPath();
-      ctx.ellipse(x + 30, groundY + 14, 12, 16, 0, 0, Math.PI * 2);
-      ctx.ellipse(x + 80, groundY + 10, 9, 10, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    for (let i = 0; i < W / 24; i++) {
-      const sx = ((i * 24 - scroll) % (W + 24) + W + 24) % (W + 24);
-      ctx.fillStyle = SPRINKLES[i % SPRINKLES.length];
-      ctx.fillRect(sx, groundY + 2 + (i % 3) * 4, 8, 3);
-    }
+  ctx.fillStyle = world.top;
+  ctx.fillRect(0, groundY - 4, W, 16);
+  // Traviesas, puntos y raíl: un tramo que se repite.
+  for (let i = Math.floor(scroll / TIE); i * TIE < scroll + W; i++) {
+    stamp(ctx, `ground|${world.id}`, i * TIE - scroll, groundY, [0, -6, TIE, GROUND_H], (c) => groundPiece(c, world), { w: 0 });
   }
-  ctx.fillStyle = world.sleepers;
-  for (let x = -off; x < W + 56; x += 56) {
-    if (world.sleeperStyle === 'log') {
-      // Troncos redondos con sus anillos.
-      ctx.fillStyle = world.sleepers;
-      ctx.beginPath();
-      ctx.ellipse(x + 11, groundY + 9, 13, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(x + 11, groundY + 9, 6, 4, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (world.sleeperStyle === 'choco') {
-      // Tabletas de chocolate.
-      fillRoundRect(ctx, x - 2, groundY + 2, 28, 15, 3, world.sleepers);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-      ctx.fillRect(x + 2, groundY + 5, 9, 4);
-      ctx.fillRect(x + 13, groundY + 5, 9, 4);
-    } else {
-      ctx.fillStyle = world.sleepers;
-      ctx.fillRect(x, groundY + 2, 22, 14);
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = INK;
-      ctx.strokeRect(x, groundY + 2, 22, 14);
-    }
-  }
-  if (world.rail === 'candy') {
-    // Raíl de bastón de caramelo, con rayas rojas y blancas.
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, groundY - 3, W, 9);
-    ctx.fillStyle = '#e53935';
-    const so = ((scroll % 28) + 28) % 28;
-    for (let x = -so - 28; x < W + 28; x += 28) {
-      ctx.beginPath();
-      ctx.moveTo(x, groundY + 6);
-      ctx.lineTo(x + 10, groundY + 6);
-      ctx.lineTo(x + 20, groundY - 3);
-      ctx.lineTo(x + 10, groundY - 3);
-      ctx.fill();
-    }
-  } else if (world.rail === 'neon') {
+  if (neon) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, groundY - 2, W, 7);
     ctx.fillStyle = `hsla(${(t * 60 + 180) % 360}, 100%, 70%, 0.6)`;
     ctx.fillRect(0, groundY - 5, W, 3);
-  } else {
+  } else if (world.rail !== 'candy') {
     ctx.fillStyle = '#90a4ae';
     ctx.fillRect(0, groundY - 2, W, 7);
     ctx.fillStyle = INK;
@@ -558,12 +534,77 @@ export function drawGround(ctx, W, H, groundY, scroll, world = WORLDS[0], t = 0)
   ctx.fillRect(0, groundY - 7, W, 4);
 }
 
+const TIE = 672; // ancho del tramo de suelo que se repite: 12 traviesas de 56
+const GROUND_H = 170; // hasta dónde llega la trama de puntos por debajo de la vía
+function groundPiece(ctx, world) {
+  const W = TIE;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, -12, W, GROUND_H + 12);
+  ctx.clip();
+  fillDots(ctx, 0, 24, W, GROUND_H - 24, 'rgba(0, 0, 0, 0.13)', 12, 0.45);
+  if (world.sprinkles) {
+    // Glaseado que gotea y fideos de colores.
+    ctx.fillStyle = world.top;
+    for (let x = -112; x < W + 112; x += 112) {
+      ctx.beginPath();
+      ctx.ellipse(x + 30, 14, 12, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 80, 10, 9, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i * 24 < W; i++) {
+      ctx.fillStyle = SPRINKLES[(i * 3) % SPRINKLES.length];
+      ctx.fillRect(i * 24 + 4, 2 + (i % 3) * 4, 8, 3);
+    }
+  }
+  for (let x = 0; x < W; x += 56) {
+    ctx.fillStyle = world.sleepers;
+    if (world.sleeperStyle === 'log') {
+      // Troncos redondos con sus anillos.
+      ctx.beginPath();
+      ctx.ellipse(x + 20, 9, 13, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x + 20, 9, 6, 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (world.sleeperStyle === 'choco') {
+      // Tabletas de chocolate.
+      fillRoundRect(ctx, x + 8, 2, 28, 15, 3, world.sleepers);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+      ctx.fillRect(x + 12, 5, 9, 4);
+      ctx.fillRect(x + 23, 5, 9, 4);
+    } else {
+      ctx.fillRect(x + 10, 2, 22, 14);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = INK;
+      ctx.strokeRect(x + 10, 2, 22, 14);
+    }
+  }
+  if (world.rail === 'candy') {
+    // Raíl de bastón de caramelo, con rayas rojas y blancas.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, -3, W, 9);
+    ctx.fillStyle = '#e53935';
+    for (let x = -28; x < W + 28; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, 6);
+      ctx.lineTo(x + 10, 6);
+      ctx.lineTo(x + 20, -3);
+      ctx.lineTo(x + 10, -3);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawScenery(ctx, W, H, groundY, scroll = 0, world = WORLDS[0], t = 0) {
   drawSky(ctx, W, H, world);
   drawSkyExtras(ctx, W, H, scroll, world, t);
   if (world.clouds) drawClouds(ctx, W, scroll);
   drawHills(ctx, W, groundY, scroll, world.hills);
-  if (t > 0) inked(ctx, 0, groundY - 260, W, groundY + 4, (c) => drawDeco(c, W, groundY, scroll, world.deco, t), { w: 5 }); // solo en la vía
+  if (t > 0) drawDeco(ctx, W, groundY, scroll, world.deco, t); // solo en la vía
   drawGround(ctx, W, H, groundY, scroll, world, t);
   if (world.snow) drawSnow(ctx, W, H, t);
   if (world.bubbles) drawBubbles(ctx, W, H, t);
@@ -575,13 +616,15 @@ export function drawCoin(ctx, x, y, r, spin = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(0.35 + 0.65 * Math.abs(Math.cos(spin)), 1);
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  inkFill(ctx, '#ffb300', Math.max(1.5, r * 0.08));
-  circle(ctx, 0, 0, r * 0.78, '#ffca28');
-  ctx.fillStyle = '#ffb300';
-  ctx.fillRect(-r * 0.12, -r * 0.45, r * 0.24, r * 0.9);
-  circle(ctx, -r * 0.35, -r * 0.35, r * 0.18, 'rgba(255, 255, 255, 0.8)');
+  stamp(ctx, `coin|${r}`, 0, 0, [-r - 3, -r - 3, r + 3, r + 3], (c) => {
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    inkFill(c, '#ffb300', Math.max(1.5, r * 0.08));
+    circle(c, 0, 0, r * 0.78, '#ffca28');
+    c.fillStyle = '#ffb300';
+    c.fillRect(-r * 0.12, -r * 0.45, r * 0.24, r * 0.9);
+    circle(c, -r * 0.35, -r * 0.35, r * 0.18, 'rgba(255, 255, 255, 0.8)');
+  }, { w: 0 });
   ctx.restore();
 }
 
@@ -620,7 +663,13 @@ export function drawButton(ctx, b, t = 0) {
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.scale(s, s);
-  // Botón de cómic: sombra dura negra, sombra plana con trama abajo, aro blanco y tinta.
+  const r = b.r;
+  stamp(ctx, `btn|${b.icon}|${b.color}|${r}`, 0, 0, [-r - 8, -r - 8, r + 14, r + 18], (c) => buttonFace(c, b), { w: 0, base: s });
+  ctx.restore();
+}
+
+// Botón de cómic: sombra dura negra, sombra plana con trama abajo, aro blanco y tinta.
+function buttonFace(ctx, b) {
   circle(ctx, 5, 9, b.r + 3, INK);
   ctx.beginPath();
   ctx.arc(0, 0, b.r, 0, Math.PI * 2);
@@ -641,7 +690,6 @@ export function drawButton(ctx, b, t = 0) {
   ctx.arc(0, 0, b.r, 0, Math.PI * 2);
   inkStroke(ctx, 6);
   inked(ctx, -b.r * 0.75, -b.r * 0.75, b.r * 0.75, b.r * 0.75, (c) => drawIcon(c, b.icon, b.r), { w: Math.max(2.5, b.r * 0.055) });
-  ctx.restore();
 }
 
 export function drawIcon(ctx, icon, r) {
@@ -1248,16 +1296,38 @@ export function drawRotateHint(ctx, W, H, t) {
 
 // ---------- Versiones con contorno de cómic ----------
 // Cada caja va holgada: lo que se salga no se vería.
-export const drawPiggy = inkify(drawPiggyRaw, (x, y, s) => [x - 150 * s, y - 130 * s, x + 150 * s, y + 120 * s], { shade: true });
+export const drawPiggy = inkify(drawPiggyRaw, (x, y, s) => [x - 150 * s, y - 130 * s, x + 150 * s, y + 120 * s], { shade: true, norm: (s, q = 0) => [s, Math.round(q * 12) / 12] });
 export const drawBox = inkify(drawBoxRaw, (x, base, variant, size) => [x - 12, base - size.h - 12, x + size.w + 12, base + 8], { shade: true });
 export const drawBarrel = inkify(drawBarrelRaw, (x, base, w, h) => [x - 12, base - h - 40, x + w + 12, base + 8], { shade: true });
-export const drawRollBarrel = inkify(drawRollBarrelRaw, (cx, cy, r) => [cx - r - 12, cy - r - 12, cx + r * 2.6 + 30, cy + r + 12]);
+export const drawRollBarrel = inkify(drawRollBarrelRaw, (cx, cy, r) => [cx - r - 12, cy - r - 12, cx + r * 2.6 + 30, cy + r + 12], { norm: (r, rot) => [r, frameOf(rot, Math.PI * 2, 18)] });
 export const drawCar = inkify(drawCarRaw, (x, base, w, h) => [x - 14, base - h - 14, x + w + 14, base + 10], { shade: true });
-export const drawBalloon = inkify(drawBalloonRaw, (x, y, r) => [x - r - 30, y - r * 1.2 - 12, x + r + 30, y + r * 2.6 + 6, 4]);
 export const drawRock = inkify(drawRockRaw, (x, base, w, h) => [x - 12, base - h - 12, x + w + 12, base + 8], { shade: true });
 export const drawRamp = inkify(drawRampRaw, (x, base, w, h) => [x - 12, base - h - 12, x + w + 12, base + 8]);
-export const drawFence = inkify(drawFenceRaw, (x, base, w, h) => [x - 60, base - h - 60, x + w + 60, base + 24]);
 export const drawMud = inkify(drawMudRaw, (x, base, w) => [x - 12, base - 20, x + w + 12, base + 30], { w: 4 });
-export const drawStation = inkify(drawStationRaw, (cx, base) => [cx - 220, base - 420, cx + 220, base + 8], { shade: true });
-export const drawPlatform = inkify(drawPlatformRaw, (x0, x1, base, h = 30) => [x0 - 12, base - h - 260, x1 + 30, base + 14]);
-export const drawBrush = inkify(drawBrushRaw, (x, top, bottom, w) => [x - w / 2 - 34, top - 70, x + w / 2 + 34, bottom + 16]);
+export const drawStation = inkify(drawStationRaw, (cx, base) => [cx - 220, base - 420, cx + 220, base + 8], { shade: true, norm: (t = 0) => [frameOf(t, Math.PI / 3, 8)] });
+export const drawBrush = inkify(drawBrushRaw, (x, top, bottom, w) => [x - w / 2 - 34, top - 70, x + w / 2 + 34, bottom + 16], { live: true });
+
+// El globo entero se mece un poco (así basta con una pegatina por color).
+const balloonStamp = inkify(drawBalloonRaw, (x, y, r) => [x - r - 30, y - r * 1.2 - 12, x + r + 30, y + r * 2.6 + 6, 4], { norm: (r, color) => [Math.round(r), color, 0] });
+export function drawBalloon(ctx, x, y, r, color, t = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin(t * 3) * 0.05);
+  balloonStamp(ctx, 0, 0, r, color);
+  ctx.restore();
+}
+
+// La valla se tambalea al recibir un golpe: se inclina la pegatina.
+const fenceStamp = inkify(drawFenceRaw, (x, base, w, h) => [x - 60, base - h - 60, x + w + 60, base + 24], { norm: (w, h, hits) => [w, h, hits, 0, 0] });
+export function drawFence(ctx, x, base, w, h, hits = 0, wobble = 0, t = 0) {
+  ctx.save();
+  ctx.translate(x + w / 2, base);
+  if (wobble > 0) ctx.rotate(Math.sin(t * 40) * 0.08 * wobble);
+  fenceStamp(ctx, -w / 2, 0, w, h, hits > 0 ? 1 : 0);
+  ctx.restore();
+}
+
+const platformStamp = inkify((ctx, x, base, len, h) => drawPlatformRaw(ctx, x, x + len, base, h), (x, base, len, h) => [x - 12, base - h - 260, x + len + 30, base + 14]);
+export function drawPlatform(ctx, x0, x1, base, h = 30) {
+  platformStamp(ctx, x0, base, Math.round(x1 - x0), h);
+}

@@ -27,7 +27,7 @@ import {
 import { drawBoss, drawShot } from '../drawBosses.js';
 import { pickMission, missionEvent } from '../missions.js';
 import { planSurprises } from '../surprises.js';
-import { panel, speedLines } from '../comic.js';
+import { panel, speedLines, createWarmer } from '../comic.js';
 import {
   drawMissionHud, drawMissionCard, drawGiantDino, createDarkness, drawNightSky, drawRouteButton, drawForkSign,
   drawBridgeZone, drawCaveBack, drawCaveMouths, drawGem, GEM_COLORS, GEM_R, drawEgg,
@@ -62,7 +62,32 @@ export function createRun(game) {
   let race, rival, rivalBB, rivalS; // carrera contra el tren rival (solo en algunas vías)
   let zaps, rings; // rayos y ondas del superpoder (solo dibujo)
   let charge, power, superPower; // estrellas cogidas; poder en marcha { t, left }; el poder de este tren
+  let warm; // dibujos que se preparan al empezar, para que no haya tirones luego
   let cannon, trampT, superUsed; // cañón con el tren dentro; tiempo desde el último bote de trampolín
+
+  // Una de cada cosa que sale en esta vía.
+  function warmList() {
+    const list = [];
+    const seen = new Set();
+    const add = (key, fn) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push(fn);
+    };
+    for (const it of items) {
+      if (it.kind === 'box') add(`box${it.variant}`, (c) => drawBox(c, 0, 0, it.variant, SIZES.boxes[it.variant]));
+      else if (it.kind === 'barrels') add('barrels', (c) => drawBarrels(c, 0, 0, 2, SIZES.barrel.w, SIZES.barrel.h));
+      else if (it.kind === 'rock') add('rock', (c) => drawRock(c, 0, 0, SIZES.rock.w, SIZES.rock.h, world.rock));
+      else if (it.kind === 'ramp') add('ramp', (c) => drawRamp(c, 0, 0, SIZES.ramp.w, SIZES.ramp.h));
+      else if (it.kind === 'mud') add('mud', (c) => drawMud(c, 0, 0, SIZES.mud.w));
+      else if (it.kind === 'fence') for (const h of [0, 1]) add(`fence${h}`, (c) => drawFence(c, 0, 0, SIZES.fence.w, SIZES.fence.h, h));
+      else if (it.kind === 'cannon') add('cannon', (c) => drawCannon(c, 0, 0, 'idle', 0, 0));
+      else if (it.kind === 'cars') for (const color of CAR_COLORS) for (const f of [false, true]) add(`car${color}${f}`, (c) => drawCar(c, 0, 0, SIZES.car.w, SIZES.car.h, color, f));
+      else if (it.kind === 'animal') for (let k = 0; k < 7; k++) add(`${it.species}${k}`, (c) => drawAnimal(c, it.species, 0, 0, { walk: true, t: Math.asin((k - 3) / 3) / 12 }));
+      else if (it.kind === 'rollbarrel') for (let k = 0; k < 18; k++) add(`roll${k}`, (c) => drawRollBarrel(c, 0, 0, SIZES.rollbarrel.h / 2, ((k + 0.5) / 18) * Math.PI * 2));
+    }
+    return list;
+  }
 
   const groundY = () => view.H - 120;
   // El tren se ve entero aunque la pantalla sea estrecha (tablet) o el tren largo.
@@ -1632,6 +1657,7 @@ export function createRun(game) {
       eggFound = false;
       eggAlt = th + EGG_R + 0.5 * (RUN.jumpVel ** 2 / (2 * gravity));
       if (track.egg.where === 'air') addItems([{ kind: 'egg', x: track.egg.x, alt: eggAlt }]);
+      warm = createWarmer(warmList(), view);
       layout();
     },
     exit() {
@@ -1762,6 +1788,7 @@ export function createRun(game) {
       camY += (want - camY) * Math.min(1, dt * 6);
     },
     draw(ctx) {
+      warm.next();
       const sx = shake > 0 ? (Math.random() - 0.5) * 40 * shake : 0;
       const sy = shake > 0 ? (Math.random() - 0.5) * 40 * shake : 0;
       const camX = x - trainScreenX();

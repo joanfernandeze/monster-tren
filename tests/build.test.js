@@ -39,6 +39,13 @@ test('cada archivo que guarda el service worker existe en la build', () => {
   });
 });
 
+test('todo el código va en la copia sin conexión', () => {
+  withBuild((out, { files }) => {
+    const listed = listSwFiles(readFileSync(join(out, 'sw.js'), 'utf8'));
+    for (const f of files) if (f.startsWith('js/') || f.startsWith('icons/')) assert.ok(listed.includes(f), f);
+  });
+});
+
 test('el service worker de la build lleva una versión nueva de la copia guardada', () => {
   withBuild((out) => {
     const sw = readFileSync(join(out, 'sw.js'), 'utf8');

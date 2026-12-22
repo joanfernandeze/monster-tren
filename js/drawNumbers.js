@@ -6,7 +6,7 @@ import { circle, fillRoundRect, starPath, drawBalloon } from './draw.js';
 const FONT = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
 import { drawAnimal, SPECIES } from './animals.js';
 import { numColor } from './counting.js';
-import { INK, inked, inkify, inkFill, inkStroke, panel } from './comic.js';
+import { INK, inkify, inkFill, inkStroke, panel } from './comic.js';
 
 // Número grande con borde de tinta negra (en blanco sobre color, o del color del número).
 // El borde siempre es negro (estilo cómic); el último parámetro se queda por compatibilidad.
@@ -663,10 +663,7 @@ function drawBoardBody(ctx, q, cx, top, t, help, w, h) {
       ctx.fillStyle = p.lit ? 'rgba(255, 235, 59, 0.85)' : 'rgba(129, 212, 250, 0.45)';
       ctx.fill();
     }
-    const rows = Math.ceil(n / 5);
-    inked(ctx, gx - 10, gy - 10, gx + Math.min(5, n) * CELL + 10, gy + rows * CELL + 10, (c) => {
-      for (const p of spots) drawAnimal(c, thing.id, p.x, p.y, { scale: sc, t: t + p.k, walk: false });
-    }, { w: 3.5 });
+    for (const p of spots) drawAnimal(ctx, thing.id, p.x, p.y, { scale: sc });
     for (const p of spots) if (p.lit) drawNumStone(ctx, p.x + CELL * 0.32, p.y - sp.h * sc, 15, p.k + 1);
   };
   if (q.type === 'find') {
@@ -747,8 +744,8 @@ export function drawSpeaker(ctx, x, y, s, t) {
 }
 
 // ---------- Con contorno de cómic (cajas holgadas: lo que se salga no se ve) ----------
-export const drawPit = inkify(drawPitRaw, (kind, x0, x1, base, H) => [x0 - 70, base - 460, x1 + 70, H + 20, 4]);
-export const drawPitFront = inkify(drawPitFrontRaw, (kind, x0, x1, base, H) => [x0 - 20, base, x1 + 20, H + 20, 4]);
-export const drawPlank = inkify(drawPlankRaw, (x0, x1, base) => [x0 - 40, base - 70, x1 + 40, base + 200, 4]);
-export const drawBridge = inkify(drawBridgeRaw, (x0, x1, base) => [x0 - 20, base - 130, x1 + 20, base + 100, 4]);
-export const drawHeli = inkify(drawHeliRaw, (x, y, t, rope = 0) => [x - 190, y - 80, x + 190, y + 90 + rope], { shade: false });
+export const drawPit = inkify(drawPitRaw, (kind, x0, x1, base, H) => [x0 - 70, base - 460, x1 + 70, H + 20, 4], { live: true });
+export const drawPitFront = inkify(drawPitFrontRaw, (kind, x0, x1, base, H) => [x0 - 20, base, x1 + 20, H + 20, 4], { live: true });
+export const drawPlank = inkify(drawPlankRaw, (x0, x1, base) => [x0 - 40, base - 70, x1 + 40, base + 200, 4], { live: true });
+export const drawBridge = inkify(drawBridgeRaw, (x0, x1, base) => [x0 - 20, base - 130, x1 + 20, base + 100, 4], { live: true });
+export const drawHeli = inkify(drawHeliRaw, (x, y, t, rope = 0) => [x - 190, y - 80, x + 190, y + 90 + rope], { shade: false, live: true });
