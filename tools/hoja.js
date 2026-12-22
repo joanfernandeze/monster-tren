@@ -16,6 +16,18 @@ export async function start() {
 
 const view = () => window.__game.view;
 
+// Tamaño del canvas en píxeles, sin depender de la ventana (para las capturas de la tienda).
+export function size(w, h) {
+  const v = view();
+  v.dpr = 1;
+  v.scale = h / 720;
+  v.W = w / v.scale;
+  v.portrait = false;
+  v.safe = { top: 0, right: 0, bottom: 0, left: 0 };
+  canvas.width = w;
+  canvas.height = h;
+}
+
 export function draw() {
   const v = view();
   const k = v.dpr * v.scale;

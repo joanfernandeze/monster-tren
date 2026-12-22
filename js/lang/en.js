@@ -364,4 +364,5 @@ export const EN = {
   'Las voces están creadas con inteligencia artificial:': 'The voices were made with artificial intelligence:',
   '· Chatterbox, de Resemble AI (licencia MIT).': '· Chatterbox, by Resemble AI (MIT license).',
   '· Kokoro-82M, de hexgrad (licencia Apache 2.0).': '· Kokoro-82M, by hexgrad (Apache 2.0 license).',
+  'Letra Comic Neue, de The Comic Neue Project Authors (licencia OFL 1.1).': 'Comic Neue font, by The Comic Neue Project Authors (OFL 1.1 license).',
 };

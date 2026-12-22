@@ -11,7 +11,7 @@ import { drawRotateHint } from './draw.js';
 import { comic, clearStamps } from './comic.js';
 import { createQuality } from './quality.js';
 import { createScenes } from './scenes/index.js';
-import { connectShop } from './bridge.js';
+import { shop, connectShop, appInsets, appDebug } from './bridge.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false }); // opaco: se pinta más rápido
@@ -103,11 +103,13 @@ function resize() {
   canvas.width = Math.round(cssW * view.dpr);
   canvas.height = Math.round(cssH * view.dpr);
   const cs = getComputedStyle(safeProbe);
+  const app = appInsets();
+  const edge = (pad, i) => Math.max(parseFloat(pad) || 0, app[i]) / view.scale;
   view.safe = {
-    top: (parseFloat(cs.paddingTop) || 0) / view.scale,
-    right: (parseFloat(cs.paddingRight) || 0) / view.scale,
-    bottom: (parseFloat(cs.paddingBottom) || 0) / view.scale,
-    left: (parseFloat(cs.paddingLeft) || 0) / view.scale,
+    left: edge(cs.paddingLeft, 0),
+    top: edge(cs.paddingTop, 1),
+    right: edge(cs.paddingRight, 2),
+    bottom: edge(cs.paddingBottom, 3),
   };
   if (current && current.resize) current.resize();
 }
@@ -166,6 +168,13 @@ document.addEventListener('visibilitychange', () => {
   quality.pause();
 });
 
+// Botón de atrás de Android: pausa, volver a la pantalla de antes o, en la portada, salir.
+window.turboBack = () => {
+  if (current === scenes.home) return 'exit';
+  if (current.key) current.key('Escape', true);
+  return 'ok';
+};
+
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 resize();
@@ -176,12 +185,14 @@ scenes = createScenes(game);
 connectShop({ onOwned: (ids) => game.store.setSupport(ids) });
 game.go('home');
 // Solo al probar en el ordenador: permite saltar a cualquier pantalla desde la consola.
-if (location.hostname === 'localhost') {
+if (location.hostname === 'localhost' || appDebug()) {
   window.__game = game;
   window.__scene = () => current;
 }
 requestAnimationFrame(frame);
+// Los textos se guardan ya dibujados: al llegar la letra de cómic, se repiten.
+if (document.fonts) document.fonts.load('700 40px "Comic Neue"', 'ñ').then(clearStamps, () => {});
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !shop.inApp) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

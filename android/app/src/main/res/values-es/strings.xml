@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Turbo Chu Chu</string>
+    <string name="old_webview">Para jugar hace falta actualizar «WebView del sistema Android» en este aparato. Se actualiza desde Google Play.</string>
+</resources>

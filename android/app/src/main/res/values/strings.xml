@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Idioma por defecto: inglés para todo el mundo; español en values-es. -->
+    <string name="app_name">Turbo Choo Choo</string>
+    <string name="old_webview">This device needs an update of “Android System WebView” to play. You can update it in Google Play.</string>
+</resources>

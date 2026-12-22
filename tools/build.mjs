@@ -1,11 +1,11 @@
 // Prepara la carpeta que se publica en la web: solo los archivos del juego.
 // Uso: node tools/build.mjs [carpeta destino, por defecto dist]
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PUBLIC = ['index.html', 'manifest.webmanifest', 'sw.js', 'icons', 'js'];
+const PUBLIC = ['index.html', 'manifest.webmanifest', 'sw.js', 'icons', 'js', 'fonts', 'voices', 'privacidad.html', 'privacy.html'].filter((f) => existsSync(join(ROOT, f)));
 
 // Lista de archivos que el service worker guarda para jugar sin conexión.
 export function listSwFiles(swSource) {

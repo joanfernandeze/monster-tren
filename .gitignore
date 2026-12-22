@@ -3,3 +3,13 @@ dist/
 node_modules/
 # Ajustes locales de Claude Code
 .claude/settings.local.json
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.jks
+*.keystore
+firma.properties

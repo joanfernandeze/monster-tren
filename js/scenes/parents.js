@@ -241,12 +241,11 @@ export function createParents(game) {
       label(ctx, tr(text), cx + cw / 2, y + 122, { size: 23, align: 'center', maxW: cw - 14 });
     });
     label(ctx, tr('Números que ya conoce'), x + 30, y + 194, { size: 30, weight: 800 });
-    const n = MAX_NUM + 1;
-    const per = 11;
+    const per = 10;
     const size = Math.min(66, (w - 60) / per - 8);
-    for (let i = 0; i < n; i++) {
-      const bx = x + 30 + (i % per) * (size + 8);
-      const by = y + 222 + Math.floor(i / per) * (size + 8);
+    for (let i = 1; i <= MAX_NUM; i++) {
+      const bx = x + 30 + ((i - 1) % per) * (size + 8);
+      const by = y + 222 + Math.floor((i - 1) / per) * (size + 8);
       const hits = s.count.nums[i] || 0;
       const done = isLearned(s.count.nums, i);
       panel(ctx, bx, by, size, size, 10, done ? '#a5d6a7' : hits ? '#fff59d' : '#ffffff', { shadow: 0, ink: 2 });
@@ -328,8 +327,9 @@ export function createParents(game) {
       'Las voces están creadas con inteligencia artificial:',
       '· Chatterbox, de Resemble AI (licencia MIT).',
       '· Kokoro-82M, de hexgrad (licencia Apache 2.0).',
+      'Letra Comic Neue, de The Comic Neue Project Authors (licencia OFL 1.1).',
     ];
-    lines.forEach((l, i) => textBlock(ctx, tr(l), x + 30, y + 130 + i * 74, { size: 28, maxW: w - 60, color: DARK, align: 'left' }));
+    lines.forEach((l, i) => textBlock(ctx, tr(l), x + 30, y + 118 + i * 70, { size: 27, maxW: w - 60, color: DARK, align: 'left' }));
   }
 
   return {

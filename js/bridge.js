@@ -1,6 +1,6 @@
 // Puente con la app de Android. En la web no existe (`inApp` es false) y el juego va igual.
 // La app pone `window.TurboApp` (métodos que llama el juego) y llama a `window.turboEvent(json)`
-// cuando sabe algo de la tienda. Ver android/app/src/main/java/.../Bridge.kt.
+// cuando sabe algo de la tienda. Ver MainActivity.java y Shop.java en android/.
 //   turboEvent({ type: 'products', prices: { cafe_pequeno: '1,99 €', ... } })
 //   turboEvent({ type: 'owned', ids: ['cafe_pequeno'] })      lista completa de lo comprado
 //   turboEvent({ type: 'status', status: 'ready' | 'offline' | 'buying' | 'pending' | 'cancelled' | 'error' })
@@ -33,6 +33,13 @@ export function connectShop({ onOwned }) {
   };
   call('ready');
 }
+
+// Hueco de la cámara en la pantalla: [izquierda, arriba, derecha, abajo] en píxeles de la página.
+export function appInsets() {
+  const v = String(call('insets') || '').split(',').map(Number);
+  return v.length === 4 && v.every((n) => n >= 0) ? v : [0, 0, 0, 0];
+}
+export const appDebug = () => call('debug') === true;
 
 export const buySupport = (id) => call('buy', id);
 export const refreshShop = () => call('refresh');
